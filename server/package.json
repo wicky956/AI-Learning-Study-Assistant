@@ -1,0 +1,19 @@
+{
+  "name": "exampace-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
+    "google-auth-library": "^11.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "typescript": "^7.0.2"
+  }
+}

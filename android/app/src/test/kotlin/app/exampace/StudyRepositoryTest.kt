@@ -106,7 +106,7 @@ class StudyRepositoryTest {
 
     @Test
     fun buildWithoutAServerSaysSo() {
-        val error = assertThrows(StudyException::class.java) { runBlocking { StudySetApi("").create("T", pages) } }
+        val error = assertThrows(StudyException::class.java) { runBlocking { StudySetApi("", "") { null }.create("T", pages) } }
         assertTrue(error.message!!.contains("sample chapter"))
     }
 }

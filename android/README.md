@@ -14,9 +14,9 @@ Open this folder in Android Studio, or run:
 
 ## Study set server
 
-The app sends page text to `POST /api/study-sets/generate`, the endpoint in the web prototype's `server.ts`. Set its HTTPS address with
-`exampace.serverUrl` in `gradle.properties`. While it is empty, only the sample chapter works.
+The app sends page text to the server in `../server`. Its README has the setup steps. Two settings in `gradle.properties` connect the app to it:
 
-The server still needs limits per user and Play Integrity before it goes online.
+- `exampace.serverUrl`: HTTPS address of the server. While it is empty, only the sample chapter works.
+- `exampace.cloudProjectNumber`: needed once the server's Play Integrity check is on.
 
 `core/src/test/resources/fsrs_reference.csv` holds results from py-fsrs 6.3.4, the open-source FSRS reference, with fuzzing off.
