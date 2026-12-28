@@ -1,35 +1,48 @@
 import { ConditionalCheckFailedException, type DynamoDBClient, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { UserError } from './errors.ts';
 
-export interface Limits {
-  /**
-   * Counts one set before it is made, and throws when a limit is reached. The returned function
-   * gives the set back to the student. The daily total keeps it, because a failed set can cost money too.
-   */
-  reserve(deviceId: string): Promise<() => Promise<void>>;
+export type Kind = 'sets' | 'replies' | 'exams' | 'reports';
+
+export interface User {
+  /** The phone, or the purchase for Pro, so that Pro limits hold across the student's phones. */
+  id: string;
+  pro: boolean;
 }
 
-export function dynamoLimits(
-  db: DynamoDBClient,
-  table: string,
-  setsPerMonth: number,
-  setsPerDayInTotal: number,
-  now: () => Date = () => new Date(),
-): Limits {
-  /** Adds one in a single step, so requests at the same moment cannot pass the limit together. */
-  async function addOne(id: string, limit: number, expiresAt: number): Promise<boolean> {
-    if (limit === 0) return false;
+export interface Limits {
+  /**
+   * Counts one use before it happens, and throws when a limit is reached. The returned function
+   * gives it back to the student. The daily total keeps it, because failed work can cost money too.
+   */
+  reserve(kind: Kind, user: User): Promise<() => Promise<void>>;
+  /** Adds the replies earned with a rewarded ad. Works once a day for each phone. */
+  addBonusReplies(user: User): Promise<void>;
+}
+
+/** Most uses by all phones together in one day. They cap the AI bill. */
+export type DailyTotals = Record<Kind, number>;
+
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60 };
+const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60 };
+const NAMES: Record<Kind, string> = { sets: 'study sets', replies: 'tutor replies', exams: 'practice exams', reports: 'reports' };
+export const BONUS_REPLIES = 5;
+const DAY_SECONDS = 86_400;
+
+export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTotals, now: () => Date = () => new Date()): Limits {
+  /** Adds an amount in a single step, so requests at the same moment cannot pass the limit together. */
+  async function add(id: string, amount: number, limit: number, expiresAt: number): Promise<boolean> {
     try {
       await db.send(
         new UpdateItemCommand({
           TableName: table,
           Key: { id: { S: id } },
-          UpdateExpression: 'ADD madeSets :one SET expiresAt = :expiresAt',
-          ConditionExpression: 'attribute_not_exists(madeSets) OR madeSets < :limit',
+          UpdateExpression: 'SET used = if_not_exists(used, :zero) + :amount, expiresAt = :expiresAt',
+          ConditionExpression: amount > 0 ? '(attribute_not_exists(used) AND :zero < :limit) OR used < :limit' : undefined,
           ExpressionAttributeValues: {
-            ':one': { N: '1' },
-            ':limit': { N: String(limit) },
+            ':zero': { N: '0' },
+            ':amount': { N: String(amount) },
             ':expiresAt': { N: String(expiresAt) },
+            ...(amount > 0 && { ':limit': { N: String(limit) } }),
           },
         }),
       );
@@ -40,38 +53,43 @@ export function dynamoLimits(
     }
   }
 
-  async function giveBack(id: string) {
-    await db.send(
-      new UpdateItemCommand({
-        TableName: table,
-        Key: { id: { S: id } },
-        UpdateExpression: 'ADD madeSets :minusOne',
-        ExpressionAttributeValues: { ':minusOne': { N: '-1' } },
-      }),
-    );
+  function period(kind: Kind, user: User) {
+    const today = now();
+    // The free practice exam is a sample, so it does not come back each month.
+    if (kind === 'exams' && !user.pro) return { name: 'sample', expiresAt: today.getTime() / 1000 + 400 * DAY_SECONDS };
+    const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));
+    return { name: today.toISOString().slice(0, 7), expiresAt: nextMonth.getTime() / 1000 + 7 * DAY_SECONDS, nextMonth };
   }
 
   return {
-    async reserve(deviceId) {
-      const today = now();
-      const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));
-      // DynamoDB deletes old counts after this time, in seconds.
-      const expiresAt = nextMonth.getTime() / 1000 + 7 * 86_400;
-      const device = `${today.toISOString().slice(0, 7)}_${deviceId}`;
-      const total = `${today.toISOString().slice(0, 10)}_total`;
+    async reserve(kind, user) {
+      const { name, expiresAt, nextMonth } = period(kind, user);
+      const seconds = Math.floor(expiresAt);
+      const own = `${name}_${kind}_${user.id}`;
+      const limit = (user.pro ? PRO : FREE)[kind];
 
-      if (!(await addOne(device, setsPerMonth, expiresAt))) {
+      if (!(await add(own, 1, limit, seconds))) {
+        if (!nextMonth) throw new UserError(429, 'You have used your free practice exam. Pro includes 20 a month.');
         const reset = nextMonth.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-        throw new UserError(
-          429,
-          `You have made all ${setsPerMonth} study sets for this month. You can make more from ${reset}. Your existing sets still work.`,
-        );
+        throw new UserError(429, `You have used all ${limit} ${NAMES[kind]} for this month. You get more on ${reset}.`);
       }
-      if (!(await addOne(total, setsPerDayInTotal, expiresAt))) {
-        await giveBack(device);
-        throw new UserError(429, 'Too many study sets were made today. Please try again tomorrow.');
+      const giveBack = async () => void (await add(own, -1, limit, seconds));
+      const day = now().toISOString().slice(0, 10);
+      if (!(await add(`${day}_total_${kind}`, 1, totals[kind], seconds))) {
+        await giveBack();
+        throw new UserError(429, 'ExamPace is very busy today. Please try again tomorrow.');
       }
-      return () => giveBack(device);
+      return giveBack;
+    },
+
+    async addBonusReplies(user) {
+      const { name, expiresAt } = period('replies', user);
+      const day = now().toISOString().slice(0, 10);
+      if (!(await add(`${day}_bonus_${user.id}`, 1, 1, expiresAt))) {
+        throw new UserError(429, 'You can get extra replies once a day. Try again tomorrow.');
+      }
+      // The count goes down, which leaves room for more replies.
+      await add(`${name}_replies_${user.id}`, -BONUS_REPLIES, 0, expiresAt);
     },
   };
 }

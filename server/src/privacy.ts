@@ -1,0 +1,41 @@
+/** A draft. A lawyer should check it before the public launch, because students from 13 use the app. */
+export function privacyPage(contactEmail: string): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExamPace privacy policy</title>
+<style>
+body { font: 17px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1.5rem; color: #0f172a; background: #f8fafc; }
+h1, h2 { line-height: 1.25; }
+@media (prefers-color-scheme: dark) { body { color: #e2e8f0; background: #0b1220; } a { color: #93b4fd; } }
+</style>
+</head>
+<body>
+<h1>ExamPace privacy policy</h1>
+<p>ExamPace is a study app for people aged 13 and older. It has no accounts and does not ask for your name.</p>
+
+<h2>What stays on your phone</h2>
+<p>Your files, photos, notes, flashcards, answers, results, age and exam dates are kept on your phone. If you use Android backup, Google keeps a copy in your Google account so that you can restore it on a new phone. You can delete everything in the app under Settings.</p>
+
+<h2>What is sent to make study material</h2>
+<p>When you make a study set or a practice exam, the text of the pages you chose is sent to our server and to OpenAI, which writes the material. When you ask the tutor, your question, the last messages of the chat and short passages from your material are sent the same way. We do not store this text on our server. OpenAI does not use it to train its models and may keep it for up to 30 days to detect abuse. Please do not put personal details in your material or questions.</p>
+
+<h2>What our server keeps</h2>
+<ul>
+<li>A coded number for your phone, or for your purchase, with how many sets, exams and replies you used. It is deleted within 14 months.</li>
+<li>Questions and tutor replies that you report, without anything that names you. They are deleted after 12 months.</li>
+</ul>
+
+<h2>Purchases</h2>
+<p>Google Play handles payments. We receive a purchase code to check that your plan is active, and never your card details.</p>
+
+<h2>Ads</h2>
+<p>The free version shows ads from Google AdMob, which uses device information such as the advertising ID. Where the law asks for it, you choose first whether ads may be personalized. People under 18 never get personalized ads. Pro has no ads.</p>
+
+<h2>Contact</h2>
+<p>To ask a question, have data deleted or report copyrighted material, write to <a href="mailto:${contactEmail}">${contactEmail}</a>.</p>
+</body>
+</html>`;
+}

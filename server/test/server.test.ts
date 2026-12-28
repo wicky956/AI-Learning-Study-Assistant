@@ -8,7 +8,9 @@ import type { LambdaFunctionURLEvent } from 'aws-lambda';
 import { openAi } from '../src/ai.ts';
 import { createApp } from '../src/app.ts';
 import { playIntegrity } from '../src/integrity.ts';
-import { dynamoLimits, type Limits } from '../src/limits.ts';
+import { dynamoLimits, type Kind, type Limits } from '../src/limits.ts';
+import { testUser, userFinder } from '../src/pro.ts';
+import type { Report } from '../src/requests.ts';
 
 const servers: Server[] = [];
 after(() => servers.forEach((server) => server.close()));
@@ -66,13 +68,24 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
     }),
   );
   const counts = { reserved: 0, givenBack: 0 };
+  const kinds: Kind[] = [];
+  const reports: Report[] = [];
   const limits: Limits = {
-    async reserve() {
+    async reserve(kind) {
       counts.reserved++;
+      kinds.push(kind);
       return async () => void counts.givenBack++;
     },
+    async addBonusReplies() {},
   };
-  const app = createApp({ makeMaterial: openAi('key', 'model', openAiUrl), limits, checkIntegrity: async () => {} });
+  const app = createApp({
+    ai: openAi({ apiKey: 'key', model: 'model', deepModel: 'deep', baseUrl: openAiUrl }),
+    limits,
+    checkIntegrity: async () => {},
+    findUser: testUser,
+    saveReport: async (report) => void reports.push(report),
+    contactEmail: 'help@example.com',
+  });
   const request = async (method: string, path: string, body?: string) => {
     const event = { requestContext: { http: { method, path } }, headers: {}, body, isBase64Encoded: false };
     const result = (await app(event as unknown as LambdaFunctionURLEvent)) as { statusCode: number; body: string };
@@ -84,7 +97,8 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
       '/api/study-sets/generate',
       JSON.stringify({ deviceId: DEVICE, title: 'Cells', pages: [{ pageNumber: 4, text: PAGE }], ...change }),
     );
-  return { request, send, calls, counts };
+  const ask = (path: string, body: object) => request('POST', path, JSON.stringify({ deviceId: DEVICE, ...body }));
+  return { app, request, send, ask, calls, counts, kinds, reports };
 }
 
 test('returns only items that quote their page', async () => {
@@ -185,8 +199,87 @@ test('accepts only the Google Play app on a genuine phone, for this request', as
   await assert.rejects(failing('token', body), { status: 503 });
 });
 
+const EXAM_PAGE = `${PAGE} `.repeat(10);
+const examQuestions = (count: number) =>
+  completed(message(JSON.stringify({ quizQuestions: Array.from({ length: count }, (_, i) => ({ ...question, question: `Question ${i}` })) })));
+
+test('makes a practice exam, and only when there is enough material', async () => {
+  const pages = [{ pageNumber: 4, text: EXAM_PAGE }];
+  const good = await start({ answer: examQuestions(40) });
+  const { status, body } = await good.ask('/api/practice-exams/generate', { title: 'Biology', pages });
+  assert.equal(status, 200);
+  assert.equal(body.quizQuestions.length, 40);
+  assert.deepEqual(good.kinds, ['exams']);
+  assert.equal((await good.ask('/api/practice-exams/generate', { pages: [{ pageNumber: 4, text: PAGE }] })).status, 422);
+  const few = await start({ answer: examQuestions(9) });
+  assert.equal((await few.ask('/api/practice-exams/generate', { pages })).status, 422);
+  assert.equal(few.counts.givenBack, 1);
+});
+
+const chat = {
+  subject: 'Biology',
+  mode: 'guide',
+  messages: Array.from({ length: 11 }, (_, i) => ({ role: i % 2 ? 'tutor' : 'student', text: `Message ${i}` })),
+  passages: [{ pageNumber: 4, text: PAGE }],
+};
+const reply = completed(message(JSON.stringify({ reply: 'What does the cell need?', pages: [4, 7] })));
+
+test('the tutor gets the last 8 messages and names only pages it was given', async () => {
+  const { ask, calls, kinds } = await start({ answer: reply });
+  const { body } = await ask('/api/tutor/reply', chat);
+  assert.deepEqual(body, { safety: false, reply: 'What does the cell need?', pages: [4] });
+  const sent = calls.find((call) => call.path === '/responses')!.body;
+  assert.equal(sent.input.length, 8);
+  assert.deepEqual(sent.input.at(-1), { role: 'user', content: 'Message 10' });
+  assert.deepEqual(kinds, ['replies']);
+  assert.equal((await ask('/api/tutor/reply', { ...chat, messages: [] })).status, 400);
+});
+
+test('only Pro reaches the deeper tutor', async () => {
+  const { ask, calls } = await start({ answer: reply });
+  await ask('/api/tutor/reply', { ...chat, deep: true });
+  await ask('/api/tutor/reply', { ...chat, deep: true, purchaseToken: 'test-monthly' });
+  const models = calls.filter((call) => call.path === '/responses').map((call) => call.body.model);
+  assert.deepEqual(models, ['model', 'deep']);
+});
+
+test('a student in danger never gets an AI reply', async () => {
+  const { ask } = await start({ answer: reply, flag: { category: 'self-harm/intent', onCheck: 1 } });
+  assert.deepEqual((await ask('/api/tutor/reply', chat)).body, { safety: true, reply: '', pages: [] });
+});
+
+test('keeps reports and shows the privacy policy', async () => {
+  const { ask, reports, app } = await start();
+  assert.equal((await ask('/api/reports', { kind: 'question', text: 'Wrong answer', sourcePage: 4 })).status, 200);
+  assert.equal(reports[0].text, 'Wrong answer');
+  assert.equal((await ask('/api/reports', { kind: 'other', text: 'x' })).status, 400);
+  const event = { requestContext: { http: { method: 'GET', path: '/privacy' } }, headers: {} };
+  const page = (await app(event as unknown as LambdaFunctionURLEvent)) as { body: string };
+  assert.match(page.body, /mailto:help@example\.com/);
+});
+
+test('Pro follows what Google Play says about the purchase', async () => {
+  const now = Date.parse('2026-12-28T10:00:00Z');
+  const purchase = (state: string, expiryTime: string, productId = 'exampace_pro') => ({
+    subscriptionState: `SUBSCRIPTION_STATE_${state}`,
+    lineItems: [{ productId, expiryTime }],
+  });
+  const later = '2027-01-28T10:00:00Z';
+  const pro = async (answer: any) =>
+    (await userFinder(async () => answer, () => now)({ deviceId: DEVICE, purchaseToken: 'token' })).pro;
+  assert.equal(await pro(purchase('ACTIVE', later)), true);
+  assert.equal(await pro(purchase('CANCELED', later)), true);
+  assert.equal(await pro(purchase('CANCELED', '2026-12-01T00:00:00Z')), false);
+  assert.equal(await pro(purchase('ON_HOLD', later)), false);
+  assert.equal(await pro(purchase('ACTIVE', later, 'other')), false);
+
+  const failing = (status: number) => userFinder(async () => { throw Object.assign(new Error('no'), { status }); });
+  assert.deepEqual(await failing(404)({ deviceId: DEVICE, purchaseToken: 'invented' }), { id: DEVICE, pro: false });
+  await assert.rejects(failing(500)({ deviceId: DEVICE, purchaseToken: 'token' }));
+});
+
 // Needs DynamoDB local: see "Tests" in README.md.
-test('counts sets for each phone and in total', { skip: !process.env.AWS_ENDPOINT_URL_DYNAMODB }, async () => {
+test('counts uses for each student and in total', { skip: !process.env.AWS_ENDPOINT_URL_DYNAMODB }, async () => {
   const db = new DynamoDBClient({ region: 'local', credentials: { accessKeyId: 'local', secretAccessKey: 'local' } });
   const TableName = `usage-${Date.now()}`;
   await db.send(
@@ -198,21 +291,30 @@ test('counts sets for each phone and in total', { skip: !process.env.AWS_ENDPOIN
     }),
   );
   let today = new Date('2026-12-28T10:00:00Z');
-  const limits = dynamoLimits(db, TableName, 3, 6, () => today);
-  const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('one')));
+  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0 }, () => today);
+  const free = (id: string) => ({ id, pro: false });
+  const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('sets', free('one'))));
   const made = results.filter((result) => result.status === 'fulfilled');
   assert.equal(made.length, 3);
-  await assert.rejects(limits.reserve('one'), { status: 429, message: /January 1/ });
+  await assert.rejects(limits.reserve('sets', free('one')), { status: 429, message: /January 1/ });
 
   await made[0].value();
-  await limits.reserve('one');
-  await limits.reserve('two');
-  await limits.reserve('three');
-  await assert.rejects(limits.reserve('four'), { status: 429, message: /tomorrow/ });
+  await limits.reserve('sets', free('one'));
+  await limits.reserve('sets', { id: 'two', pro: true });
+  await limits.reserve('sets', free('three'));
+  await assert.rejects(limits.reserve('sets', free('four')), { status: 429, message: /tomorrow/ });
+  await assert.rejects(limits.reserve('reports', free('one')), { status: 429 });
 
-  today = new Date('2026-12-29T00:00:00Z');
-  for (let i = 0; i < 3; i++) await limits.reserve('four');
-  await assert.rejects(limits.reserve('one'), { status: 429, message: /January 1/ });
+  for (let i = 0; i < 10; i++) await limits.reserve('replies', free('one'));
+  await assert.rejects(limits.reserve('replies', free('one')), { status: 429 });
+  await limits.addBonusReplies(free('one'));
+  await assert.rejects(limits.addBonusReplies(free('one')), { status: 429 });
+  for (let i = 0; i < 5; i++) await limits.reserve('replies', free('one'));
+  await assert.rejects(limits.reserve('replies', free('one')), { status: 429 });
+
+  await limits.reserve('exams', free('one'));
   today = new Date('2027-01-01T00:00:00Z');
-  await limits.reserve('one');
+  await limits.reserve('sets', free('one'));
+  await assert.rejects(limits.reserve('exams', free('one')), { status: 429, message: /Pro/ });
+  await limits.reserve('exams', { id: 'one', pro: true });
 });

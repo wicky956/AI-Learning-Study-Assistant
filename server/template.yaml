@@ -10,22 +10,31 @@ Parameters:
     Type: Number
     Default: 10
     Description: AWS budget in US dollars. The AI bill is separate
-  IntegrityCheck:
+  ContactEmail:
     Type: String
-    AllowedValues: ['on', 'off']
-    Default: 'on'
-    Description: "off accepts test builds that are not from Google Play"
-  SetsPerMonth:
-    Type: Number
-    Default: 3
-    Description: Free sets for each phone in a calendar month (UTC)
-  SetsPerDayTotal:
+    Description: Shown in the privacy policy, so everyone can see it
+  AllowTestBuilds:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: "true accepts test builds that are not from Google Play. Never use it after the launch"
+  # Most uses by all phones together in one day (UTC). They cap the AI bill.
+  SetsPerDay:
     Type: Number
     Default: 100
-    Description: Attempts from all phones together in a day. This caps the AI bill
+  ExamsPerDay:
+    Type: Number
+    Default: 50
+  RepliesPerDay:
+    Type: Number
+    Default: 1000
   OpenAiModel:
     Type: String
     Default: gpt-6-luna
+  OpenAiDeepModel:
+    Type: String
+    Default: gpt-6.1-terra
+    Description: Answers Pro students who ask the tutor for a deeper explanation
   AndroidPackage:
     Type: String
     Default: app.exampace
@@ -48,9 +57,13 @@ Resources:
       Environment:
         Variables:
           USAGE_TABLE: !Ref Usage
-          INTEGRITY_CHECK: !Ref IntegrityCheck
-          SETS_PER_MONTH: !Ref SetsPerMonth
-          SETS_PER_DAY_TOTAL: !Ref SetsPerDayTotal
+          REPORTS_TABLE: !Ref Reports
+          ALLOW_TEST_BUILDS: !Ref AllowTestBuilds
+          SETS_PER_DAY: !Ref SetsPerDay
+          EXAMS_PER_DAY: !Ref ExamsPerDay
+          REPLIES_PER_DAY: !Ref RepliesPerDay
+          CONTACT_EMAIL: !Ref ContactEmail
+          OPENAI_DEEP_MODEL: !Ref OpenAiDeepModel
           OPENAI_MODEL: !Ref OpenAiModel
           ANDROID_PACKAGE: !Ref AndroidPackage
       Policies:
@@ -58,6 +71,9 @@ Resources:
             - Effect: Allow
               Action: dynamodb:UpdateItem
               Resource: !GetAtt Usage.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt Reports.Arn
             - Effect: Allow
               Action: ssm:GetParameter
               Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/exampace/*
@@ -75,6 +91,17 @@ Resources:
       RetentionInDays: 30
 
   Usage:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+
+  # Questions and replies that students reported. Read them in the DynamoDB console.
+  Reports:
     Type: AWS::DynamoDB::Table
     Properties:
       BillingMode: PAY_PER_REQUEST

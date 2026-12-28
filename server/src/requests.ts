@@ -1,0 +1,123 @@
+import { UserError } from './errors.ts';
+import type { Page } from './studySet.ts';
+
+const MAX_SET_PAGES = 20;
+const MAX_EXAM_PAGES = 60;
+const MAX_CHARACTERS = 90_000;
+const MAX_MESSAGES = 8;
+const EXAM_QUESTIONS = 40;
+
+/** Sent with every request: which phone it is and, for Pro, the Google Play purchase. */
+export interface Sender {
+  deviceId: string;
+  purchaseToken?: string;
+}
+
+export interface MaterialRequest extends Sender {
+  title: string;
+  pages: Page[];
+}
+
+export const TUTOR_MODES = ['guide', 'simpler', 'example', 'quiz'] as const;
+export type TutorMode = (typeof TUTOR_MODES)[number];
+
+export interface TutorMessage {
+  role: 'student' | 'tutor';
+  text: string;
+}
+
+export interface TutorRequest extends Sender {
+  subject: string;
+  mode: TutorMode;
+  /** Pro students can ask the stronger model. */
+  deep: boolean;
+  messages: TutorMessage[];
+  passages: Page[];
+}
+
+export interface Report extends Sender {
+  kind: 'question' | 'tutor';
+  text: string;
+  sourcePage?: number;
+}
+
+function shortText(value: unknown, length: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, length) : '';
+}
+
+function parse(body: string): any {
+  try {
+    const json = JSON.parse(body);
+    if (json && typeof json === 'object') return json;
+  } catch {
+    // Reported below.
+  }
+  throw new UserError(400, 'The app sent a request the server could not read.');
+}
+
+function sender(json: any): Sender {
+  if (typeof json.deviceId !== 'string' || !/^[0-9a-f]{64}$/.test(json.deviceId)) {
+    throw new UserError(400, 'Please update the app and try again.');
+  }
+  return { deviceId: json.deviceId, purchaseToken: shortText(json.purchaseToken, 2000) || undefined };
+}
+
+function pages(value: unknown, most: number): Page[] {
+  if (!Array.isArray(value) || value.length === 0) throw new UserError(400, 'Add at least one page of study material.');
+  if (value.length > most) throw new UserError(400, `Choose ${most} pages or fewer.`);
+  const result = value.map((page) => {
+    if (!Number.isInteger(page?.pageNumber) || page.pageNumber < 1 || typeof page.text !== 'string') {
+      throw new UserError(400, 'The app sent a page the server could not read.');
+    }
+    return { pageNumber: page.pageNumber, text: page.text.trim() };
+  });
+  if (new Set(result.map((page) => page.pageNumber)).size !== result.length) {
+    throw new UserError(400, 'The app sent the same page twice.');
+  }
+  if (result.reduce((sum, page) => sum + page.text.length, 0) > MAX_CHARACTERS) {
+    throw new UserError(422, 'These pages hold too much text. Choose fewer pages.');
+  }
+  return result;
+}
+
+function material(body: string, mostPages: number, fewestCharacters: number): MaterialRequest {
+  const json = parse(body);
+  const request = { ...sender(json), title: shortText(json.title, 120) || 'Study set', pages: pages(json.pages, mostPages) };
+  if (request.pages.reduce((sum, page) => sum + page.text.length, 0) < fewestCharacters) {
+    throw new UserError(422, 'There is too little text to study. Add more material.');
+  }
+  return request;
+}
+
+export const parseSender = (body: string): Sender => sender(parse(body));
+export const parseStudySet = (body: string) => material(body, MAX_SET_PAGES, 100);
+export const parseExam = (body: string) => ({ ...material(body, MAX_EXAM_PAGES, 1000), questions: EXAM_QUESTIONS });
+
+export function parseTutor(body: string): TutorRequest {
+  const json = parse(body);
+  const messages: TutorMessage[] = (Array.isArray(json.messages) ? json.messages : [])
+    .slice(-MAX_MESSAGES)
+    .map((message: any) => ({ role: message?.role === 'tutor' ? 'tutor' : 'student', text: shortText(message?.text, 1500) }))
+    .filter((message: TutorMessage) => message.text);
+  if (messages.at(-1)?.role !== 'student') throw new UserError(400, 'Type a question for the tutor.');
+  return {
+    ...sender(json),
+    subject: shortText(json.subject, 80) || 'Study',
+    mode: TUTOR_MODES.includes(json.mode) ? json.mode : 'guide',
+    deep: json.deep === true,
+    messages,
+    passages: pages(json.passages, 4).map((page) => ({ ...page, text: page.text.slice(0, 1600) })),
+  };
+}
+
+export function parseReport(body: string): Report {
+  const json = parse(body);
+  const text = shortText(json.text, 2000);
+  if (!text || (json.kind !== 'question' && json.kind !== 'tutor')) throw new UserError(400, 'The report is empty.');
+  return {
+    ...sender(json),
+    kind: json.kind,
+    text,
+    sourcePage: Number.isInteger(json.sourcePage) ? json.sourcePage : undefined,
+  };
+}

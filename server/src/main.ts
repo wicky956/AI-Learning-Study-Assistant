@@ -5,6 +5,8 @@ import { openAi } from './ai.ts';
 import { type App, createApp } from './app.ts';
 import { type CheckIntegrity, playIntegrity } from './integrity.ts';
 import { dynamoLimits } from './limits.ts';
+import { type FindUser, testUser, userFinder } from './pro.ts';
+import { dynamoReports } from './reports.ts';
 
 function setting(name: string): string {
   const value = process.env[name]?.trim();
@@ -26,35 +28,57 @@ async function secret(name: string): Promise<string> {
   return Parameter.Value.trim();
 }
 
-async function integrityCheck(): Promise<CheckIntegrity> {
-  // Test builds do not come from Google Play and always fail the check. While it is off,
-  // SETS_PER_DAY_TOTAL is the only thing that protects the AI budget.
-  if (process.env.INTEGRITY_CHECK === 'off') {
-    console.warn('The Play Integrity check is off');
-    return async () => {};
-  }
-  const packageName = setting('ANDROID_PACKAGE');
+/** Calls Google's APIs with the service account that Play Console trusts. */
+async function googleClient() {
   const account = JSON.parse(await secret('/exampace/google-service-account'));
   const google = new JWT({
     email: account.client_email,
     key: account.private_key,
-    scopes: ['https://www.googleapis.com/auth/playintegrity'],
+    scopes: ['https://www.googleapis.com/auth/playintegrity', 'https://www.googleapis.com/auth/androidpublisher'],
   });
-  return playIntegrity(packageName, async (token) => {
-    const response = await google.request<{ tokenPayloadExternal: unknown }>({
-      url: `https://playintegrity.googleapis.com/v1/${packageName}:decodeIntegrityToken`,
-      method: 'POST',
-      data: { integrity_token: token },
-    });
-    return response.data.tokenPayloadExternal;
-  });
+  return async (url: string, data?: object): Promise<any> =>
+    (await google.request({ url, method: data ? 'POST' : 'GET', data })).data;
+}
+
+/** Test builds do not come from Google Play, so its checks always fail for them. While they are allowed, only the daily totals protect the AI budget. */
+async function playChecks(): Promise<{ checkIntegrity: CheckIntegrity; findUser: FindUser }> {
+  if (process.env.ALLOW_TEST_BUILDS === 'true') {
+    console.warn('Test builds are allowed, so Google Play checks are off');
+    return { checkIntegrity: async () => {}, findUser: testUser };
+  }
+  const app = setting('ANDROID_PACKAGE');
+  const google = await googleClient();
+  return {
+    checkIntegrity: playIntegrity(app, async (token) => {
+      const answer = await google(`https://playintegrity.googleapis.com/v1/${app}:decodeIntegrityToken`, { integrity_token: token });
+      return answer.tokenPayloadExternal;
+    }),
+    findUser: userFinder((token) =>
+      google(
+        `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${app}/purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`,
+      ),
+    ),
+  };
 }
 
 async function start(): Promise<App> {
+  const db = new DynamoDBClient();
+  const totals = {
+    sets: count('SETS_PER_DAY'),
+    exams: count('EXAMS_PER_DAY'),
+    replies: count('REPLIES_PER_DAY'),
+    reports: 1000,
+  };
   return createApp({
-    makeMaterial: openAi(await secret('/exampace/openai-api-key'), setting('OPENAI_MODEL')),
-    limits: dynamoLimits(new DynamoDBClient(), setting('USAGE_TABLE'), count('SETS_PER_MONTH'), count('SETS_PER_DAY_TOTAL')),
-    checkIntegrity: await integrityCheck(),
+    ai: openAi({
+      apiKey: await secret('/exampace/openai-api-key'),
+      model: setting('OPENAI_MODEL'),
+      deepModel: setting('OPENAI_DEEP_MODEL'),
+    }),
+    limits: dynamoLimits(db, setting('USAGE_TABLE'), totals),
+    saveReport: dynamoReports(db, setting('REPORTS_TABLE')),
+    contactEmail: setting('CONTACT_EMAIL'),
+    ...(await playChecks()),
   });
 }
 
