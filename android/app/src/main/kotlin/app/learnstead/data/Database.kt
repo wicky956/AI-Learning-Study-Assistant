@@ -55,7 +55,7 @@ data class Profile(
     val examsUsed: Int = 0,
     val sampleExamUsed: Boolean = false,
     val bonusDay: LocalDate? = null,
-    /** Reasons for which the upgrade screen has opened by itself, so that each does it once. */
+    /** What the student has seen once: tips, first steps, and reasons for which the upgrade screen opened by itself. */
     val promptsSeen: List<String> = emptyList(),
 )
 

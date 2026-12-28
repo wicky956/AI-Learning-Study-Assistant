@@ -80,6 +80,7 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
         Amount(full.cards.size, "Cards", Kind.CARDS, 1)
         Amount(full.usableQuestions.size, "Questions", Kind.QUIZ, 2)
     }
+    if (tab == 0 && full.notes.any { it.bullets.isNotEmpty() }) TipCard(Tip.NEW_SET)
     PrimaryTabRow(tab) {
         listOf("Notes", "Cards", "Quiz").forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
     }

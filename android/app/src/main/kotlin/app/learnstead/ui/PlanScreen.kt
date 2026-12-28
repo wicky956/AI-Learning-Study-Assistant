@@ -58,6 +58,7 @@ fun PlanScreen(
         MinutesPicker(goal.dailyMinutes, onMinutes)
     }
 
+    if (state.sets.isNotEmpty()) TipCard(Tip.READINESS)
     RecordPanel(state.data.recordOf(goal), onRecord)
 
     Panel {

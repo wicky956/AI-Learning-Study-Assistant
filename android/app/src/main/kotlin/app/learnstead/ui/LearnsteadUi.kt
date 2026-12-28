@@ -29,9 +29,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -93,7 +94,8 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
                 val ads = parts.ads.takeUnless { screen.study.isPro }
                 LaunchedEffect(ads) { if (activity != null) ads?.prepare(activity, p.age) }
                 LaunchedEffect(p.reminderOn, p.reminderHour, p.reminderMinute) { Reminders.update(context, p) }
-                Study(screen.study, model, parts, ads)
+                val tips = remember(p.promptsSeen) { Tips(p.promptsSeen) { model.markSeen(it) } }
+                CompositionLocalProvider(LocalTips provides tips) { Study(screen.study, model, parts, ads) }
             }
         }
     }
@@ -142,6 +144,35 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
         }
     }
 
+    fun openTab(tab: MainTab) = nav.navigate(tab.name) {
+        popUpTo(MainTab.TODAY.name) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    fun openCards() {
+        model.startCards(state.dueCards)
+        nav.navigate("cards")
+    }
+
+    fun openStep(step: FirstStep) {
+        when (step) {
+            FirstStep.MATERIAL -> addMaterial()
+            FirstStep.NOTES -> state.firstNotes?.let { nav.navigate("learn/${it.set.id}") }
+            FirstStep.CARDS -> openCards()
+            FirstStep.QUIZ -> state.quizSet?.let(::openQuiz)
+            FirstStep.TUTOR -> openTab(MainTab.TUTOR)
+        }
+    }
+
+    val addFirst by model.addFirst.collectAsStateWithLifecycle()
+    LaunchedEffect(addFirst, onToday) {
+        if (addFirst && onToday) {
+            model.addFirst.value = false
+            addMaterial()
+        }
+    }
+
     fun openRecord(subjectId: String) = nav.navigate("record/$subjectId")
 
     val goHome = { nav.popBackStack(MainTab.TODAY.name, inclusive = false); Unit }
@@ -150,7 +181,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     Scaffold(
         bottomBar = {
             AnimatedVisibility(page == null || MainTab.entries.any { it.name == page?.destination?.route }, enter = expandVertically(), exit = shrinkVertically()) {
-                Tabs(page?.destination?.route, nav)
+                Tabs(page?.destination?.route, ::openTab)
             }
         },
         // Each page keeps clear of the status bar by itself.
@@ -169,7 +200,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             composable(MainTab.TODAY.name) {
                 TodayScreen(
                     state,
-                    onCards = { model.startCards(state.dueCards); nav.navigate("cards") },
+                    onCards = ::openCards,
                     onQuiz = { state.quizSet?.let(::openQuiz) },
                     onAdd = ::addMaterial,
                     onSample = { model.addSample() },
@@ -178,6 +209,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onSubjects = { nav.navigate("subjects") },
                     onRewards = { nav.navigate("rewards") },
                     onPracticeExam = ::newExam,
+                    onStep = ::openStep,
+                    onPlan = { openTab(MainTab.PLAN) },
                     ads = ads,
                 )
             }
@@ -210,6 +243,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                             it.copy(reminderOn = new.reminderOn, reminderHour = new.reminderHour, reminderMinute = new.reminderMinute)
                         }
                     },
+                    onHelp = { nav.navigate("help") },
                     onUpgrade = { openUpgrade(UpgradeReason.MENU) },
                     export = model::exportJson,
                     onDeleteAll = { model.deleteEverything() },
@@ -221,6 +255,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, onBack = back)
                 }
             }
+            composable("help") { HelpScreen({ model.showGuideAgain(); goHome() }, back) }
             composable("upgrade") { UpgradeScreen(reason, parts.store, back) }
             composable("subjects") { SubjectsScreen(state, model, ::openUpgrade, ::openRecord, back) }
             composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color.name) } }, ::openRecord, back) }
@@ -242,7 +277,13 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
             composable("learn/{id}") { entry ->
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
-                    LearnScreen(full, onQuiz = { nav.popBackStack(); openQuiz(full) }, onBack = back)
+                    LearnScreen(
+                        full,
+                        onDone = { model.markSeen(Guide.NOTES_READ) },
+                        onCards = if (state.dueCards.isEmpty()) null else ({ nav.popBackStack(); openCards() }),
+                        onQuiz = { nav.popBackStack(); openQuiz(full) },
+                        onBack = back,
+                    )
                 }
             }
             composable("new") {
@@ -289,19 +330,13 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.toTab() = MainTab.entries.any { it.name == targetState.destination.route }
 
 @Composable
-private fun Tabs(route: String?, nav: NavHostController) = NavigationBar {
+private fun Tabs(route: String?, onOpen: (MainTab) -> Unit) = NavigationBar {
     MainTab.entries.forEach { tab ->
         val selected = (route ?: MainTab.TODAY.name) == tab.name
         val scale by animateFloatAsState(if (selected) 1.18f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "tab")
         NavigationBarItem(
             selected = selected,
-            onClick = {
-                nav.navigate(tab.name) {
-                    popUpTo(MainTab.TODAY.name) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onClick = { onOpen(tab) },
             icon = { Icon(painterResource(tab.icon), contentDescription = null, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) },
             label = { Text(tab.label, maxLines = 1) },
         )

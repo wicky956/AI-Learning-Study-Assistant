@@ -143,6 +143,7 @@ fun TutorScreen(
                     Modifier.padding(vertical = 8.dp),
                 )
             }
+            if (state.sets.isNotEmpty()) item { TipCard(Tip.TUTOR) }
             items(state.messages, key = { it.id }) { message ->
                 Bubble(message, state, speak = message.id > oldest, Modifier.animateItem()) { session.report(message) }
             }

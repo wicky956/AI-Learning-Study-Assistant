@@ -95,6 +95,7 @@ fun CardsScreen(
         SecondButton("Back to Today", onClick = onBack)
         return@SubPage
     }
+    TipCard(Tip.CARDS)
     var last by remember { mutableStateOf(Rating.GOOD) }
     RunBar(session.remembered.toFloat() / session.total, Kind.CARDS.bright)
     Hint("${session.total - session.remembered} left")
@@ -248,6 +249,7 @@ fun QuizScreen(
         MainButton("Back to Today", onClick = onBack)
         return@SubPage
     }
+    if (session.index == 0 && session.chosen == null) TipCard(Tip.QUIZ)
     RunBar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size, Kind.QUIZ.bright)
     AnimatedContent(
         session,
@@ -313,6 +315,7 @@ private fun QuizQuestionView(
                 TextButton({ onAskTutor(question) }) { Text("Ask the tutor") }
             }
         }
+        if (!right) TipCard(Tip.WRONG_ANSWER)
         // The explanation can be below the edge of the screen, so the page moves up to it.
         val next = remember { BringIntoViewRequester() }
         LaunchedEffect(Unit) {

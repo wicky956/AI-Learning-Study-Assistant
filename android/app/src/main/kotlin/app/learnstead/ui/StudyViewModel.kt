@@ -4,9 +4,11 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.learnstead.core.Learner
+import app.learnstead.core.Material
 import app.learnstead.core.Planner
 import app.learnstead.core.Rating
 import app.learnstead.core.Readiness
+import app.learnstead.core.SetPage
 import app.learnstead.core.SkillCheck
 import app.learnstead.core.SourcePage
 import app.learnstead.core.StudyPlan
@@ -78,6 +80,25 @@ data class StudyState(
     val predictedReadiness: Int? = subject.examDate?.let {
         StudyRules.predictReadiness(readinessHistory + (today to readiness.overall), today, it)
     }
+
+    val seen: List<String> = profile.promptsSeen
+
+    /** The set for the step by step notes in the first session. */
+    val firstNotes: FullSet? = sets.lastOrNull { set -> set.notes.any { it.bullets.isNotEmpty() } }
+
+    /** A set without notes, cards or questions must not stop the student, so its step counts as done. */
+    val stepsDone: Set<FirstStep> = if (sets.isEmpty()) emptySet() else buildSet {
+        add(FirstStep.MATERIAL)
+        if (Guide.NOTES_READ in seen || firstNotes == null) add(FirstStep.NOTES)
+        if (dueCards.isEmpty() || data.sets.any { set -> set.cards.any { it.lastReview != null } }) add(FirstStep.CARDS)
+        if (data.quizResults.isNotEmpty() || sets.all { it.usableQuestions.isEmpty() }) add(FirstStep.QUIZ)
+        if (data.messages.any { it.fromStudent }) add(FirstStep.TUTOR)
+    }
+
+    /** The one free exam should not go to the sample chapter, so only own material counts here. */
+    val canMakeExam: Boolean = examsLeft > 0 && exams.isEmpty() && quizResults.isNotEmpty() && Material.hasEnoughForExam(
+        sets.filterNot { it.set.sample }.flatMap { full -> full.pages.map { SetPage(full.set.id, SourcePage(it.number, it.text)) } },
+    )
 
     /** Today's planned topic first. With nothing planned, the topic the student knows least. */
     val quizSet: FullSet? = run {
@@ -201,7 +222,20 @@ class StudyViewModel(
         if (store.pro.value == null && repository.firstTime(reason.name + subjectId)) upgrade.value = reason
     }
 
+    /** Remembers that the student has seen a tip or finished a first step. */
+    fun markSeen(key: String) = viewModelScope.launch { repository.firstTime(key) }
+
+    /** Upgrade reasons stay, so that asking for the tips again does not bring those back. */
+    fun showGuideAgain() = updateProfile { profile ->
+        val guide = Tip.entries.map { it.key } + Guide.STEPS_CLOSED + Guide.NOTES_READ
+        profile.copy(promptsSeen = profile.promptsSeen - guide.toSet())
+    }
+
+    /** True after the welcome steps when the student wants to add material at once. */
+    val addFirst = MutableStateFlow(false)
+
     fun start(profile: Profile, subject: Subject, withSample: Boolean) = viewModelScope.launch {
+        addFirst.value = !withSample
         repository.createProfile(profile, subject)
         if (withSample) repository.addSample() else repository.startDay()
     }

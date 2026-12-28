@@ -44,11 +44,26 @@ val LearnerSaver = listSaver<Learner, String>(
 /** The three choices that new material is written for. */
 @Composable
 fun LearnerForm(learner: Learner, skillHint: String, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LevelChoice(learner, onChange)
+    SkillChoice(learner, onChange)
+    Hint(skillHint)
+    AimChoice(learner, onChange)
+}
+
+@Composable
+fun LevelChoice(learner: Learner, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     PanelTitle("Study level")
     Choices(StudyLevel.entries, learner.level, { it.label }) { onChange(learner.copy(level = it)) }
+}
+
+@Composable
+fun SkillChoice(learner: Learner, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     PanelTitle("Your skill in this subject")
     Choices(Skill.entries, learner.skill, { it.label }) { onChange(learner.copy(skill = it)) }
-    Hint(skillHint)
+}
+
+@Composable
+fun AimChoice(learner: Learner, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     PanelTitle("Your aim")
     Choices(StudyAim.entries, learner.aim, { it.label }) { onChange(learner.copy(aim = it)) }
 }

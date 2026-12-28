@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +30,7 @@ import app.learnstead.ui.StudyViewModel
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,23 +77,91 @@ class AppFlowTest {
     }
 
     private fun onboard(age: String, button: String) {
+        tap("Skip")
+        ui.onNodeWithText("Your age").performTextInput(age)
+        tap("Next")
         waitFor("Subject")
         ui.onNodeWithText("Subject").performTextInput("Biology")
-        ui.onNodeWithText("Your age").performScrollTo().performTextInput(age)
-        shot("1-welcome")
+        shot("1-subject")
+        repeat(3) { tap("Next") }
+        tap("Yes, remind me")
+        shot("1-begin")
         tap(button)
     }
 
     @Test
     fun youngerThan13IsStopped() {
-        onboard("12", "Start")
-        waitFor("aged 13 and older")
-        ui.onNodeWithText("Start").assertIsDisplayed()
+        listOf("Next", "Next", "Get started").forEach(::tap)
+        tap("Next")
+        waitFor("Enter your age")
+        ui.onNodeWithText("Your age").performTextInput("12")
+        tap("Next")
+        waitFor("aged 13 and older.")
+        ui.onNodeWithText("Your age").assertIsDisplayed()
     }
 
     @Test
+    fun aNewStudentIsGuidedOnceThroughEverything() {
+        onboard("20", "Try a sample chapter")
+        waitFor("1 of 5 done")
+        assertTrue(model.study.profile.reminderOn)
+        shot("1-steps")
+        tap("Read step by step")
+        model.study.firstNotes!!.notes.sortedBy { it.position }.forEach { note ->
+            waitFor(note.heading)
+            repeat(note.bullets.size - 1) { tap("Next point") }
+            ui.onAllNodes(hasText("Next note") or hasText("Finish"))[0].performScrollTo().performClick()
+            ui.waitForIdle()
+        }
+        tap("Review the flashcards")
+        waitFor("Say the answer in your head")
+        tap("Got it")
+        waitUntilGone("Say the answer in your head")
+        repeat(10) { tap("Show answer"); tap("Good") }
+        tap("Back to Today")
+        waitFor("3 of 5 done")
+
+        tap("Open the quiz")
+        waitFor("Pick one answer")
+        repeat(10) { i ->
+            val question = model.quiz.value!!.question!!
+            tap(question.choices[(question.correctIndex + 1) % 4])
+            if (i == 0) waitFor("explains this question from your own page")
+            tap(if (i == 9) "Finish" else "Next question")
+            if (i == 0) waitUntilGone("Pick one answer")
+        }
+        tap("Back to Today")
+        tap("Open the tutor")
+        waitFor("Ask in your own words")
+        ui.onNode(hasSetTextAction()).performTextInput("What is ATP?")
+        tap("Send")
+        waitFor("Test reply")
+        tap("Today")
+        waitFor("You know the basics")
+        shot("1-steps-done")
+        tap("Got it")
+
+        // Later tips come one at a time.
+        waitFor("Plan shows what comes next")
+        tap("See plan")
+        waitFor("Readiness combines")
+        back()
+        waitFor("makes your streak longer")
+        tap("Got it")
+        waitUntilGone("makes your streak longer")
+
+        tap("Settings")
+        tap("Open the guide")
+        shot("1-guide")
+        tap("Show the first steps and tips again")
+        waitFor("4 of 5 done")
+    }
+
+    private fun waitUntilGone(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
+
+    @Test
     fun sampleChapterFromCardsToFinishedDay() {
-        onboard("20", "Try with a sample chapter")
+        onboard("20", "Try a sample chapter")
         waitFor("10 cards due")
         shot("2-today")
         tap("Review cards")
@@ -156,7 +226,8 @@ class AppFlowTest {
     }
 
     private fun addNotes(title: String, text: String) {
-        tap("Add material")
+        // The welcome opens this page by itself.
+        waitFor("Photo")
         tap("Notes")
         ui.onNodeWithText("Paste or type your notes").performTextInput(text)
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput(title)
@@ -169,7 +240,7 @@ class AppFlowTest {
 
     @Test
     fun ownNotesBecomeASetAndTheStreakEndsAfterMissedDays() {
-        onboard("20", "Start")
+        onboard("20", "Add my material")
         addNotes("Photosynthesis", NOTES)
         waitFor("cards due")
         val cards = model.study.dueCards.size
@@ -195,7 +266,7 @@ class AppFlowTest {
 
     @Test
     fun tutorExamSubjectsAndRewards() {
-        onboard("20", "Start")
+        onboard("20", "Add my material")
         addNotes("Photosynthesis", NOTES)
 
         tap("Tutor")

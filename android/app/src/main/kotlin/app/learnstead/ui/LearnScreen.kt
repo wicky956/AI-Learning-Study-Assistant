@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -45,21 +46,25 @@ import app.learnstead.data.Note
 
 /** The notes, one point at a time, with a moment to repeat each note from memory. */
 @Composable
-fun LearnScreen(full: FullSet, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage("Step by step", onBack) {
+fun LearnScreen(full: FullSet, onDone: () -> Unit, onCards: (() -> Unit)?, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage("Step by step", onBack) {
     val notes = remember(full.notes) { full.notes.filter { it.bullets.isNotEmpty() }.sortedBy { it.position } }
     var index by rememberSaveable { mutableIntStateOf(0) }
     var points by rememberSaveable { mutableIntStateOf(1) }
     val note = notes.getOrNull(index)
 
     if (note == null) {
+        LaunchedEffect(Unit) { onDone() }
         ResultHero(
             "You went through ${count(notes.size, "note")}",
-            "Reading alone is quickly forgotten. A short quiz makes it stay.",
+            if (onCards != null) "Reading alone is quickly forgotten. The flashcards make it stay." else "Reading alone is quickly forgotten. A short quiz makes it stay.",
             percent = null,
             points = 0,
             celebrate = notes.isNotEmpty(),
         )
-        if (full.usableQuestions.isNotEmpty()) MainButton("Take a short quiz", shine = true, onClick = onQuiz)
+        if (onCards != null) MainButton("Review the flashcards", shine = true, onClick = onCards)
+        if (full.usableQuestions.isNotEmpty()) {
+            if (onCards == null) MainButton("Take a short quiz", shine = true, onClick = onQuiz) else SecondButton("Take a short quiz", onClick = onQuiz)
+        }
         SecondButton("Read again") { index = 0; points = 1 }
         return@SubPage
     }

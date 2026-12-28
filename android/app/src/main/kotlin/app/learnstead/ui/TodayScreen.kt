@@ -42,6 +42,8 @@ fun TodayScreen(
     onSubjects: () -> Unit,
     onRewards: () -> Unit,
     onPracticeExam: () -> Unit,
+    onStep: (FirstStep) -> Unit,
+    onPlan: () -> Unit,
     ads: Ads?,
 ) = TabPage(
     "Today",
@@ -73,6 +75,9 @@ fun TodayScreen(
 
     if (left != null && left <= 0) ExamPanel(state, onRecordExam)
 
+    val guided = Guide.STEPS_CLOSED !in state.seen
+    if (guided) FirstSteps(state, onStep, onSample)
+    if (state.sets.isEmpty() && guided) return@TabPage
     if (state.sets.isEmpty()) {
         Panel {
             PanelHead("Add your first material", "Use a PDF, a photo of a page or your own notes.", Kind.CARDS, R.drawable.ic_pdf)
@@ -94,6 +99,8 @@ fun TodayScreen(
             PaceSays("Well done. Rest helps you remember, so I'm taking a nap.", Mood.SLEEP)
         }
     }
+
+    if (!guided) TodayTip(state, onPlan, onRewards, onPracticeExam)
 
     Panel {
         val due = state.dueCards.size

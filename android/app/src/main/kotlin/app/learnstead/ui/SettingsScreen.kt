@@ -44,6 +44,7 @@ fun SettingsScreen(
     ads: Ads?,
     privacyUrl: String,
     onChange: (Profile) -> Unit,
+    onHelp: () -> Unit,
     onUpgrade: () -> Unit,
     export: suspend () -> String,
     onDeleteAll: () -> Unit,
@@ -86,6 +87,10 @@ fun SettingsScreen(
             val format = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")
             SecondButton("Remind me at ${time.format(format)}") { pickTime = true }
         }
+    }
+    Panel {
+        PanelHead("How Learnstead works", "Every feature in a few words, and the first steps again.", Kind.TUTOR, R.drawable.ic_spark)
+        SecondButton("Open the guide", onClick = onHelp)
     }
     Panel {
         PanelHead(
