@@ -4,32 +4,23 @@ Makes study sets and practice exams for the Android app and answers its tutor qu
 
 It runs on AWS: one Lambda function with its own HTTPS address, and two DynamoDB tables. The keys are in Parameter Store. `template.yaml` describes all of it and lists the settings. The free and Pro limits are in `src/limits.ts`.
 
-## First setup
+## Setup for testing
 
-Open [CloudShell](https://console.aws.amazon.com/cloudshell/home?region=us-east-1) in AWS, get this repository there, and go to this folder.
-
-Save the AI key. Paste it when the command waits, then press Enter. It is not shown and not saved in the history.
-
-```sh
-export AWS_REGION=us-east-1
-read -rs KEY && aws ssm put-parameter --name /exampace/openai-api-key --type SecureString --value "$KEY"; unset KEY
-```
-
-## Deploy
-
-`AlertEmail` gets the bill alerts. `ContactEmail` is public: it is in the privacy policy at `ServerUrl` followed by `privacy`. Test builds are allowed here, and the low daily totals keep the AI bill small meanwhile.
+You need an OpenAI API key with credit. In [CloudShell](https://console.aws.amazon.com/cloudshell/home) in AWS, get this repository there, go to this folder and run:
 
 ```sh
 npm ci
 PATH="$PWD/node_modules/.bin:$PATH" sam build
-sam deploy --stack-name exampace --region us-east-1 --resolve-s3 --capabilities CAPABILITY_IAM \
-  --parameter-overrides AlertEmail=YOU@EXAMPLE.COM ContactEmail=HELP@EXAMPLE.COM \
-  AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200
+./setup.sh
 ```
 
-It prints `ServerUrl`. Check that `ServerUrl` followed by `api/health` answers `{"ok":true}`, then put the address in `exampace.serverUrl` in `../android/gradle.properties`.
+It asks for two email addresses and the key, which it saves in Parameter Store. The first address gets the bill alerts. The second is public: it is in the privacy policy at `ServerUrl` followed by `privacy`. Test builds are allowed, and low daily totals keep the AI bill small. The server goes to the region that CloudShell is in. New AWS accounts may use only the one that AWS gave them.
 
-To change a setting later, run the last command again with the new values. The app needs no update.
+At the end it prints the server's address. Put it in `exampace.serverUrl` in `../android/gradle.properties`.
+
+Run `./setup.sh` again to update the server or change the key.
+
+To change another setting, run the `sam deploy` command from `setup.sh` with the new values. The app needs no update.
 
 ## Before the public launch
 
@@ -40,7 +31,7 @@ Google's checks of the app and of purchases need a Google Cloud project, even th
 3. In Play Console, under Users and permissions, invite the service account's email address and let it view financial data, orders and subscriptions.
 4. In CloudShell, upload the key file and save it: `aws ssm put-parameter --name /exampace/google-service-account --type SecureString --value file://KEY_FILE.json`. Then delete the file.
 5. Put the Google Cloud project number in `exampace.cloudProjectNumber` in `../android/gradle.properties`.
-6. Run the deploy command with `AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000`.
+6. Run the `sam deploy` command from `setup.sh` with `AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000`.
 7. Have the text in `src/privacy.ts` checked by a lawyer.
 8. If the AWS account is on the Free plan, upgrade it to the Paid plan. AWS suspends Free plan accounts after 6 months or when the credits run out.
 
