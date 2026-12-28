@@ -114,6 +114,8 @@ fun TutorScreen(
     var clear by rememberSaveable { mutableStateOf(false) }
     val activity = LocalActivity.current
     val list = rememberLazyListState()
+    // Only replies that arrive while the chat is open are spoken.
+    val oldest = rememberSaveable { state.messages.maxOfOrNull { it.id } ?: 0L }
     LaunchedEffect(state.messages.size, chat.waiting) {
         val last = list.layoutInfo.totalItemsCount - 1
         if (state.messages.isNotEmpty() && last >= 0) list.animateScrollToItem(last)
@@ -142,12 +144,12 @@ fun TutorScreen(
                 )
             }
             items(state.messages, key = { it.id }) { message ->
-                Bubble(message, state, Modifier.animateItem()) { session.report(message) }
+                Bubble(message, state, speak = message.id > oldest, Modifier.animateItem()) { session.report(message) }
             }
             if (chat.waiting) {
                 item {
                     Row(Modifier.animateItem(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        IconTile(Kind.TUTOR.icon, Kind.TUTOR.bright, size = 32.dp)
+                        Pace(Mood.THINK, 56.dp)
                         Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.TUTOR.wash) {
                             Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { Typing() }
                         }
@@ -157,11 +159,11 @@ fun TutorScreen(
             if (state.messages.isEmpty() && state.sets.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                        IconTile(Kind.TUTOR.icon, Kind.TUTOR.bright, Modifier.rise(), size = 88.dp)
+                        Pace(Mood.CALM, 132.dp, Modifier.pop())
                         PanelTitle("What should we look at?")
                         val topic = (state.weakestSet ?: state.sets.first()).set.title
-                        listOf("Explain the main idea of $topic", "What should I remember about $topic?", "Compare the key terms in $topic").forEach { idea ->
-                            SuggestionChip({ session.write(idea) }, { Text(idea, Modifier.padding(vertical = 8.dp)) })
+                        listOf("Explain the main idea of $topic", "What should I remember about $topic?", "Compare the key terms in $topic").forEachIndexed { i, idea ->
+                            SuggestionChip({ session.write(idea) }, { Text(idea, Modifier.padding(vertical = 8.dp)) }, Modifier.arrive(200 + i * 110))
                         }
                     }
                 }
@@ -209,7 +211,7 @@ fun TutorScreen(
 }
 
 @Composable
-private fun Bubble(message: Message, state: StudyState, modifier: Modifier, onReport: () -> Unit) {
+private fun Bubble(message: Message, state: StudyState, speak: Boolean, modifier: Modifier, onReport: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), horizontalAlignment = if (message.fromStudent) Alignment.End else Alignment.Start) {
         Surface(
@@ -217,15 +219,13 @@ private fun Bubble(message: Message, state: StudyState, modifier: Modifier, onRe
             shape = if (message.fromStudent) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp),
             color = if (message.fromStudent) colors.primary else colors.surfaceContainerLow,
         ) {
-            Text(
-                when {
-                    message.fromStudent -> message.text
-                    message.safety -> SAFETY_TEXT
-                    message.reported -> "You reported this reply. Thank you, we will check it."
-                    else -> message.text
-                },
-                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+            val space = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            when {
+                message.fromStudent -> Text(message.text, space)
+                message.safety -> Text(SAFETY_TEXT, space)
+                message.reported -> Text("You reported this reply. Thank you, we will check it.", space)
+                else -> SpokenText(message.text, speak, colors.onSurface, space)
+            }
         }
         if (!message.fromStudent && !message.safety && !message.reported) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {

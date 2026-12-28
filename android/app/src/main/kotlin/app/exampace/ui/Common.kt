@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -121,11 +122,11 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(
 fun ErrorText(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 
 @Composable
-fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) =
+fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, onClick: () -> Unit) =
     remember { MutableInteractionSource() }.let { source ->
         Button(
             onClick,
-            Modifier.fillMaxWidth().heightIn(min = 54.dp).press(source),
+            Modifier.fillMaxWidth().heightIn(min = 54.dp).press(source).clip(MaterialTheme.shapes.medium).shine(shine && enabled),
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
             interactionSource = source,

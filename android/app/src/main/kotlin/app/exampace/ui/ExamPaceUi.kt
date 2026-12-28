@@ -41,10 +41,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.exampace.R
 import app.exampace.ads.Ads
 import app.exampace.data.FullSet
@@ -219,15 +221,27 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             composable("subjects") { SubjectsScreen(state, model, ::openUpgrade, back) }
             composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color.name) } }, back) }
             composable("exam") { ExamScreen(state, model.exam, back) }
-            composable("set/{id}") { entry ->
+            composable("set/{id}?new={new}", listOf(navArgument("new") { type = NavType.BoolType; defaultValue = false })) { entry ->
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
-                    SetScreen(full, model, onQuiz = { openQuiz(full) }, onBack = back)
+                    SetScreen(
+                        full,
+                        isNew = entry.arguments?.getBoolean("new") == true,
+                        model,
+                        onLearn = { nav.navigate("learn/${full.set.id}") },
+                        onQuiz = { openQuiz(full) },
+                        onBack = back,
+                    )
+                }
+            }
+            composable("learn/{id}") { entry ->
+                state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
+                    LearnScreen(full, onQuiz = { nav.popBackStack(); openQuiz(full) }, onBack = back)
                 }
             }
             composable("new") {
                 LaunchedEffect(newSet.createdId) {
                     newSet.createdId?.let { id ->
-                        nav.navigate("set/$id") { popUpTo("new") { inclusive = true } }
+                        nav.navigate("set/$id?new=true") { popUpTo("new") { inclusive = true } }
                         model.resetNewSet()
                     }
                 }

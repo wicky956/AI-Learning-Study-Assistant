@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -104,9 +103,10 @@ fun ExamScreen(state: StudyState, session: ExamSession, onBack: () -> Unit) = Su
         current.creating -> {
             Panel {
                 PanelHead("Making your practice exam", null, Kind.EXAM)
+                MakingScene(Kind.EXAM)
                 Hint("It covers all your ${state.subject.name} material. This can take a minute.")
-                CircularProgressIndicator()
             }
+            Waiting("Each question comes from your own pages.", "There are no hints until the end, just like in the real exam.", "You can pause and come back whenever you want.")
         }
         exam == null && current.examId == null -> {
             Panel {
@@ -114,7 +114,7 @@ fun ExamScreen(state: StudyState, session: ExamSession, onBack: () -> Unit) = Su
                 Hint("Up to 40 new questions from all your ${state.subject.name} material, with a timer and no hints. You can pause and come back.")
             }
             current.error?.let { ErrorText(it) }
-            MainButton("Make practice exam") { session.create() }
+            MainButton("Make practice exam", shine = true) { session.create() }
         }
         exam == null -> Unit // It was just saved and shows up in a moment.
         exam.exam.finishedAt == null -> RunningExam(exam, current.secondsLeft, session, onBack)
@@ -138,7 +138,7 @@ private fun RunningExam(exam: FullExam, secondsLeft: Int, session: ExamSession, 
         Text("Question ${index + 1} of ${questions.size}", Modifier.weight(1f))
         Text("%d:%02d left".format(secondsLeft / 60, secondsLeft % 60), fontWeight = FontWeight.SemiBold)
     }
-    Bar((questions.size - open).toFloat() / questions.size, Kind.EXAM.bright, wait = 0)
+    RunBar((questions.size - open).toFloat() / questions.size, Kind.EXAM.bright)
     Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     question.choices.forEachIndexed { i, choice ->
         Choice(i, choice, if (question.answer == i) ChoiceLook.SELECTED else ChoiceLook.OPEN) { session.answer(question, i) }

@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +66,10 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onBack: () -> 
     val level = StudyRules.level(points)
     val inLevel = points % StudyRules.POINTS_PER_LEVEL
     Hero {
-        IconTile(R.drawable.ic_trophy, Kind.CARDS.bright, size = 76.dp)
+        Row(verticalAlignment = Alignment.Bottom) {
+            IconTile(R.drawable.ic_trophy, Kind.CARDS.bright, Modifier.pop(150), size = 92.dp)
+            Pace(Mood.CHEER, 92.dp)
+        }
         Text("Level $level", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Kind.CARDS.bright)
         Text("${count(StudyRules.POINTS_PER_LEVEL - inLevel, "point")} to level ${level + 1}. You earn points by studying.", textAlign = TextAlign.Center)
@@ -90,12 +95,13 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onBack: () -> 
     }
     Panel {
         PanelTitle("Badges")
-        BadgeKind.entries.forEach { kind ->
+        BadgeKind.entries.forEachIndexed { i, kind ->
             val badge = state.data.badges.firstOrNull { it.kind == kind }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 IconTile(
                     if (badge == null) R.drawable.ic_lock else kind.icon,
                     if (badge == null) MaterialTheme.colorScheme.surfaceVariant else kind.color.bright,
+                    if (badge == null) Modifier else Modifier.pop(400 + i * 140).clip(RoundedCornerShape(16.dp)).shine(true),
                     size = 52.dp,
                     tint = if (badge == null) MaterialTheme.colorScheme.outline else Color(0xFF14213D),
                 )

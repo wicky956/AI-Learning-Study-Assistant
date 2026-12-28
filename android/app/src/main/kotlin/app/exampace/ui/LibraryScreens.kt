@@ -1,13 +1,16 @@
 package app.exampace.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -30,6 +33,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.exampace.data.FullSet
@@ -61,20 +66,36 @@ fun LibraryScreen(state: StudyState, onOpen: (String) -> Unit, onAdd: () -> Unit
 }
 
 @Composable
-fun SetScreen(full: FullSet, model: StudyViewModel, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage(full.set.title, onBack) {
+fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage(full.set.title, onBack) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var delete by rememberSaveable { mutableStateOf(false) }
+    if (isNew) {
+        Celebration(confetti = true) {
+            Pace(Mood.CHEER, 104.dp)
+            Text("Your study set is ready", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Amount(full.notes.size, "Notes", Kind.TUTOR, 0)
+        Amount(full.cards.size, "Cards", Kind.CARDS, 1)
+        Amount(full.usableQuestions.size, "Questions", Kind.QUIZ, 2)
+    }
     PrimaryTabRow(tab) {
         listOf("Notes", "Cards", "Quiz").forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
     }
     when (tab) {
         0 -> {
-            if (full.notes.isEmpty()) Hint("This set has no short notes.")
-            full.notes.sortedBy { it.position }.forEach { note ->
+            if (full.notes.any { it.bullets.isNotEmpty() }) {
+                MainButton("Learn step by step", shine = true, onClick = onLearn)
+            } else {
+                Hint("This set has no short notes.")
+            }
+            full.notes.sortedBy { it.position }.forEachIndexed { at, note ->
                 key(note.id) {
                     Panel {
+                        val kind = Kind.entries[at % Kind.entries.size]
                         PanelTitle(note.heading)
-                        note.bullets.forEach { Text("•  $it") }
+                        note.bullets.forEachIndexed { i, bullet -> Point(bullet, note, full, kind, number = i + 1, wait = 500 + at * 250 + i * 250) }
                         Row {
                             SourceButton(full, note.sourcePage)
                             EditButton(
@@ -137,6 +158,20 @@ fun SetScreen(full: FullSet, model: StudyViewModel, onQuiz: () -> Unit, onBack: 
             onBack()
             model.deleteSet(full.set.id)
         }) { delete = false }
+    }
+}
+
+/** How much of one thing the set has. */
+@Composable
+private fun RowScope.Amount(n: Int, name: String, kind: Kind, position: Int) {
+    val shown by grow(n.toFloat(), wait = 200 + position * 120)
+    Column(
+        Modifier.weight(1f).pop(position * 90).background(kind.wash, RoundedCornerShape(20.dp)).padding(vertical = 12.dp)
+            .clearAndSetSemantics { contentDescription = "$n $name" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("${shown.roundToInt()}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = kind.text)
+        Text(name, style = MaterialTheme.typography.labelMedium)
     }
 }
 

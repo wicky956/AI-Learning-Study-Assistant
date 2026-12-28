@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
@@ -60,6 +59,15 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
     }
     Hint("${count(setsLeft, "new set")} left this month")
 
+    var title by rememberSaveable(form.sourceName) { mutableStateOf(form.title) }
+    var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
+    if (form.creating) {
+        PanelHead("Making your study set", "This can take a minute.", Kind.CARDS)
+        MakingScene(Kind.CARDS)
+        Waiting("Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the set is made, it works without the internet.")
+        return@SubPage
+    }
+
     when (tab) {
         0 -> PanelHead("From a PDF", "Lecture notes, slides saved as PDF, or a book chapter.", Kind.QUIZ, R.drawable.ic_pdf)
         1 -> PanelHead("From photos", "Take a clear picture of each page.", Kind.TUTOR, R.drawable.ic_camera)
@@ -67,11 +75,11 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
     }
     PrimaryTabRow(tab) {
         listOf("PDF", "Photo", "Notes").forEachIndexed { i, name ->
-            Tab(tab == i, { if (tab != i) { tab = i; model.resetNewSet() } }, enabled = !form.creating, text = { Text(name) })
+            Tab(tab == i, { if (tab != i) { tab = i; model.resetNewSet() } }, text = { Text(name) })
         }
     }
 
-    val busy = form.reading || form.creating
+    val busy = form.reading
     when (tab) {
         0 -> SecondButton(if (form.pages.isEmpty()) "Choose a PDF" else "Choose another PDF", !busy) { pdf.launch(arrayOf("application/pdf")) }
         1 -> {
@@ -89,14 +97,15 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
             enabled = !busy, label = { Text("Paste or type your notes") },
         )
     }
-    if (form.reading) Busy("Reading the pages on your phone")
+    if (form.reading) {
+        MakingScene(Kind.TUTOR)
+        Hint("Reading the pages on your phone")
+    }
 
     val pages = if (tab == 2) remember(notes) { PageReader.pagesFromNotes(notes) } else form.pages
     val hasText = pages.any { it.text.length >= PageReader.MIN_PAGE_TEXT }
     if (hasText) {
-        var title by rememberSaveable(form.sourceName) { mutableStateOf(form.title) }
         val parts = remember(pages) { Material.split(pages) }
-        var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("Topic name") }, singleLine = true)
         if (parts.size > 1) {
             PanelTitle("Choose one part")
@@ -111,26 +120,16 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
             }
         }
         Hint("Only the text of these pages is sent to make your set. The file stays on your phone.")
-        if (form.creating) {
-            Busy("Making your study set. This can take a minute.")
-        } else {
-            MainButton("Make study set") {
-                val chosen = parts[part.coerceAtMost(parts.lastIndex)]
-                model.createSet(
-                    title,
-                    if (tab == 2) "Typed notes" else form.sourceName,
-                    pages.filter { it.pageNumber in chosen.firstPage..chosen.lastPage },
-                )
-            }
+        MainButton("Make study set") {
+            val chosen = parts[part.coerceAtMost(parts.lastIndex)]
+            model.createSet(
+                title,
+                if (tab == 2) "Typed notes" else form.sourceName,
+                pages.filter { it.pageNumber in chosen.firstPage..chosen.lastPage },
+            )
         }
     }
     form.error?.let { ErrorText(it) }
-}
-
-@Composable
-private fun Busy(text: String) = Row(verticalAlignment = Alignment.CenterVertically) {
-    CircularProgressIndicator()
-    Text("   $text")
 }
 
 private fun newPhotoFile(context: Context): Uri {

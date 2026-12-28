@@ -120,6 +120,8 @@ data class QuizSession(
     val chosen: Int? = null,
     val correct: Int = 0,
     val answered: Int = 0,
+    /** Right answers since the last mistake. */
+    val inARow: Int = 0,
     val finished: Boolean = false,
 ) {
     val question get() = questions.getOrNull(index)
@@ -247,7 +249,12 @@ class StudyViewModel(
         val question = session.question ?: return
         if (session.chosen != null) return
         val right = choice == question.correctIndex
-        quiz.value = session.copy(chosen = choice, answered = session.answered + 1, correct = session.correct + if (right) 1 else 0)
+        quiz.value = session.copy(
+            chosen = choice,
+            answered = session.answered + 1,
+            correct = session.correct + if (right) 1 else 0,
+            inARow = if (right) session.inARow + 1 else 0,
+        )
         viewModelScope.launch { repository.answerQuestion(question.id, right) }
     }
 
@@ -270,6 +277,7 @@ class StudyViewModel(
                 chosen = null,
                 answered = session.answered - if (session.chosen != null) 1 else 0,
                 correct = session.correct - if (wasRight) 1 else 0,
+                inARow = session.inARow - if (wasRight) 1 else 0,
             ),
         )
     }

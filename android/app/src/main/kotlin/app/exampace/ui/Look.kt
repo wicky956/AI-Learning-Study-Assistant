@@ -47,7 +47,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.exampace.R
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Each activity has one color and one icon, the same on every screen. */
 enum class Kind(@param:DrawableRes val icon: Int, val bright: Color, private val strong: Color, private val pale: Color) {
@@ -65,7 +67,7 @@ enum class Kind(@param:DrawableRes val icon: Int, val bright: Color, private val
     val wash @Composable get() = bright.copy(alpha = if (isSystemInDarkTheme()) 0.16f else 0.22f)
 }
 
-private val Ink = Color(0xFF14213D)
+val Ink = Color(0xFF14213D)
 
 @Composable
 fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = Ink) =
@@ -75,9 +77,15 @@ fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier
 
 /** The top of a panel: icon, title and one line under it. */
 @Composable
-fun PanelHead(title: String, hint: String?, kind: Kind, @DrawableRes icon: Int = kind.icon) =
+fun PanelHead(title: String, hint: String?, kind: Kind, @DrawableRes icon: Int = kind.icon, done: Boolean = false) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        IconTile(icon, kind.bright)
+        if (done) {
+            Box(Modifier.pop(300).size(44.dp).background(Kind.TUTOR.bright, RoundedCornerShape(14.dp)), Alignment.Center) {
+                Mark(right = true, Ink, Modifier.size(34.dp), wait = 500)
+            }
+        } else {
+            IconTile(icon, kind.bright)
+        }
         Column(Modifier.weight(1f)) {
             PanelTitle(title)
             if (hint != null) Hint(hint)
@@ -115,6 +123,7 @@ fun Track(progress: () -> Float, modifier: Modifier = Modifier, content: @Compos
     val line = onHero
     val path = remember { Path() }
     val measure = remember { PathMeasure() }
+    val lids by blink()
     Box(modifier.fillMaxWidth().height(172.dp), Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val width = 34.dp.toPx()
@@ -139,8 +148,9 @@ fun Track(progress: () -> Float, modifier: Modifier = Modifier, content: @Compos
             measure.getSegment(0f, at, path)
             drawPath(path, Kind.CARDS.bright, style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
             val runner = if (at == 0f) Offset(bounds.center.x, bounds.bottom) else measure.getPosition(at)
-            drawCircle(Color.White, 13.dp.toPx(), runner)
-            drawCircle(Kind.STREAK.bright, 8.dp.toPx(), runner)
+            // The feet move with the distance, so Pace stands still when the progress does.
+            val step = if (progress() in 0.001f..0.999f) sin(at / 9.dp.toPx()) else 0f
+            drawPace(runner - Offset(0f, 9.dp.toPx()), 14.dp.toPx(), if (progress() >= 1f) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.15f)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
@@ -197,9 +207,12 @@ fun Celebration(confetti: Boolean, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrate: Boolean) = Celebration(celebrate) {
     if (percent != null) {
-        Ring(percent, Kind.CARDS.bright, 132.dp, track = onHero.copy(alpha = 0.18f))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Ring(percent, Kind.CARDS.bright, 132.dp, track = onHero.copy(alpha = 0.18f))
+            Pace(if (celebrate) Mood.CHEER else Mood.CALM, 84.dp)
+        }
     } else {
-        IconTile(R.drawable.ic_check, Kind.CARDS.bright, size = 88.dp)
+        Pace(Mood.CHEER, 132.dp)
     }
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Text(hint, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

@@ -76,7 +76,7 @@ fun TodayScreen(
     if (state.sets.isEmpty()) {
         Panel {
             PanelHead("Add your first material", "Use a PDF, a photo of a page or your own notes.", Kind.CARDS, R.drawable.ic_pdf)
-            MainButton("Add material", onClick = onAdd)
+            MainButton("Add material", shine = true, onClick = onAdd)
             SecondButton("Try a sample chapter", onClick = onSample)
         }
         return@TabPage
@@ -89,8 +89,9 @@ fun TodayScreen(
                 "Today's plan is done",
                 "Your streak is ${count(state.streak, "day")}. Come back tomorrow for the next step.",
                 Kind.TUTOR,
-                R.drawable.ic_check,
+                done = true,
             )
+            PaceSays("Well done. Rest helps you remember, so I'm taking a nap.", Mood.SLEEP)
         }
     }
 
@@ -104,19 +105,20 @@ fun TodayScreen(
                 else -> "${count(due, "card")} due."
             },
             Kind.CARDS,
+            done = due == 0 && (day?.cardsReviewed ?: 0) > 0,
         )
         if (day != null && day.cardTarget > 0) Bar(day.cardsReviewed.toFloat() / day.cardTarget, Kind.CARDS.bright)
-        if (due > 0) MainButton("Review cards", onClick = onCards)
+        if (due > 0) MainButton("Review cards", shine = true, onClick = onCards)
     }
 
     state.quizSet?.let { set ->
         Panel {
-            PanelHead("2. Short quiz", set.set.title + if (set == state.weakestSet) ". This is your weakest topic." else "", Kind.QUIZ)
             val done = (day?.quizzesFinished ?: 0) > 0
+            PanelHead("2. Short quiz", set.set.title + if (set == state.weakestSet) ". This is your weakest topic." else "", Kind.QUIZ, done = done)
             if (done || state.dueCards.isNotEmpty()) {
                 SecondButton(if (done) "Take another quiz" else "Start quiz", onClick = onQuiz)
             } else {
-                MainButton("Start quiz", onClick = onQuiz)
+                MainButton("Start quiz", shine = true, onClick = onQuiz)
             }
         }
     }
@@ -152,7 +154,7 @@ private fun Week(state: StudyState) {
     val finished = state.data.streakDays
     val locale = LocalConfiguration.current.locales[0]
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        (6L downTo 0L).map { state.today.minusDays(it) }.forEach { date ->
+        (6L downTo 0L).map { state.today.minusDays(it) }.forEachIndexed { i, date ->
             val done = date in finished
             val name = date.dayOfWeek.getDisplayName(DayStyle.SHORT, locale)
             Column(
@@ -163,6 +165,7 @@ private fun Week(state: StudyState) {
                 IconTile(
                     R.drawable.ic_streak,
                     if (done) Kind.STREAK.bright else MaterialTheme.colorScheme.surfaceVariant,
+                    if (done) Modifier.pop(250 + i * 90) else Modifier,
                     size = 34.dp,
                     tint = if (done) Color(0xFF14213D) else MaterialTheme.colorScheme.outline,
                 )

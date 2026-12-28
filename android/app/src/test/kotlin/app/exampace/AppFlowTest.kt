@@ -8,14 +8,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.exampace.data.PageReader
 import app.exampace.ui.AppParts
@@ -24,6 +27,7 @@ import app.exampace.ui.Screen
 import app.exampace.ui.StudyViewModel
 import java.io.File
 import java.time.Duration
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -93,7 +97,14 @@ class AppFlowTest {
         tap("Show answer")
         shot("3-card")
         tap("Again")
-        repeat(10) { tap("Show answer"); tap("Good") }
+        // The open card can be swiped as well: left to see it again, right when it was known.
+        tap("Show answer")
+        swipeCard(right = false)
+        assertEquals(0, model.cards.value!!.remembered)
+        tap("Show answer")
+        swipeCard(right = true)
+        assertEquals(1, model.cards.value!!.remembered)
+        repeat(9) { tap("Show answer"); tap("Good") }
         waitFor("You remembered 10 cards")
         tap("Take a short quiz")
         repeat(10) { i ->
@@ -112,6 +123,18 @@ class AppFlowTest {
         ui.onNodeWithText("Cellular Respiration", substring = true).performClick()
         waitFor("Core Equation")
         shot("6-notes")
+        val notes = model.study.sets.single().notes.sortedBy { it.position }
+        tap("Learn step by step")
+        notes.forEachIndexed { i, note ->
+            waitFor(note.heading)
+            repeat(note.bullets.size - 1) { tap("Next point") }
+            waitFor("say it in your own words")
+            if (i == 0) shot("6b-learn")
+            tap(if (note == notes.last()) "Finish" else "Next note")
+        }
+        waitFor("You went through ${notes.size} notes")
+        shot("6c-learned")
+        back()
         ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         tap("Plan")
         waitFor("Your days")
@@ -119,6 +142,11 @@ class AppFlowTest {
         tap("Settings")
         waitFor("Daily reminder")
         shot("8-settings")
+    }
+
+    private fun swipeCard(right: Boolean) {
+        ui.onNodeWithText("Answer").performTouchInput { if (right) swipeRight(0f, 500f) else swipeLeft(500f, 0f) }
+        ui.waitForIdle()
     }
 
     private fun back() {

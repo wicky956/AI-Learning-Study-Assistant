@@ -3,8 +3,11 @@ package app.exampace.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +17,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +30,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -35,9 +43,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,16 +55,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.exampace.R
 import app.exampace.ads.Ads
 import app.exampace.core.Rating
 import app.exampace.data.Card
 import app.exampace.data.FullSet
 import app.exampace.data.Question
 import app.exampace.data.StudyRepository
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun CardsScreen(
@@ -82,8 +96,9 @@ fun CardsScreen(
         return@SubPage
     }
     var last by remember { mutableStateOf(Rating.GOOD) }
-    Bar(session.remembered.toFloat() / session.total, Kind.CARDS.bright, wait = 0)
+    RunBar(session.remembered.toFloat() / session.total, Kind.CARDS.bright)
     Hint("${session.total - session.remembered} left")
+    val rate = { rating: Rating -> last = rating; onRate(rating) }
     AnimatedContent(
         CardFace(card, session.flipped),
         // A remembered card leaves to the right. One that comes back leaves to the left.
@@ -95,19 +110,19 @@ fun CardsScreen(
         contentKey = { it.card.id },
         label = "card",
     ) { face ->
-        FlipCard(face, more = session.queue.size > 1, onFlip)
+        FlipCard(face, more = session.queue.size > 1, onFlip, onKnown = { known -> rate(if (known) Rating.GOOD else Rating.AGAIN) })
     }
     if (!session.flipped) {
         MainButton("Show answer", onClick = onFlip)
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val size = Modifier.weight(1f).heightIn(min = 52.dp)
-            val rate = { rating: Rating -> last = rating; onRate(rating) }
             val shape = MaterialTheme.shapes.medium
             FilledTonalButton({ rate(Rating.AGAIN) }, size, shape = shape, colors = washed(Kind.QUIZ)) { Text("Again") }
             Button({ rate(Rating.GOOD) }, size, shape = shape) { Text("Good") }
             FilledTonalButton({ rate(Rating.EASY) }, size, shape = shape, colors = washed(Kind.TUTOR)) { Text("Easy") }
         }
+        Hint("You can also swipe the card: right if you knew it, left to see it again.")
         SourceButton(sets.firstOrNull { it.set.id == card.setId }, card.sourcePage)
     }
 }
@@ -117,9 +132,21 @@ private data class CardFace(val card: Card, val flipped: Boolean)
 @Composable
 private fun washed(kind: Kind) = ButtonDefaults.filledTonalButtonColors(containerColor = kind.wash, contentColor = kind.text)
 
-/** The question in front and the answer on the back, on top of the rest of the deck. */
+/** The question in front and the answer on the back, on top of the rest of the deck. The open card can be swiped away. */
 @Composable
-private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit) {
+private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val touch = LocalHapticFeedback.current
+    val side = remember { Animatable(0f) }
+    var decided by remember { mutableStateOf(false) }
+    // The last card can come straight back, and then it returns to its place.
+    LaunchedEffect(face.flipped) {
+        if (!face.flipped) {
+            decided = false
+            side.animateTo(0f)
+        }
+    }
+    val far = with(LocalDensity.current) { SWIPE_FAR.toPx() }
     val turn by animateFloatAsState(if (face.flipped) 180f else 0f, tween(420, easing = FastOutSlowInEasing), label = "flip")
     val back = turn > 90f
     Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
@@ -130,8 +157,23 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit) {
         }
         Surface(
             onFlip,
-            Modifier.fillMaxWidth().heightIn(min = 300.dp).graphicsLayer {
+            Modifier.fillMaxWidth().draggable(
+                rememberDraggableState { by -> scope.launch { side.snapTo(side.value + by) } },
+                Orientation.Horizontal,
+                enabled = face.flipped && !decided,
+                onDragStopped = { speed ->
+                    if (abs(side.value) > far || abs(side.value) > far / 3 && abs(speed) > 1_200 && speed * side.value > 0) {
+                        decided = true
+                        touch.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onKnown(side.value > 0)
+                    } else {
+                        side.animateTo(0f, spring(Spring.DampingRatioMediumBouncy))
+                    }
+                },
+            ).heightIn(min = 300.dp).graphicsLayer {
                 rotationY = turn
+                translationX = side.value
+                rotationZ = side.value / size.width * 9
                 cameraDistance = 14 * density
             },
             enabled = !face.flipped,
@@ -153,8 +195,27 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit) {
                 }
             }
         }
+        SwipeLabel("Good", Kind.TUTOR, Modifier.align(Alignment.TopStart)) { side.value / far }
+        SwipeLabel("Again", Kind.QUIZ, Modifier.align(Alignment.TopEnd)) { -side.value / far }
     }
 }
+
+private val SWIPE_FAR = 96.dp
+
+/** Says what letting go of the card will do. Screen readers use the buttons instead. */
+@Composable
+private fun SwipeLabel(text: String, kind: Kind, modifier: Modifier, amount: () -> Float) = Text(
+    text,
+    modifier.padding(16.dp).graphicsLayer {
+        val shown = amount().coerceIn(0f, 1f)
+        alpha = shown
+        scaleX = 0.7f + shown * 0.4f
+        scaleY = scaleX
+    }.background(kind.bright, CircleShape).padding(horizontal = 18.dp, vertical = 8.dp).clearAndSetSemantics {},
+    style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.Bold,
+    color = Ink,
+)
 
 @Composable
 fun QuizScreen(
@@ -185,12 +246,12 @@ fun QuizScreen(
         MainButton("Back to Today", onClick = onBack)
         return@SubPage
     }
-    Bar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size, Kind.QUIZ.bright, wait = 0)
+    RunBar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size, Kind.QUIZ.bright)
     AnimatedContent(
         session,
         transitionSpec = {
             (slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(300))) togetherWith
-                (slideOutHorizontally(tween(200)) { -it / 3 } + fadeOut(tween(150)))
+                (slideOutHorizontally(tween(200)) { -it / 3 } + fadeOut(tween(150))) using SizeTransform(clip = false)
         },
         contentKey = { it.question?.id },
         label = "question",
@@ -220,7 +281,7 @@ private fun QuizQuestionView(
             i == session.chosen -> ChoiceLook.WRONG
             else -> ChoiceLook.PASSED
         }
-        Choice(i, choice, look) {
+        Choice(i, choice, look, Modifier.arrive(80 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
             touch.performHapticFeedback(if (i == question.correctIndex) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             onAnswer(i)
         }
@@ -228,19 +289,37 @@ private fun QuizQuestionView(
     if (session.chosen != null) {
         val right = session.chosen == question.correctIndex
         Panel {
-            PanelHead(
-                if (right) "Correct" else "Not quite",
-                if (right) "+${StudyRepository.POINTS_PER_CORRECT_ANSWER} points" else "It will come back in your next quiz.",
-                if (right) Kind.TUTOR else Kind.QUIZ,
-                if (right) R.drawable.ic_check else R.drawable.ic_target,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pace(if (right) Mood.CHEER else Mood.SORRY, 72.dp)
+                Column(Modifier.weight(1f)) {
+                    PanelTitle(if (right) "Correct" else "Not quite")
+                    Hint(if (right) "+${StudyRepository.POINTS_PER_CORRECT_ANSWER} points" else "It will come back in your next quiz.")
+                }
+                if (session.inARow >= 3) {
+                    Text(
+                        "${session.inARow} in a row",
+                        Modifier.pop(250).background(Kind.STREAK.bright, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Ink,
+                    )
+                }
+            }
             Text(question.explanation)
             Row {
                 SourceButton(set, question.sourcePage, question.supportingQuote)
                 TextButton({ onAskTutor(question) }) { Text("Ask the tutor") }
             }
         }
-        MainButton(if (session.index + 1 == session.questions.size) "Finish" else "Next question", onClick = onNext)
+        // The explanation can be below the edge of the screen, so the page moves up to it.
+        val next = remember { BringIntoViewRequester() }
+        LaunchedEffect(Unit) {
+            delay(500)
+            next.bringIntoView()
+        }
+        Box(Modifier.bringIntoViewRequester(next)) {
+            MainButton(if (session.index + 1 == session.questions.size) "Finish" else "Next question", onClick = onNext)
+        }
     }
     TextButton(onReport) { Text("Report a mistake in this question") }
 }
@@ -254,7 +333,7 @@ enum class ChoiceLook(val label: String?) {
 }
 
 @Composable
-fun Choice(index: Int, text: String, look: ChoiceLook, onClick: () -> Unit) {
+fun Choice(index: Int, text: String, look: ChoiceLook, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = when (look) {
         ChoiceLook.SELECTED -> colors.primary
@@ -268,7 +347,7 @@ fun Choice(index: Int, text: String, look: ChoiceLook, onClick: () -> Unit) {
     val letter by animateColorAsState(accent ?: colors.surfaceVariant, label = "letter")
     Surface(
         onClick,
-        Modifier.fillMaxWidth().press(source).react(look),
+        modifier.fillMaxWidth().press(source).react(look),
         enabled = look == ChoiceLook.OPEN || look == ChoiceLook.SELECTED,
         shape = RoundedCornerShape(18.dp),
         color = fill,
@@ -277,7 +356,9 @@ fun Choice(index: Int, text: String, look: ChoiceLook, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Box(Modifier.size(34.dp).background(letter, CircleShape), Alignment.Center) {
-                Text(
+                if (look == ChoiceLook.RIGHT || look == ChoiceLook.WRONG) {
+                    Mark(look == ChoiceLook.RIGHT, colors.surfaceContainerLow, Modifier.size(28.dp))
+                } else Text(
                     "${'A' + index}",
                     style = MaterialTheme.typography.labelLarge,
                     color = if (accent == null) colors.onSurfaceVariant else colors.surfaceContainerLow,
