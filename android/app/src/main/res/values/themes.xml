@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.ExamPace" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="brand">#1D4ED8</color>
+</resources>
