@@ -1,0 +1,8 @@
+{
+  "name": "ExamPace — AI Study Assistant",
+  "description": "Turn your notes and PDFs into a daily study plan of spaced-repetition flashcards, source-cited quizzes, timed practice exams, and a grounded AI tutor built around your exam date.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
