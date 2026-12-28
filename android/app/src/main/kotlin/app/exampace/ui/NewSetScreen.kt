@@ -34,7 +34,7 @@ import app.exampace.data.PageReader
 import java.io.File
 
 @Composable
-fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onBack: () -> Unit) = SubPage("Add material", onBack) {
+fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit) = SubPage("Add material", onBack) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var notes by rememberSaveable { mutableStateOf("") }
@@ -54,6 +54,7 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onBack: () 
             PanelTitle("No new sets left this month")
             Hint("New sets start again on the 1st. You can still study all the sets you have.")
         }
+        if (onUpgrade != null) MainButton("See Pro", onClick = onUpgrade)
         return@SubPage
     }
     Hint("${count(setsLeft, "new set")} left this month")

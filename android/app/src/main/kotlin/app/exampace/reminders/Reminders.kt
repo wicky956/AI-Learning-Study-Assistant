@@ -20,9 +20,15 @@ import app.exampace.ExamPaceApp
 import app.exampace.MainActivity
 import app.exampace.R
 import app.exampace.data.Profile
+import app.exampace.data.StudyData
+import app.exampace.data.Subject
+import java.time.DayOfWeek
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.first
 
 /** One reminder a day at the time the student chose, and none once the day's plan is finished. */
@@ -80,19 +86,41 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         repository.startDay()
         val data = repository.data.first()
         val profile = data.profile ?: return Result.success()
-        val day = data.days.firstOrNull { it.date == repository.today() }
-        if (day != null && !day.finished && (day.cardTarget > 0 || day.quizNeeded)) {
-            val left = (day.cardTarget - day.cardsReviewed).coerceAtLeast(0)
-            Reminders.show(
-                applicationContext,
-                when (left) {
-                    0 -> "Your short quiz is ready."
-                    1 -> "1 card is due today."
-                    else -> "$left cards are due today."
-                },
-            )
-        }
+        reminderText(data, profile, repository.today(), repository.clock.instant())?.let { Reminders.show(applicationContext, it) }
         Reminders.scheduleNext(applicationContext, profile)
         return Result.success()
     }
+}
+
+/** What to say today, or null when the plan is finished or there is nothing to do. */
+internal fun reminderText(data: StudyData, profile: Profile, today: LocalDate, now: Instant): String? {
+    val subject = data.subjects.firstOrNull { it.id == profile.subjectId } ?: return null
+    val day = data.days.firstOrNull { it.date == today && it.subjectId == subject.id }
+    if (day == null || day.finished || (day.cardTarget == 0 && !day.quizNeeded)) return null
+
+    val task = when (val left = (day.cardTarget - day.cardsReviewed).coerceAtLeast(0)) {
+        0 -> "Your short quiz is ready."
+        1 -> "1 card is due today."
+        else -> "$left cards are due today."
+    }
+    val daysLeft = subject.examDate?.let { ChronoUnit.DAYS.between(today, it) }
+    val news = when {
+        daysLeft == 1L -> "Your ${subject.name} exam is tomorrow."
+        daysLeft != null && daysLeft in 2..14 -> "$daysLeft days to your ${subject.name} exam."
+        today.dayOfWeek == DayOfWeek.MONDAY -> weeklyNews(data, subject, today, now)
+        else -> null
+    }
+    return listOfNotNull(news, task).joinToString(" ")
+}
+
+private fun weeklyNews(data: StudyData, subject: Subject, today: LocalDate, now: Instant): String? {
+    val weekAgo = data.readinessDays.firstOrNull { it.subjectId == subject.id && it.date == today.minusDays(7) } ?: return null
+    val change = data.readiness(subject.id, now).overall - weekAgo.value
+    val weakest = data.setsOf(subject.id).minByOrNull { it.mastery(now) }?.set?.title
+    val direction = when {
+        change > 0 -> "Your readiness rose by $change points this week."
+        change < 0 -> "Your readiness fell by ${-change} points this week."
+        else -> "Your readiness stayed the same this week."
+    }
+    return direction + if (weakest == null) "" else " Weakest topic: $weakest."
 }

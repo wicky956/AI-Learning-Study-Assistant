@@ -7,6 +7,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Relation
@@ -21,6 +22,7 @@ import app.exampace.core.CardPhase
 import app.exampace.core.QuizQuestion
 import app.exampace.core.QuizResult
 import app.exampace.core.StudyGoal
+import app.exampace.core.StudyRules
 import app.exampace.core.TodayProgress
 import app.exampace.core.Topic
 import java.time.Instant
@@ -28,27 +30,48 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 
-/** One row with everything the student chose, plus the points earned. */
+/** One row with everything the student chose, plus the points earned and what was used this month. */
 @Entity(tableName = "profile")
 data class Profile(
     @PrimaryKey val id: Int = 0,
     val age: Int,
-    @Embedded val goal: Goal,
+    /** The subject that is open now. */
+    val subjectId: String,
     val reminderOn: Boolean,
     val reminderHour: Int,
     val reminderMinute: Int,
     val points: Int = 0,
+    val color: String = "",
     val usageMonth: String = "",
-    val setsThisMonth: Int = 0,
+    val setsUsed: Int = 0,
+    val repliesUsed: Int = 0,
+    val examsUsed: Int = 0,
+    val sampleExamUsed: Boolean = false,
+    val bonusDay: LocalDate? = null,
+    /** Reasons for which the upgrade screen has opened by itself, so that each does it once. */
+    val promptsSeen: List<String> = emptyList(),
 )
 
-data class Goal(val subject: String, val examDate: LocalDate?, val dailyMinutes: Int, val startedOn: LocalDate) {
-    fun toCore() = StudyGoal(subject, examDate, dailyMinutes, startedOn)
+/** One subject with its own exam date, material and plan. */
+@Entity(tableName = "subjects")
+data class Subject(
+    @PrimaryKey val id: String,
+    val name: String,
+    val examDate: LocalDate?,
+    val dailyMinutes: Int,
+    val startedOn: LocalDate,
+    val createdAt: Instant,
+) {
+    fun toCore() = StudyGoal(name, examDate, dailyMinutes, startedOn)
 }
 
-@Entity(tableName = "study_sets")
+@Entity(
+    tableName = "study_sets",
+    foreignKeys = [ForeignKey(Subject::class, ["id"], ["subjectId"], onDelete = ForeignKey.CASCADE)],
+)
 data class StudySet(
     @PrimaryKey val id: String,
+    @ColumnInfo(index = true) val subjectId: String,
     val title: String,
     val sourceName: String,
     val createdAt: Instant,
@@ -132,17 +155,21 @@ data class Question(
 @Entity(tableName = "quiz_results")
 data class QuizResultRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val subjectId: String,
+    /** Empty for a practice exam, which covers several sets. */
     val setId: String,
     val correct: Int,
     val total: Int,
     val finishedAt: Instant,
 ) {
-    fun toCore() = QuizResult(setId, correct, total, finishedAt)
+    fun toCore() = QuizResult(setId, correct, total, finishedAt, practiceExam = setId.isEmpty())
 }
 
-@Entity(tableName = "days")
+/** The work of one day in one subject. */
+@Entity(tableName = "days", primaryKeys = ["date", "subjectId"])
 data class StudyDay(
-    @PrimaryKey val date: LocalDate,
+    val date: LocalDate,
+    val subjectId: String,
     val cardTarget: Int,
     val cardsReviewed: Int = 0,
     val quizNeeded: Boolean,
@@ -161,6 +188,71 @@ data class ExamResult(
     val result: String,
 )
 
+/** The readiness score at the end of a day, for the weekly change and the prediction. */
+@Entity(tableName = "readiness", primaryKeys = ["subjectId", "date"])
+data class ReadinessDay(val subjectId: String, val date: LocalDate, val value: Int)
+
+@Entity(
+    tableName = "practice_exams",
+    foreignKeys = [ForeignKey(Subject::class, ["id"], ["subjectId"], onDelete = ForeignKey.CASCADE)],
+)
+data class PracticeExam(
+    @PrimaryKey val id: String,
+    @ColumnInfo(index = true) val subjectId: String,
+    val createdAt: Instant,
+    val secondsLeft: Int,
+    val finishedAt: Instant? = null,
+)
+
+@Entity(
+    tableName = "exam_questions",
+    foreignKeys = [ForeignKey(PracticeExam::class, ["id"], ["examId"], onDelete = ForeignKey.CASCADE)],
+)
+data class ExamQuestion(
+    @PrimaryKey val id: String,
+    @ColumnInfo(index = true) val examId: String,
+    val position: Int,
+    val setId: String,
+    val question: String,
+    val choices: List<String>,
+    val correctIndex: Int,
+    val explanation: String,
+    val sourcePage: Int,
+    val supportingQuote: String,
+    val answer: Int? = null,
+    val reported: Boolean = false,
+) {
+    val right get() = answer == correctIndex
+}
+
+data class FullExam(
+    @Embedded val exam: PracticeExam,
+    @Relation(parentColumn = "id", entityColumn = "examId") val allQuestions: List<ExamQuestion>,
+) {
+    val questions get() = allQuestions.filterNot { it.reported }.sortedBy { it.position }
+}
+
+@Entity(
+    tableName = "messages",
+    foreignKeys = [ForeignKey(Subject::class, ["id"], ["subjectId"], onDelete = ForeignKey.CASCADE)],
+)
+data class Message(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(index = true) val subjectId: String,
+    val fromStudent: Boolean,
+    val text: String,
+    /** The pages the reply is based on, each as "page number:set id". */
+    val sources: List<String> = emptyList(),
+    /** The fixed message with places to get help. It never goes to the AI. */
+    val safety: Boolean = false,
+    val reported: Boolean = false,
+)
+
+enum class BadgeKind { FIRST_SET, WEEK_STREAK, TOPIC_MASTERED, EXAM_FINISHED }
+
+@Entity(tableName = "badges")
+data class Badge(@PrimaryKey val kind: BadgeKind, val earnedOn: LocalDate)
+
 data class FullSet(
     @Embedded val set: StudySet,
     @Relation(parentColumn = "id", entityColumn = "setId") val pages: List<Page>,
@@ -170,6 +262,8 @@ data class FullSet(
 ) {
     val topic get() = Topic(set.id, set.title, set.covered)
     val usableQuestions get() = questions.filterNot { it.reported }
+
+    fun mastery(now: Instant) = StudyRules.mastery(cards.map { it.memory() }, questions.map { it.toCore() }, now)
 }
 
 @Dao
@@ -191,14 +285,26 @@ interface StudyDao {
     @Query("SELECT * FROM study_sets ORDER BY createdAt")
     suspend fun sets(): List<FullSet>
 
+    @Query("SELECT * FROM subjects ORDER BY createdAt")
+    fun watchSubjects(): Flow<List<Subject>>
+
+    @Query("SELECT * FROM subjects WHERE id = :id")
+    suspend fun subject(id: String): Subject?
+
+    @Upsert
+    suspend fun saveSubject(subject: Subject)
+
+    @Query("DELETE FROM subjects WHERE id = :id")
+    suspend fun deleteSubject(id: String)
+
     @Query("SELECT * FROM quiz_results")
     fun watchQuizResults(): Flow<List<QuizResultRow>>
 
     @Query("SELECT * FROM days")
     fun watchDays(): Flow<List<StudyDay>>
 
-    @Query("SELECT * FROM days WHERE date = :date")
-    suspend fun day(date: LocalDate): StudyDay?
+    @Query("SELECT * FROM days WHERE date = :date AND subjectId = :subjectId")
+    suspend fun day(date: LocalDate, subjectId: String): StudyDay?
 
     @Upsert
     suspend fun saveDay(day: StudyDay)
@@ -208,6 +314,74 @@ interface StudyDao {
 
     @Insert
     suspend fun addExamResult(result: ExamResult)
+
+    @Query("SELECT * FROM readiness")
+    fun watchReadiness(): Flow<List<ReadinessDay>>
+
+    @Upsert
+    suspend fun saveReadiness(day: ReadinessDay)
+
+    @Query("SELECT * FROM badges")
+    fun watchBadges(): Flow<List<Badge>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addBadge(badge: Badge)
+
+    @Transaction
+    @Query("SELECT * FROM practice_exams ORDER BY createdAt DESC")
+    fun watchExams(): Flow<List<FullExam>>
+
+    @Transaction
+    @Query("SELECT * FROM practice_exams WHERE id = :id")
+    suspend fun exam(id: String): FullExam?
+
+    @Insert
+    suspend fun insertExam(exam: PracticeExam)
+
+    @Insert
+    suspend fun insertExamQuestions(questions: List<ExamQuestion>)
+
+    @Update
+    suspend fun updateExam(exam: PracticeExam)
+
+    @Query("UPDATE practice_exams SET secondsLeft = :seconds WHERE id = :id")
+    suspend fun saveExamTime(id: String, seconds: Int)
+
+    @Query("UPDATE exam_questions SET answer = :answer WHERE id = :id")
+    suspend fun answerExamQuestion(id: String, answer: Int)
+
+    @Query("UPDATE exam_questions SET reported = 1 WHERE id = :id")
+    suspend fun reportExamQuestion(id: String)
+
+    @Query("SELECT * FROM messages ORDER BY id")
+    fun watchMessages(): Flow<List<Message>>
+
+    @Insert
+    suspend fun addMessage(message: Message): Long
+
+    @Query("DELETE FROM messages WHERE id = :id")
+    suspend fun deleteMessage(id: Long)
+
+    @Query("UPDATE messages SET reported = 1 WHERE id = :id")
+    suspend fun reportMessage(id: Long)
+
+    @Query("DELETE FROM messages WHERE subjectId = :subjectId")
+    suspend fun clearMessages(subjectId: String)
+
+    @Query("SELECT * FROM subjects ORDER BY createdAt")
+    suspend fun subjects(): List<Subject>
+
+    @Query("SELECT * FROM quiz_results")
+    suspend fun quizResults(): List<QuizResultRow>
+
+    @Query("SELECT * FROM days")
+    suspend fun days(): List<StudyDay>
+
+    @Query("SELECT * FROM exam_results ORDER BY examDate DESC")
+    suspend fun examResults(): List<ExamResult>
+
+    @Query("SELECT * FROM messages ORDER BY id")
+    suspend fun messages(): List<Message>
 
     @Insert
     suspend fun insertSet(set: StudySet)
@@ -267,9 +441,10 @@ class Converters {
 @Database(
     entities = [
         Profile::class, StudySet::class, Page::class, Note::class, Card::class, Question::class,
-        QuizResultRow::class, StudyDay::class, ExamResult::class,
+        QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
+        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class,
     ],
-    version = 1,
+    version = 2,
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

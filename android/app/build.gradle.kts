@@ -1,7 +1,22 @@
+import com.android.build.api.dsl.ApplicationBuildType
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+}
+
+/** A setting from gradle.properties, which may be empty. */
+fun setting(name: String) = providers.gradleProperty("exampace.$name").getOrElse("").trim()
+
+// Google's own test ads. Real ad units must never be used while testing.
+val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testNativeAdUnit = "ca-app-pub-3940256099942544/2247696110"
+val testRewardedAdUnit = "ca-app-pub-3940256099942544/5224354917"
+
+val keystore = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
 android {
@@ -14,12 +29,10 @@ android {
         applicationId = "app.exampace"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
-        val serverUrl = providers.gradleProperty("exampace.serverUrl").getOrElse("").trimEnd('/')
-        buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
-        val cloudProjectNumber = providers.gradleProperty("exampace.cloudProjectNumber").getOrElse("").ifEmpty { "0" }
-        buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${cloudProjectNumber}L")
+        versionCode = 2
+        versionName = "0.2.0"
+        buildConfigField("String", "SERVER_URL", "\"${setting("serverUrl").trimEnd('/')}\"")
+        buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${setting("cloudProjectNumber").ifEmpty { "0" }}L")
     }
 
     buildFeatures {
@@ -27,8 +40,30 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (!keystore.isEmpty) create("release") {
+            storeFile = rootProject.file(keystore.getProperty("storeFile"))
+            storePassword = keystore.getProperty("storePassword")
+            keyAlias = keystore.getProperty("keyAlias")
+            keyPassword = keystore.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
+        fun adUnits(type: ApplicationBuildType, appId: String, native: String, rewarded: String) = with(type) {
+            manifestPlaceholders["admobAppId"] = appId
+            buildConfigField("String", "ADMOB_APP_ID", "\"$appId\"")
+            buildConfigField("String", "NATIVE_AD_UNIT", "\"$native\"")
+            buildConfigField("String", "REWARDED_AD_UNIT", "\"$rewarded\"")
+        }
+        debug {
+            versionNameSuffix = "-test"
+            adUnits(this, testAdMobAppId, testNativeAdUnit, testRewardedAdUnit)
+        }
         release {
+            // Without ad units the release has no ads, but the consent library still needs an app id.
+            adUnits(this, setting("admobAppId").ifEmpty { testAdMobAppId }, setting("nativeAdUnit"), setting("rewardedAdUnit"))
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -60,6 +95,9 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.android.play:integrity:1.7.0")
+    implementation("com.android.billingclient:billing-ktx:9.2.1")
+    implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

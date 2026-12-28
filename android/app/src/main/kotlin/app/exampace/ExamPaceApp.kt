@@ -2,20 +2,56 @@ package app.exampace
 
 import android.app.Application
 import androidx.room.Room
+import app.exampace.ads.Ads
+import app.exampace.ads.AdUnits
+import app.exampace.ads.GoogleAds
 import app.exampace.data.PageReader
 import app.exampace.data.PlayIntegrity
+import app.exampace.data.ServerServices
 import app.exampace.data.StudyDatabase
 import app.exampace.data.StudyRepository
-import app.exampace.data.StudySetApi
 import app.exampace.data.deviceId
+import app.exampace.ui.AppParts
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class ExamPaceApp : Application() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** The debug build swaps some parts for stand-ins, so that testers can use every feature. */
+    private val build by lazy { BuildParts(this, scope) }
+    private val ads: Ads? by lazy {
+        val units = AdUnits(BuildConfig.ADMOB_APP_ID, BuildConfig.NATIVE_AD_UNIT, BuildConfig.REWARDED_AD_UNIT)
+        if (units.native.isEmpty() || units.rewarded.isEmpty()) null else GoogleAds(this, units, scope)
+    }
+
+    val store by lazy { build.store }
+    val pageReader by lazy { PageReader(this) }
     val repository by lazy {
+        val server = ServerServices(
+            BuildConfig.SERVER_URL,
+            deviceId(this),
+            purchaseToken = { store.pro.value?.purchaseToken },
+            integrityToken = PlayIntegrity(this, BuildConfig.CLOUD_PROJECT_NUMBER)::token,
+        )
         StudyRepository(
-            db = Room.databaseBuilder(this, StudyDatabase::class.java, "study.db").build(),
-            source = StudySetApi(BuildConfig.SERVER_URL, deviceId(this), PlayIntegrity(this, BuildConfig.CLOUD_PROJECT_NUMBER)::token),
+            db = Room.databaseBuilder(this, StudyDatabase::class.java, "study.db")
+                // Version 1 was only in the first test build.
+                .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
+                .build(),
+            services = build.services(server),
+            isPro = { store.pro.value != null },
             sampleJson = { assets.open("sample_set.json").bufferedReader().use { it.readText() } },
+            background = scope,
+            clock = build.clock,
         )
     }
-    val pageReader by lazy { PageReader(this) }
+
+    fun parts(onTimeChanged: () -> Unit) = AppParts(
+        store,
+        ads,
+        privacyUrl = BuildConfig.SERVER_URL.let { if (it.isEmpty()) "" else "$it/privacy" },
+        testPanel = { build.TestPanel(repository, onTimeChanged) },
+    )
 }

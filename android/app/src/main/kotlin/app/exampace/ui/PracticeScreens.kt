@@ -26,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.exampace.ads.Ads
 import app.exampace.core.Rating
 import app.exampace.data.FullSet
+import app.exampace.data.Question
 
 @Composable
 fun CardsScreen(
@@ -36,6 +38,7 @@ fun CardsScreen(
     onFlip: () -> Unit,
     onRate: (Rating) -> Unit,
     onQuiz: (() -> Unit)?,
+    ads: Ads?,
     onBack: () -> Unit,
 ) = SubPage("Flashcards", onBack) {
     val card = session?.card
@@ -44,6 +47,7 @@ fun CardsScreen(
             PanelTitle("Session done")
             Hint("You remembered ${count(session?.remembered ?: 0, "card")}. Each one comes back shortly before you would forget it.")
         }
+        ads?.Panel()
         if (onQuiz != null) MainButton("Take a short quiz", onClick = onQuiz)
         SecondButton("Back to Today", onClick = onBack)
         return@SubPage
@@ -77,6 +81,8 @@ fun QuizScreen(
     onAnswer: (Int) -> Unit,
     onNext: () -> Unit,
     onReport: () -> Unit,
+    onAskTutor: (Question) -> Unit,
+    ads: Ads?,
     onBack: () -> Unit,
 ) = SubPage(session?.title ?: "Quiz", onBack) {
     val question = session?.question
@@ -89,54 +95,65 @@ fun QuizScreen(
                 PanelTitle("No questions left in this set")
             }
         }
+        ads?.Panel()
         MainButton("Back to Today", onClick = onBack)
         return@SubPage
     }
     LinearProgressIndicator({ session.index.toFloat() / session.questions.size }, Modifier.fillMaxWidth())
     Hint("Question ${session.index + 1} of ${session.questions.size}")
     Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-    question.choices.forEachIndexed { i, choice -> Choice(choice, i, session.chosen, question.correctIndex) { onAnswer(i) } }
+    question.choices.forEachIndexed { i, choice ->
+        val look = when {
+            session.chosen == null -> ChoiceLook.OPEN
+            i == question.correctIndex -> ChoiceLook.RIGHT
+            i == session.chosen -> ChoiceLook.WRONG
+            else -> ChoiceLook.PASSED
+        }
+        Choice(choice, look) { onAnswer(i) }
+    }
     if (session.chosen != null) {
         Panel {
             PanelTitle(if (session.chosen == question.correctIndex) "Correct" else "Not quite")
             Text(question.explanation)
-            SourceButton(set, question.sourcePage, question.supportingQuote)
+            Row {
+                SourceButton(set, question.sourcePage, question.supportingQuote)
+                TextButton({ onAskTutor(question) }) { Text("Ask the tutor") }
+            }
         }
         MainButton(if (session.index + 1 == session.questions.size) "Finish" else "Next question", onClick = onNext)
     }
     TextButton(onReport) { Text("Report a mistake in this question") }
 }
 
+enum class ChoiceLook(val label: String?) {
+    OPEN(null),
+    SELECTED("Your answer"),
+    RIGHT("Right answer"),
+    WRONG("Your answer"),
+    PASSED(null),
+}
+
 @Composable
-private fun Choice(text: String, index: Int, chosen: Int?, correct: Int, onClick: () -> Unit) {
+fun Choice(text: String, look: ChoiceLook, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val label = when {
-        chosen == null -> null
-        index == correct -> "Right answer"
-        index == chosen -> "Your answer"
-        else -> null
-    }
-    val border = when {
-        chosen != null && index == correct -> BorderStroke(2.dp, rightColor)
-        chosen == index -> BorderStroke(2.dp, colors.error)
-        else -> BorderStroke(1.dp, colors.outlineVariant)
+    val accent = when (look) {
+        ChoiceLook.SELECTED -> colors.primary
+        ChoiceLook.RIGHT -> rightColor
+        ChoiceLook.WRONG -> colors.error
+        ChoiceLook.OPEN, ChoiceLook.PASSED -> null
     }
     Surface(
         onClick,
         Modifier.fillMaxWidth(),
-        enabled = chosen == null,
+        enabled = look == ChoiceLook.OPEN || look == ChoiceLook.SELECTED,
         shape = RoundedCornerShape(12.dp),
         color = colors.surfaceContainerLow,
-        border = border,
+        border = if (accent == null) BorderStroke(1.dp, colors.outlineVariant) else BorderStroke(2.dp, accent),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(text, style = MaterialTheme.typography.bodyLarge)
-            if (label != null) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (index == correct) rightColor else colors.error,
-                )
+            if (look.label != null && accent != null) {
+                Text(look.label, style = MaterialTheme.typography.labelMedium, color = accent)
             }
         }
     }

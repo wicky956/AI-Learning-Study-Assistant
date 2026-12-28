@@ -1,6 +1,9 @@
 package app.exampace.core
 
 const val MAX_PAGES_PER_SET = 20
+private const val MAX_EXAM_PAGES = 60
+private const val MAX_EXAM_CHARACTERS = 88_000
+private const val MIN_EXAM_CHARACTERS = 1_000
 
 /** A part of a document that fits in one study set. */
 data class DocumentPart(val label: String, val firstPage: Int, val lastPage: Int)
@@ -57,6 +60,19 @@ object Material {
         val page = pages.firstOrNull { it.pageNumber == sourcePage } ?: return false
         return " ${words(page.text).joinToString(" ")} ".contains(" ${wanted.joinToString(" ")} ")
     }
+
+    /** Pages for a practice exam. When there are too many, it takes them evenly from the whole subject. */
+    fun examPages(pages: List<SetPage>): List<SetPage> {
+        var count = minOf(pages.size, MAX_EXAM_PAGES)
+        while (count > 1) {
+            val chosen = List(count) { i -> pages[i * pages.size / count] }
+            if (chosen.sumOf { it.page.text.length } <= MAX_EXAM_CHARACTERS) return chosen
+            count--
+        }
+        return pages.take(count)
+    }
+
+    fun hasEnoughForExam(pages: List<SetPage>) = pages.sumOf { it.page.text.length } >= MIN_EXAM_CHARACTERS
 
     fun isUsable(question: QuizQuestion, pages: List<SourcePage>): Boolean =
         question.question.isNotBlank() &&

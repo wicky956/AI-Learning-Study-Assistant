@@ -21,6 +21,7 @@ object StudyRules {
     const val QUIZ_LENGTH = 10
     const val MIN_AGE = 13
     const val POINTS_PER_LEVEL = 500
+    const val MASTERED = 0.85
     private const val REMEMBERED_STABILITY_DAYS = 1.0
     private const val REMEMBERED_CHANCE = 0.9
     private const val RECENT_QUIZZES = 10
@@ -89,6 +90,34 @@ object StudyRules {
             day = day.minusDays(1)
         }
         return count
+    }
+
+    /**
+     * How well a topic is known, from 0 to 1: half from remembered cards and half from questions
+     * whose last answer was right. Questions not tried yet count as not known.
+     */
+    fun mastery(cards: List<CardMemory>, questions: List<QuizQuestion>, now: Instant): Double {
+        val usable = questions.filterNot { it.reported }
+        val parts = listOfNotNull(
+            if (cards.isEmpty()) null else share(cards.count { isRemembered(it, now) }, cards.size),
+            if (usable.isEmpty()) null else share(usable.count { it.lastAnswerCorrect == true }, usable.size),
+        )
+        return if (parts.isEmpty()) 0.0 else parts.average()
+    }
+
+    /**
+     * Readiness on the exam day if the student keeps the pace of the last two weeks.
+     * Null while there are too few days to see a pace.
+     */
+    fun predictReadiness(history: Map<LocalDate, Int>, today: LocalDate, examDate: LocalDate): Int? {
+        val recent = history.filterKeys { !it.isBefore(today.minusDays(14)) && !it.isAfter(today) }
+            .map { (date, value) -> ChronoUnit.DAYS.between(today, date).toDouble() to value.toDouble() }
+        if (recent.size < 3 || !examDate.isAfter(today)) return null
+        val meanDay = recent.map { it.first }.average()
+        val meanValue = recent.map { it.second }.average()
+        val slope = recent.sumOf { (d, v) -> (d - meanDay) * (v - meanValue) } / recent.sumOf { (d, _) -> (d - meanDay) * (d - meanDay) }
+        val now = recent.maxBy { it.first }.second
+        return (now + slope * ChronoUnit.DAYS.between(today, examDate)).roundToInt().coerceIn(0, 100)
     }
 
     fun level(points: Int) = points.coerceAtLeast(0) / POINTS_PER_LEVEL + 1

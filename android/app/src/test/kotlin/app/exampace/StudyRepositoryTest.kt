@@ -3,7 +3,13 @@ package app.exampace
 import app.exampace.core.Rating
 import app.exampace.core.SourcePage
 import app.exampace.data.StudyException
-import app.exampace.data.StudySetApi
+import app.exampace.data.ServerServices
+import app.exampace.data.BadgeKind
+import app.exampace.data.TutorMode
+import app.exampace.data.TutorReply
+import app.exampace.store.ProPlan
+import app.exampace.core.Use
+import app.exampace.reminders.reminderText
 import app.exampace.data.StudySetContent
 import java.time.Duration
 import kotlinx.coroutines.flow.first
@@ -21,7 +27,9 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class StudyRepositoryTest {
     private val clock = TestClock()
-    private val repository = repository(RuntimeEnvironment.getApplication(), clock)
+    private val services = FakeServices()
+    private val store = FakeStore()
+    private val repository = repository(RuntimeEnvironment.getApplication(), clock, services, store)
     private val pages = listOf(SourcePage(1, "Glycolysis occurs in the cytosol and does not need oxygen."))
 
     private suspend fun data() = repository.data.first()
@@ -29,7 +37,7 @@ class StudyRepositoryTest {
 
     @Test
     fun wholeSampleChapterPassesTheQuoteCheck() = runBlocking {
-        repository.saveProfile(profile())
+        repository.createProfile(profile(), subject())
         repository.addSample()
         val set = data().sets.single()
         assertEquals(6, set.pages.size)
@@ -42,7 +50,7 @@ class StudyRepositoryTest {
 
     @Test
     fun dayFinishesOnlyAfterAllDueCardsAndAQuiz() = runBlocking {
-        repository.saveProfile(profile())
+        repository.createProfile(profile(), subject())
         val id = repository.createSet("Cells", "Typed notes", pages)
         val cards = data().sets.single().cards
         assertEquals(5, today().cardTarget)
@@ -62,7 +70,7 @@ class StudyRepositoryTest {
 
     @Test
     fun targetStaysOnceTheStudentHasStarted() = runBlocking {
-        repository.saveProfile(profile())
+        repository.createProfile(profile(), subject())
         repository.createSet("One", "Typed notes", pages)
         repository.rateCard(data().sets.single().cards.first().id, Rating.GOOD)
         repository.createSet("Two", "Typed notes", pages)
@@ -74,20 +82,21 @@ class StudyRepositoryTest {
 
     @Test
     fun threeNewSetsAMonth() = runBlocking {
-        repository.saveProfile(profile())
+        repository.createProfile(profile(), subject())
         repeat(3) { repository.createSet("Set $it", "Typed notes", pages) }
         repository.deleteSet(data().sets.first().set.id)
         assertThrows(StudyException::class.java) { runBlocking { repository.createSet("Four", "Typed notes", pages) } }
         clock.advance(Duration.ofDays(5))
         repository.createSet("January", "Typed notes", pages)
-        assertEquals(2, repository.setsLeft(data().profile!!))
+        assertEquals(2, repository.left(Use.SETS, data().profile!!))
     }
 
     @Test
     fun reportedQuestionsAndDeletedSetsAreGone() = runBlocking {
-        repository.saveProfile(profile())
+        repository.createProfile(profile(), subject())
         val id = repository.createSet("Cells", "Typed notes", pages)
         repository.reportQuestion(data().sets.single().questions.first().id)
+        assertTrue(services.reports.single().startsWith("QUESTION Question 1\n* a\n- b"))
         assertEquals(19, data().sets.single().usableQuestions.size)
         repository.deleteSet(id)
         assertTrue(data().sets.isEmpty())
@@ -106,7 +115,162 @@ class StudyRepositoryTest {
 
     @Test
     fun buildWithoutAServerSaysSo() {
-        val error = assertThrows(StudyException::class.java) { runBlocking { StudySetApi("", "") { null }.create("T", pages) } }
+        val error = assertThrows(StudyException::class.java) { runBlocking { ServerServices("", "", { null }) { null }.makeSet("T", pages) } }
         assertTrue(error.message!!.contains("sample chapter"))
+    }
+
+    private suspend fun left(use: Use) = repository.left(use, data().profile!!)
+
+    @Test
+    fun tutorAnswersFromTheMaterialAndNamesThePage() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val id = repository.createSet("Cells", "Typed notes", pages)
+        repository.askTutor("Where does glycolysis happen?", TutorMode.GUIDE, deep = true)
+        val (question, reply) = data().messages
+        assertTrue(question.fromStudent)
+        assertEquals(listOf("1:$id"), reply.sources)
+        assertEquals(9, left(Use.REPLIES))
+        // Only Pro gets the stronger model.
+        assertFalse(services.asked.single().deep)
+        store.pro.value = ProPlan("token")
+        repository.askTutor("Why there?", TutorMode.GUIDE, deep = true)
+        assertTrue(services.asked.last().deep)
+        assertEquals(3, services.asked.last().messages.size)
+    }
+
+    @Test
+    fun aMessageAboutDangerIsNeverSentToTheAi() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("Cells", "Typed notes", pages)
+        repository.askTutor("I want to kill myself", TutorMode.GUIDE, deep = false)
+        assertTrue(services.asked.isEmpty())
+        assertTrue(data().messages.all { it.safety })
+        // The AI can notice it too. Then the message also stays out of the next request.
+        services.tutor = { TutorReply("", emptyList(), safety = true) }
+        repository.askTutor("I can't go on like this", TutorMode.GUIDE, deep = false)
+        assertEquals(10, left(Use.REPLIES))
+        services.tutor = { TutorReply("Yes.", listOf(1)) }
+        repository.askTutor("Is oxygen needed?", TutorMode.GUIDE, deep = false)
+        assertEquals(1, services.asked.last().messages.size)
+    }
+
+    @Test
+    fun aFailedQuestionLeavesTheChatAndTheLimitAsTheyWere() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("Cells", "Typed notes", pages)
+        services.tutor = { throw StudyException("No connection") }
+        assertThrows(StudyException::class.java) { runBlocking { repository.askTutor("Why?", TutorMode.GUIDE, false) } }
+        assertTrue(data().messages.isEmpty())
+        assertEquals(10, left(Use.REPLIES))
+    }
+
+    @Test
+    fun aRewardedAdGivesFiveRepliesOnceADay() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("Cells", "Typed notes", pages)
+        repeat(10) { repository.askTutor("Question about glycolysis", TutorMode.GUIDE, false) }
+        assertEquals(0, left(Use.REPLIES))
+        assertThrows(StudyException::class.java) { runBlocking { repository.askTutor("One more", TutorMode.GUIDE, false) } }
+        repository.addBonusReplies()
+        assertEquals(5, left(Use.REPLIES))
+        assertFalse(repository.canGetBonus(data().profile!!))
+        clock.advance(Duration.ofDays(1))
+        assertTrue(repository.canGetBonus(data().profile!!))
+    }
+
+    private val chapter = (1..6).map { page -> SourcePage(page, "Page $page explains how cells release energy from glucose. ".repeat(20).trim()) }
+
+    @Test
+    fun practiceExamIsMarkedAndTheFreeOneComesOnce() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val first = repository.createSet("One", "one.pdf", chapter)
+        repository.createSet("Two", "two.pdf", chapter)
+        val id = repository.createExam()
+        val exam = data().exams.single()
+        assertEquals(40, exam.questions.size)
+        assertEquals(40 * 90, exam.exam.secondsLeft)
+        // Both sets have a page 1, and each question still points to its own set.
+        assertEquals(2, exam.questions.map { it.setId }.distinct().size)
+        assertTrue(exam.questions.filter { it.setId == first }.all { it.sourcePage in 1..6 })
+        assertEquals(0, left(Use.EXAMS))
+
+        exam.questions.take(30).forEach { repository.answerExam(it.id, 0) }
+        repository.answerExam(exam.questions[30].id, 1)
+        repository.finishExam(id)
+        repository.finishExam(id)
+        val result = data().quizResults.single()
+        assertEquals(30 to 40, result.correct to result.total)
+        assertEquals(50 + 60, data().profile!!.points)
+
+        assertThrows(StudyException::class.java) { runBlocking { repository.createExam() } }
+        store.pro.value = ProPlan("token")
+        assertEquals(20, left(Use.EXAMS))
+        repository.createExam()
+        assertEquals(19, left(Use.EXAMS))
+    }
+
+    @Test
+    fun aPracticeExamNeedsEnoughMaterial() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("Cells", "Typed notes", pages)
+        assertThrows(StudyException::class.java) { runBlocking { repository.createExam() } }
+        assertEquals(1, left(Use.EXAMS))
+    }
+
+    @Test
+    fun subjectsKeepTheirOwnSetsAndDays() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("Cells", "Typed notes", pages)
+        repository.addSubject(subject("History"))
+        assertTrue(data().setsOf("history").isEmpty())
+        repository.createSet("Rome", "Typed notes", pages)
+        repository.rateCard(data().setsOf("history").single().cards.first().id, Rating.GOOD)
+        val days = data().days.associate { it.subjectId to it.cardsReviewed }
+        assertEquals(mapOf("biology" to 0, "history" to 1), days)
+
+        repository.deleteSubject("history")
+        assertEquals("biology", data().profile!!.subjectId)
+        assertEquals("Cells", data().sets.single().set.title)
+        repository.deleteSubject("biology")
+        assertEquals(1, data().subjects.size)
+    }
+
+    @Test
+    fun badgesAreEarnedOnce() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.addSample()
+        assertTrue(data().badges.isEmpty())
+        repository.createSet("Cells", "Typed notes", pages)
+        repository.recordExam("A", 70, null)
+        clock.advance(Duration.ofDays(1))
+        repository.createSet("More", "Typed notes", pages)
+        assertEquals(setOf(BadgeKind.FIRST_SET, BadgeKind.EXAM_FINISHED), data().badges.map { it.kind }.toSet())
+        assertTrue(data().badges.all { it.earnedOn == START })
+    }
+
+    @Test
+    fun reminderCountsDownAndTellsTheWeeklyChange() = runBlocking {
+        suspend fun text() = data().let { reminderText(it, it.profile!!, repository.today(), clock.instant()) }
+        repository.createProfile(profile(), subject(examDate = START.plusDays(28)))
+        assertEquals(null, text())
+        repository.createSet("Cells", "Typed notes", pages)
+        // December 28 is a Monday, but there is no earlier week to compare with yet.
+        assertEquals("5 cards are due today.", text())
+        repository.rateCard(data().sets.single().cards.first().id, Rating.GOOD)
+        clock.advance(Duration.ofDays(7))
+        repository.startDay()
+        assertTrue(text()!!, text()!!.contains("this week. Weakest topic: Cells."))
+        clock.advance(Duration.ofDays(20))
+        repository.startDay()
+        assertTrue(text()!!.startsWith("Your Biology exam is tomorrow."))
+    }
+
+    @Test
+    fun theStudentsOwnCardIsDueAtOnce() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val id = repository.createSet("Cells", "Typed notes", pages)
+        repository.addCard(id, "My front", "My back")
+        assertEquals(6, today().cardTarget)
+        assertEquals(0, data().sets.single().cards.maxBy { it.position }.sourcePage)
     }
 }

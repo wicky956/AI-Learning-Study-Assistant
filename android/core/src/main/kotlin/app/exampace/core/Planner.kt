@@ -3,6 +3,7 @@ package app.exampace.core
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 enum class DayPhase { LEARN, REVIEW, EXAM }
 
@@ -20,6 +21,7 @@ data class StudyPlan(
  */
 object Planner {
     private const val OPEN_ENDED_DAYS = 14
+    private const val REVIEW_TOPICS_PER_DAY = 2
 
     fun plan(goal: StudyGoal, topics: List<Topic>, today: LocalDate): StudyPlan {
         val open = topics.filterNot { it.covered }
@@ -49,6 +51,26 @@ object Planner {
             }
         }
         return StudyPlan(if (exam == null) days else days + PlanDay(exam, DayPhase.EXAM, emptyList(), 0), extra)
+    }
+
+    /**
+     * The personal plan: weak topics come first and get more time, and review days name the
+     * topics that need it most. [mastery] goes from 0 to 1 for each topic id.
+     */
+    fun personalPlan(goal: StudyGoal, topics: List<Topic>, mastery: Map<String, Double>, today: LocalDate): StudyPlan {
+        fun known(topic: Topic) = mastery[topic.id] ?: 0.0
+        val weakestFirst = topics.sortedBy(::known)
+        val weighted = weakestFirst.map { it.copy(studyMinutes = (it.studyMinutes * (1.5 - known(it))).roundToInt()) }
+        val plan = plan(goal, weighted, today)
+        val toReview = weakestFirst.filter { known(it) < StudyRules.MASTERED }.map { it.id }
+        if (toReview.isEmpty()) return plan
+        var next = 0
+        val days = plan.days.map { day ->
+            if (day.phase == DayPhase.EXAM || day.topicIds.isNotEmpty()) return@map day
+            val picked = List(minOf(REVIEW_TOPICS_PER_DAY, toReview.size)) { toReview[next++ % toReview.size] }
+            day.copy(topicIds = picked)
+        }
+        return plan.copy(days = days)
     }
 
     /** The last 20% of the whole period, counted from the day the goal was set, is for review. */

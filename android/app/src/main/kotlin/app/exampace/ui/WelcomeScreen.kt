@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.exampace.core.StudyRules
-import app.exampace.data.Goal
 import app.exampace.data.Profile
 import app.exampace.reminders.Reminders
 import java.time.LocalDate
@@ -41,7 +40,8 @@ import java.time.LocalDate
 val DAILY_MINUTES = listOf(10, 15, 20, 25, 40)
 
 @Composable
-fun WelcomeScreen(today: LocalDate, onStart: (Profile, withSample: Boolean) -> Unit) {
+fun WelcomeScreen(model: StudyViewModel) {
+    val today = model.today
     val context = LocalContext.current
     var subject by rememberSaveable { mutableStateOf("") }
     var examDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
@@ -52,14 +52,15 @@ fun WelcomeScreen(today: LocalDate, onStart: (Profile, withSample: Boolean) -> U
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var wantsSample by rememberSaveable { mutableStateOf(false) }
 
-    fun finish(reminderAllowed: Boolean) = onStart(
+    fun finish(reminderAllowed: Boolean) = model.start(
         Profile(
             age = age.toInt(),
-            goal = Goal(subject.trim(), examDate, minutes, today),
+            subjectId = "",
             reminderOn = reminderAllowed,
             reminderHour = 19,
             reminderMinute = 0,
         ),
+        model.newSubject(subject, examDate, minutes),
         wantsSample,
     )
 

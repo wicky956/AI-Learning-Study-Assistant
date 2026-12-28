@@ -81,6 +81,9 @@ fun SetScreen(full: FullSet, model: StudyViewModel, onQuiz: () -> Unit, onBack: 
         }
         1 -> {
             if (full.cards.isEmpty()) Hint("This set has no cards.")
+            EditButton("Add a card", listOf("Front" to "", "Back" to ""), label = "Add your own card") { (front, back) ->
+                model.addCard(full.set.id, front, back)
+            }
             full.cards.sortedBy { it.position }.forEach { card ->
                 key(card.id) {
                     Panel {
@@ -129,9 +132,9 @@ fun SetScreen(full: FullSet, model: StudyViewModel, onQuiz: () -> Unit, onBack: 
 }
 
 @Composable
-private fun EditButton(title: String, fields: List<Pair<String, String>>, onSave: (List<String>) -> Unit) {
+private fun EditButton(title: String, fields: List<Pair<String, String>>, label: String = "Edit", onSave: (List<String>) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton({ open = true }) { Text("Edit") }
+    TextButton({ open = true }) { Text(label) }
     if (!open) return
     var values by rememberSaveable { mutableStateOf(fields.map { it.second }) }
     EditDialog(title, values.all { it.isNotBlank() }, { onSave(values.map { it.trim() }) }, { open = false }) {

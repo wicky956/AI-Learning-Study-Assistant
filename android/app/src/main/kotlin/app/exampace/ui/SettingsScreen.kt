@@ -1,8 +1,10 @@
 package app.exampace.ui
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.text.format.DateFormat
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
@@ -23,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import app.exampace.ads.Ads
 import app.exampace.data.Profile
 import app.exampace.reminders.Reminders
 import java.time.LocalTime
@@ -33,8 +37,19 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(profile: Profile, onChange: (Profile) -> Unit, export: suspend () -> String, onDeleteAll: () -> Unit) = TabPage("Settings") {
+fun SettingsScreen(
+    profile: Profile,
+    isPro: Boolean,
+    ads: Ads?,
+    privacyUrl: String,
+    onChange: (Profile) -> Unit,
+    onUpgrade: () -> Unit,
+    export: suspend () -> String,
+    onDeleteAll: () -> Unit,
+    testPanel: @Composable () -> Unit,
+) = TabPage("Settings") {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -72,11 +87,23 @@ fun SettingsScreen(profile: Profile, onChange: (Profile) -> Unit, export: suspen
         }
     }
     Panel {
+        PanelTitle(if (isPro) "ExamPace Pro is active" else "ExamPace Pro")
+        Hint(if (isPro) "See what is included or manage your plan." else "More sets, tutor replies and practice exams, and no ads.")
+        SecondButton(if (isPro) "Your plan" else "See Pro", onClick = onUpgrade)
+    }
+    Panel {
         PanelTitle("Your data")
-        Hint("Your sets and results are kept on this phone.")
+        Hint("Your sets and results are kept on this phone, and in your Google backup if you use one.")
         SecondButton("Export my data") { save.launch("exampace-export.json") }
         TextButton({ delete = true }) { Text("Delete everything", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        if (privacyUrl.isNotEmpty()) {
+            TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl.toUri())) } }) { Text("Privacy policy") }
+        }
+        if (ads != null && activity != null && ads.hasPrivacyChoices) {
+            TextButton({ ads.showPrivacyChoices(activity) }) { Text("Ad privacy choices") }
+        }
     }
+    testPanel()
     message?.let { Hint(it) }
 
     if (pickTime) {

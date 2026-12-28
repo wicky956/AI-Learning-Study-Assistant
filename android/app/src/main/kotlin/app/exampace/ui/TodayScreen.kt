@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.exampace.ads.Ads
 import app.exampace.core.StudyRules
 import java.time.LocalDate
 
@@ -31,18 +32,23 @@ fun TodayScreen(
     onSample: () -> Unit,
     onChangeMinutes: (Int) -> Unit,
     onRecordExam: (result: String, next: LocalDate?) -> Unit,
+    onSubjects: () -> Unit,
+    onRewards: () -> Unit,
+    onPracticeExam: () -> Unit,
+    ads: Ads?,
 ) = TabPage("Today") {
-    val goal = state.profile.goal
+    val goal = state.subject
     val left = state.daysLeft
     Hint(
         when {
-            left == null -> goal.subject
-            left > 1 -> "${goal.subject} exam in $left days"
-            left == 1L -> "${goal.subject} exam tomorrow"
-            left == 0L -> "${goal.subject} exam today"
-            else -> "${goal.subject} exam was on ${goal.examDate?.pretty()}"
+            left == null -> goal.name
+            left > 1 -> "${goal.name} exam in $left days"
+            left == 1L -> "${goal.name} exam tomorrow"
+            left == 0L -> "${goal.name} exam today"
+            else -> "${goal.name} exam was on ${goal.examDate?.pretty()}"
         },
     )
+    TextButton(onSubjects) { Text(if (state.data.subjects.size > 1) "Change subject" else "Subjects") }
 
     if (left != null && left <= 0) ExamPanel(state, onRecordExam)
 
@@ -81,7 +87,7 @@ fun TodayScreen(
     state.quizSet?.let { set ->
         Panel {
             PanelTitle("2. Short quiz")
-            Hint(set.set.title)
+            Hint(set.set.title + if (set == state.weakestSet) ". This is your weakest topic." else "")
             val done = (day?.quizzesFinished ?: 0) > 0
             if (done || state.dueCards.isNotEmpty()) {
                 SecondButton(if (done) "Take another quiz" else "Start quiz", onClick = onQuiz)
@@ -90,6 +96,15 @@ fun TodayScreen(
             }
         }
     }
+
+    if (left != null && left in 1..14) {
+        Panel {
+            PanelTitle("Test yourself before the exam")
+            Hint("A practice exam shows what still needs work.")
+            SecondButton("Practice exam", onClick = onPracticeExam)
+        }
+    }
+    ads?.Panel()
 
     if (state.plan.extraMinutesNeededPerDay > 0) {
         val needed = goal.dailyMinutes + state.plan.extraMinutesNeededPerDay
@@ -109,6 +124,7 @@ fun TodayScreen(
             Text("${state.readiness.overall}%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
         LinearProgressIndicator({ state.readiness.overall / 100f }, Modifier.fillMaxWidth())
+        TextButton(onRewards) { Text("See rewards") }
     }
     SecondButton("Add material", onClick = onAdd)
 }

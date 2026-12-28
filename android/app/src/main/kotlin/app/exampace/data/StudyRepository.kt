@@ -1,104 +1,242 @@
 package app.exampace.data
 
 import androidx.room.withTransaction
+import app.exampace.core.BONUS_REPLIES
 import app.exampace.core.Fsrs
+import app.exampace.core.Material
+import app.exampace.core.PassageSearch
 import app.exampace.core.Rating
+import app.exampace.core.Readiness
+import app.exampace.core.Safety
+import app.exampace.core.SetPage
 import app.exampace.core.SourcePage
 import app.exampace.core.StudyRules
+import app.exampace.core.Use
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
 data class StudyData(
     val profile: Profile?,
+    val subjects: List<Subject>,
     val sets: List<FullSet>,
     val quizResults: List<QuizResultRow>,
     val days: List<StudyDay>,
     val examResults: List<ExamResult>,
+    val readinessDays: List<ReadinessDay>,
+    val exams: List<FullExam>,
+    val messages: List<Message>,
+    val badges: List<Badge>,
+) {
+    val streakDays get() = streakDays(days)
+
+    fun setsOf(subjectId: String) = sets.filter { it.set.subjectId == subjectId }
+
+    fun readiness(subjectId: String, now: Instant) =
+        readinessOf(setsOf(subjectId), quizResults.filter { it.subjectId == subjectId }, now)
+}
+
+private fun readinessOf(sets: List<FullSet>, results: List<QuizResultRow>, now: Instant): Readiness = StudyRules.readiness(
+    sets.flatMap { set -> set.cards.map { it.memory() } }, results.map { it.toCore() }, sets.map { it.topic }, now,
 )
+
+private fun streakDays(days: List<StudyDay>) = days.filter { it.finished }.map { it.date }.toSet()
 
 class StudyRepository(
     private val db: StudyDatabase,
-    private val source: StudySetSource,
+    private val services: StudyServices,
+    private val isPro: () -> Boolean,
     private val sampleJson: () -> String,
+    /** Outlives a screen, so that reports are sent even when the student moves on. */
+    private val background: CoroutineScope,
     val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private val dao = db.dao()
     private val fsrs = Fsrs()
 
     val data: Flow<StudyData> = combine(
-        dao.watchProfile(), dao.watchSets(), dao.watchQuizResults(), dao.watchDays(), dao.watchExamResults(),
-        ::StudyData,
-    )
+        combine(dao.watchProfile(), dao.watchSubjects(), dao.watchSets(), ::Triple),
+        combine(dao.watchQuizResults(), dao.watchDays(), dao.watchExamResults(), ::Triple),
+        combine(dao.watchReadiness(), dao.watchExams(), dao.watchMessages(), ::Triple),
+        dao.watchBadges(),
+    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), badges ->
+        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges)
+    }
 
     fun today(): LocalDate = LocalDate.now(clock)
 
-    suspend fun saveProfile(profile: Profile) = dao.saveProfile(profile)
+    // Profile and subjects
+
+    suspend fun createProfile(profile: Profile, subject: Subject) = db.withTransaction {
+        dao.saveSubject(subject)
+        dao.saveProfile(profile.copy(subjectId = subject.id))
+    }
 
     suspend fun updateProfile(change: (Profile) -> Profile) = db.withTransaction {
         dao.profile()?.let { dao.saveProfile(change(it)) }
     }
+
+    suspend fun updateSubject(change: (Subject) -> Subject) = db.withTransaction {
+        openSubject()?.let { dao.saveSubject(change(it)) }
+    }
+
+    suspend fun addSubject(subject: Subject) {
+        db.withTransaction {
+            dao.saveSubject(subject)
+            updateProfile { it.copy(subjectId = subject.id) }
+        }
+        startDay()
+    }
+
+    suspend fun selectSubject(id: String) {
+        updateProfile { it.copy(subjectId = id) }
+        startDay()
+    }
+
+    /** The last subject cannot be deleted, because the app always has one open. */
+    suspend fun deleteSubject(id: String) {
+        db.withTransaction {
+            val other = dao.subjects().firstOrNull { it.id != id } ?: return@withTransaction
+            dao.deleteSubject(id)
+            updateProfile { if (it.subjectId == id) it.copy(subjectId = other.id) else it }
+        }
+        startDay()
+    }
+
+    private suspend fun openSubject(): Subject? = dao.profile()?.let { dao.subject(it.subjectId) }
+
+    /** True the first time only. Used for the moments when the upgrade screen opens by itself. */
+    suspend fun firstTime(moment: String): Boolean = db.withTransaction {
+        val profile = dao.profile() ?: return@withTransaction false
+        if (moment in profile.promptsSeen) return@withTransaction false
+        dao.saveProfile(profile.copy(promptsSeen = profile.promptsSeen + moment))
+        true
+    }
+
+    // The day
 
     /**
      * Sets today's work. The target is fixed once the student has started, so a card that is
      * rated Again, or a set added at noon, does not move the finish line.
      */
     suspend fun startDay() = db.withTransaction {
+        val subject = openSubject() ?: return@withTransaction
+        saveReadiness()
         val today = today()
-        val day = dao.day(today)
+        val day = dao.day(today, subject.id)
         if (day != null && (day.cardsReviewed > 0 || day.quizzesFinished > 0)) return@withTransaction
-        val sets = dao.sets()
+        val sets = dao.sets().filter { it.set.subjectId == subject.id }
         val due = StudyRules.dueCards(sets.flatMap { it.cards }, clock.instant()) { it.due }
-        dao.saveDay(StudyDay(today, due.session.size, quizNeeded = sets.any { it.usableQuestions.isNotEmpty() }))
+        dao.saveDay(StudyDay(today, subject.id, due.session.size, quizNeeded = sets.any { it.usableQuestions.isNotEmpty() }))
     }
 
-    fun setsLeft(profile: Profile): Int {
-        val used = if (profile.usageMonth == YearMonth.from(today()).toString()) profile.setsThisMonth else 0
-        return (FREE_SETS_PER_MONTH - used).coerceAtLeast(0)
+    private suspend fun progress(points: Int, change: (StudyDay) -> StudyDay) {
+        val subject = openSubject() ?: return
+        val today = today()
+        val before = dao.day(today, subject.id) ?: StudyDay(today, subject.id, cardTarget = 0, quizNeeded = true)
+        val changed = change(before)
+        val finishedNow = !before.finished && changed.progress().complete
+        dao.saveDay(changed.copy(finished = before.finished || finishedNow))
+        val earned = points + if (finishedNow) POINTS_PER_DAILY_PLAN else 0
+        updateProfile { it.copy(points = it.points + earned) }
+        saveReadiness()
+        awardBadges()
     }
+
+    private suspend fun saveReadiness() {
+        val subject = openSubject() ?: return
+        val sets = dao.sets().filter { it.set.subjectId == subject.id }
+        val results = dao.quizResults().filter { it.subjectId == subject.id }
+        dao.saveReadiness(ReadinessDay(subject.id, today(), readinessOf(sets, results, clock.instant()).overall))
+    }
+
+    private suspend fun awardBadges() {
+        val sets = dao.sets()
+        val now = clock.instant()
+        val earned = buildList {
+            if (sets.any { !it.set.sample }) add(BadgeKind.FIRST_SET)
+            if (StudyRules.streak(streakDays(dao.days()), today()) >= 7) add(BadgeKind.WEEK_STREAK)
+            if (sets.any { it.mastery(now) >= StudyRules.MASTERED }) add(BadgeKind.TOPIC_MASTERED)
+            if (dao.examResults().isNotEmpty()) add(BadgeKind.EXAM_FINISHED)
+        }
+        earned.forEach { dao.addBadge(Badge(it, today())) }
+    }
+
+    // Limits
+
+    fun left(use: Use, profile: Profile): Int {
+        val pro = isPro()
+        val sameMonth = profile.usageMonth == YearMonth.from(today()).toString()
+        val used = when (use) {
+            Use.SETS -> if (sameMonth) profile.setsUsed else 0
+            Use.REPLIES -> if (sameMonth) profile.repliesUsed else 0
+            Use.EXAMS -> if (!pro) (if (profile.sampleExamUsed) 1 else 0) else if (sameMonth) profile.examsUsed else 0
+        }
+        return (use.limit(pro) - used).coerceAtLeast(0)
+    }
+
+    fun canGetBonus(profile: Profile) = profile.bonusDay != today()
+
+    private suspend fun checkLeft(use: Use, message: String) {
+        val profile = dao.profile() ?: error("No profile yet")
+        if (left(use, profile) == 0) throw StudyException(message)
+    }
+
+    private suspend fun countUse(use: Use, amount: Int = 1) {
+        val pro = isPro()
+        val month = YearMonth.from(today()).toString()
+        updateProfile { old ->
+            val p = if (old.usageMonth == month) old else old.copy(usageMonth = month, setsUsed = 0, repliesUsed = 0, examsUsed = 0)
+            when (use) {
+                Use.SETS -> p.copy(setsUsed = p.setsUsed + amount)
+                Use.REPLIES -> p.copy(repliesUsed = p.repliesUsed + amount)
+                Use.EXAMS -> if (pro) p.copy(examsUsed = p.examsUsed + amount) else p.copy(sampleExamUsed = true)
+            }
+        }
+    }
+
+    // Study sets
 
     /** Returns the id of the new set. */
     suspend fun createSet(title: String, sourceName: String, pages: List<SourcePage>): String {
-        val profile = dao.profile() ?: error("No profile yet")
-        if (setsLeft(profile) == 0) {
-            throw StudyException("You have made $FREE_SETS_PER_MONTH sets this month. You can still study all of them.")
-        }
-        val content = source.create(title, pages)
+        checkLeft(Use.SETS, "You have made all your sets for this month. You can still study them.")
+        val subject = openSubject() ?: error("No subject yet")
+        val content = services.makeSet(title.ifBlank { sourceName }, pages)
         if (content.cards.isEmpty() && content.questions.isEmpty()) {
             throw StudyException("There wasn't enough in these pages to make cards or questions. Try more pages.")
         }
-        val id = save(content, title.ifBlank { content.title }.ifBlank { "Study set" }, sourceName, sample = false)
-        updateProfile {
-            it.copy(
-                usageMonth = YearMonth.from(today()).toString(),
-                setsThisMonth = FREE_SETS_PER_MONTH - setsLeft(it) + 1,
-            )
-        }
+        val id = save(subject.id, content, title.ifBlank { content.title }.ifBlank { "Study set" }, sourceName, sample = false)
+        countUse(Use.SETS)
         startDay()
+        awardBadges()
         return id
     }
 
     suspend fun addSample(): String {
-        dao.sets().firstOrNull { it.set.sample }?.let { return it.set.id }
+        val subject = openSubject() ?: error("No subject yet")
+        dao.sets().firstOrNull { it.set.sample && it.set.subjectId == subject.id }?.let { return it.set.id }
         val json = JSONObject(sampleJson())
         val content = StudySetContent.parse(json, StudySetContent.parsePages(json))
-        val id = save(content, content.title, json.getString("sourceName"), sample = true)
+        val id = save(subject.id, content, content.title, json.getString("sourceName"), sample = true)
         startDay()
         return id
     }
 
-    private suspend fun save(content: StudySetContent, title: String, sourceName: String, sample: Boolean): String {
+    private suspend fun save(subjectId: String, content: StudySetContent, title: String, sourceName: String, sample: Boolean): String {
         val id = UUID.randomUUID().toString()
         val now = clock.instant()
         db.withTransaction {
-            dao.insertSet(StudySet(id, title, sourceName, now, sample = sample))
+            dao.insertSet(StudySet(id, subjectId, title, sourceName, now, sample = sample))
             dao.insertPages(content.pages.map { Page(id, it.pageNumber, it.text) })
             dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$id-n$i", id, i, n.heading, n.bullets, n.sourcePage) })
             dao.insertCards(content.cards.mapIndexed { i, c -> Card("$id-c$i", id, i, c.front, c.back, c.sourcePage, due = now) })
@@ -111,41 +249,15 @@ class StudyRepository(
         return id
     }
 
-    suspend fun rateCard(cardId: String, rating: Rating) = db.withTransaction {
-        val card = dao.card(cardId) ?: return@withTransaction
-        dao.updateCard(card.with(fsrs.review(card.memory(), rating, clock.instant())))
-        // A card rated Again comes back in the same session, and counts once it is remembered.
-        if (rating != Rating.AGAIN) progress(points = POINTS_PER_CARD) { it.copy(cardsReviewed = it.cardsReviewed + 1) }
-    }
-
-    suspend fun answerQuestion(questionId: String, correct: Boolean) = db.withTransaction {
-        val q = dao.question(questionId) ?: return@withTransaction
-        dao.updateQuestion(q.copy(timesAnswered = q.timesAnswered + 1, lastAnswerCorrect = correct))
-    }
-
-    suspend fun finishQuiz(setId: String, correct: Int, total: Int) = db.withTransaction {
-        dao.addQuizResult(QuizResultRow(setId = setId, correct = correct, total = total, finishedAt = clock.instant()))
-        dao.setCovered(setId, true)
-        progress(points = correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
-    }
-
-    private suspend fun progress(points: Int, change: (StudyDay) -> StudyDay) {
-        val today = today()
-        val before = dao.day(today) ?: StudyDay(today, cardTarget = 0, quizNeeded = true)
-        val changed = change(before)
-        val finishedNow = !before.finished && changed.progress().complete
-        dao.saveDay(changed.copy(finished = before.finished || finishedNow))
-        val earned = points + if (finishedNow) POINTS_PER_DAILY_PLAN else 0
-        updateProfile { it.copy(points = it.points + earned) }
-    }
-
-    /** The question leaves practice at once and stays out. */
-    suspend fun reportQuestion(id: String) = db.withTransaction {
-        dao.question(id)?.let { dao.updateQuestion(it.copy(reported = true)) }
-    }
-
     suspend fun updateQuestion(question: Question) = dao.updateQuestion(question)
     suspend fun deleteQuestion(id: String) = dao.deleteQuestion(id)
+
+    /** The student's own card has no page in the material, so its page is 0. */
+    suspend fun addCard(setId: String, front: String, back: String) {
+        val position = dao.sets().first { it.set.id == setId }.cards.maxOfOrNull { it.position + 1 } ?: 0
+        dao.insertCards(listOf(Card(UUID.randomUUID().toString(), setId, position, front, back, sourcePage = 0, due = clock.instant())))
+        startDay()
+    }
 
     suspend fun editCard(id: String, front: String, back: String) = db.withTransaction {
         dao.card(id)?.let { dao.updateCard(it.copy(front = front, back = back)) }
@@ -160,16 +272,184 @@ class StudyRepository(
         startDay()
     }
 
+    // Practice
+
+    suspend fun rateCard(cardId: String, rating: Rating) = db.withTransaction {
+        val card = dao.card(cardId) ?: return@withTransaction
+        dao.updateCard(card.with(fsrs.review(card.memory(), rating, clock.instant())))
+        // A card rated Again comes back in the same session, and counts once it is remembered.
+        if (rating != Rating.AGAIN) progress(points = POINTS_PER_CARD) { it.copy(cardsReviewed = it.cardsReviewed + 1) }
+    }
+
+    suspend fun answerQuestion(questionId: String, correct: Boolean) = db.withTransaction {
+        val q = dao.question(questionId) ?: return@withTransaction
+        dao.updateQuestion(q.copy(timesAnswered = q.timesAnswered + 1, lastAnswerCorrect = correct))
+    }
+
+    suspend fun finishQuiz(setId: String, correct: Int, total: Int) = db.withTransaction {
+        addResult(setId, correct, total)
+        dao.setCovered(setId, true)
+        progress(points = correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
+    }
+
+    private suspend fun addResult(setId: String, correct: Int, total: Int) {
+        val subject = openSubject() ?: return
+        dao.addQuizResult(
+            QuizResultRow(subjectId = subject.id, setId = setId, correct = correct, total = total, finishedAt = clock.instant()),
+        )
+    }
+
+    /** The question leaves practice at once and stays out. */
+    suspend fun reportQuestion(id: String) {
+        val question = dao.question(id) ?: return
+        dao.updateQuestion(question.copy(reported = true))
+        report(ReportKind.QUESTION, describe(question.question, question.choices, question.correctIndex), question.sourcePage)
+    }
+
+    private fun describe(question: String, choices: List<String>, correctIndex: Int) =
+        "$question\n" + choices.mapIndexed { i, choice -> (if (i == correctIndex) "* " else "- ") + choice }.joinToString("\n")
+
+    /** What was reported is already gone from the phone, so a failure to send it changes nothing for the student. */
+    private fun report(kind: ReportKind, text: String, sourcePage: Int?) {
+        background.launch {
+            try {
+                services.report(kind, text, sourcePage)
+            } catch (_: StudyException) {
+            }
+        }
+    }
+
+    // Practice exams
+
+    /** Returns the id of the new exam. */
+    suspend fun createExam(): String {
+        checkLeft(Use.EXAMS, "You have used your practice exams.")
+        val subject = openSubject() ?: error("No subject yet")
+        val pages = pagesOf(subject.id)
+        if (!Material.hasEnoughForExam(pages)) {
+            throw StudyException("There is too little material for a practice exam. Add more to this subject.")
+        }
+        // Several sets can have a page 1, so the pages get new numbers for the request.
+        val numbered = Material.examPages(pages).mapIndexed { i, page -> i + 1 to page }.toMap()
+        val questions = services.makeExam(subject.name, numbered.map { (number, page) -> SourcePage(number, page.page.text) })
+        if (questions.size < MIN_EXAM_QUESTIONS) {
+            throw StudyException("There is too little material for a practice exam. Add more to this subject.")
+        }
+        val id = UUID.randomUUID().toString()
+        db.withTransaction {
+            dao.insertExam(PracticeExam(id, subject.id, clock.instant(), secondsLeft = questions.size * SECONDS_PER_EXAM_QUESTION))
+            dao.insertExamQuestions(
+                questions.mapIndexed { i, q ->
+                    val page = numbered.getValue(q.sourcePage)
+                    ExamQuestion(
+                        "$id-$i", id, i, page.setId, q.question, q.choices, q.correctIndex, q.explanation,
+                        page.page.pageNumber, q.supportingQuote,
+                    )
+                },
+            )
+            countUse(Use.EXAMS)
+        }
+        return id
+    }
+
+    private suspend fun pagesOf(subjectId: String): List<SetPage> =
+        dao.sets().filter { it.set.subjectId == subjectId }.flatMap { full ->
+            full.pages.sortedBy { it.number }.map { SetPage(full.set.id, SourcePage(it.number, it.text)) }
+        }
+
+    suspend fun answerExam(questionId: String, answer: Int) = dao.answerExamQuestion(questionId, answer)
+    suspend fun saveExamTime(examId: String, secondsLeft: Int) = dao.saveExamTime(examId, secondsLeft)
+
+    suspend fun finishExam(examId: String) = db.withTransaction {
+        val full = dao.exam(examId) ?: return@withTransaction
+        if (full.exam.finishedAt != null) return@withTransaction
+        dao.updateExam(full.exam.copy(finishedAt = clock.instant()))
+        val correct = full.questions.count { it.right }
+        addResult(setId = "", correct, full.questions.size)
+        progress(points = POINTS_PER_EXAM + correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
+    }
+
+    suspend fun reportExamQuestion(question: ExamQuestion) {
+        dao.reportExamQuestion(question.id)
+        report(ReportKind.QUESTION, describe(question.question, question.choices, question.correctIndex), question.sourcePage)
+    }
+
+    // Tutor
+
+    /**
+     * Sends a question and saves the reply. For [TutorMode.GUIDE] the text is the student's own.
+     * The other modes ask about the last answer, so the search also uses the last real question.
+     */
+    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean) {
+        val subject = openSubject() ?: return
+        val before = dao.messages().filter { it.subjectId == subject.id && !it.safety && !it.reported }
+        val question = Message(subjectId = subject.id, fromStudent = true, text = text)
+        if (Safety.mentionsDanger(text)) {
+            // Both stay out of later questions to the AI.
+            dao.addMessage(question.copy(safety = true))
+            dao.addMessage(Message(subjectId = subject.id, fromStudent = false, text = "", safety = true))
+            return
+        }
+        checkLeft(Use.REPLIES, "You have used all your tutor replies for this month.")
+        val pages = pagesOf(subject.id)
+        val topic = if (mode == TutorMode.GUIDE) text else before.lastOrNull { it.fromStudent && it.text !in FOLLOW_UPS.values }?.text ?: text
+        val passages = PassageSearch.find(topic, pages).ifEmpty {
+            // A short follow-up such as "why?" has no words to search for, so it stays with the pages of the last reply.
+            val last = before.lastOrNull { !it.fromStudent && it.sources.isNotEmpty() }?.sources.orEmpty()
+            pages.filter { "${it.page.pageNumber}:${it.setId}" in last }
+        }.ifEmpty { pages.distinctBy { it.page.pageNumber }.take(1) }
+        if (passages.isEmpty()) throw StudyException("Add some study material first. The tutor explains your own pages.")
+
+        val questionId = dao.addMessage(question)
+        try {
+            val reply = services.askTutor(
+                TutorQuestion(subject.name, mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES), passages.map { it.page }),
+            )
+            if (reply.safety) {
+                dao.deleteMessage(questionId)
+                dao.addMessage(question.copy(safety = true))
+            } else {
+                countUse(Use.REPLIES)
+            }
+            val sources = passages.filter { it.page.pageNumber in reply.pages }.map { "${it.page.pageNumber}:${it.setId}" }
+            dao.addMessage(Message(subjectId = subject.id, fromStudent = false, text = reply.text, sources = sources, safety = reply.safety))
+        } catch (e: StudyException) {
+            dao.deleteMessage(questionId)
+            throw e
+        }
+    }
+
+    suspend fun reportMessage(message: Message) {
+        dao.reportMessage(message.id)
+        report(ReportKind.TUTOR, message.text, null)
+    }
+
+    suspend fun clearChat() {
+        openSubject()?.let { dao.clearMessages(it.id) }
+    }
+
+    /** After a rewarded ad. */
+    suspend fun addBonusReplies() {
+        services.addBonusReplies()
+        countUse(Use.REPLIES, -BONUS_REPLIES)
+        updateProfile { it.copy(bonusDay = today()) }
+    }
+
+    // Exam day and data
+
     suspend fun recordExam(result: String, readiness: Int, nextExam: LocalDate?) = db.withTransaction {
-        val profile = dao.profile() ?: return@withTransaction
-        val examDate = profile.goal.examDate ?: return@withTransaction
-        dao.addExamResult(ExamResult(subject = profile.goal.subject, examDate = examDate, readiness = readiness, result = result))
-        dao.saveProfile(profile.copy(goal = profile.goal.copy(examDate = nextExam, startedOn = today())))
+        val subject = openSubject() ?: return@withTransaction
+        val examDate = subject.examDate ?: return@withTransaction
+        dao.addExamResult(ExamResult(subject = subject.name, examDate = examDate, readiness = readiness, result = result))
+        dao.saveSubject(subject.copy(examDate = nextExam, startedOn = today()))
+        awardBadges()
     }
 
     suspend fun exportJson(): String {
+        val names = dao.subjects().associate { it.id to it.name }
         val sets = dao.sets().map { full ->
             JSONObject()
+                .put("subject", names[full.set.subjectId])
                 .put("title", full.set.title)
                 .put("source", full.set.sourceName)
                 .put("notes", JSONArray(full.notes.sortedBy { it.position }.map {
@@ -186,13 +466,22 @@ class StudyRepository(
         return JSONObject().put("exportedAt", clock.instant().toString()).put("studySets", JSONArray(sets)).toString(2)
     }
 
-    /** The real monthly limit belongs on the server. This one only guides the student. */
     suspend fun deleteEverything() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
     companion object {
-        const val FREE_SETS_PER_MONTH = 3
         const val POINTS_PER_CARD = 1
         const val POINTS_PER_CORRECT_ANSWER = 2
         const val POINTS_PER_DAILY_PLAN = 20
+        const val POINTS_PER_EXAM = 50
+        const val SECONDS_PER_EXAM_QUESTION = 90
+        const val MIN_EXAM_QUESTIONS = 10
+        private const val MAX_TUTOR_MESSAGES = 8
+
+        /** What the buttons under a reply write in the chat. */
+        val FOLLOW_UPS = mapOf(
+            TutorMode.SIMPLER to "Explain that in a simpler way.",
+            TutorMode.EXAMPLE to "Give me an example.",
+            TutorMode.QUIZ to "Quiz me on this.",
+        )
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -17,7 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.exampace.data.PageReader
+import app.exampace.ui.AppParts
 import app.exampace.ui.ExamPaceUi
+import app.exampace.ui.Screen
 import app.exampace.ui.StudyViewModel
 import java.io.File
 import java.time.Duration
@@ -38,14 +41,15 @@ class AppFlowTest {
     @get:Rule
     val ui = createAndroidComposeRule<ComponentActivity>()
     private val clock = TestClock()
+    private val store = FakeStore()
     private lateinit var model: StudyViewModel
 
     @Before
     fun open() {
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
-        model = StudyViewModel(repository(ui.activity, clock), PageReader(ui.activity))
-        ui.setContent { ExamPaceUi(model) }
+        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store), PageReader(ui.activity), store)
+        ui.setContent { ExamPaceUi(model, AppParts(store)) }
     }
 
     private fun waitFor(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -117,27 +121,115 @@ class AppFlowTest {
         shot("8-settings")
     }
 
-    @Test
-    fun ownNotesBecomeASetAndTheStreakEndsAfterMissedDays() {
-        onboard("20", "Start")
+    private fun back() {
+        ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+    }
+
+    private fun addNotes(title: String, text: String) {
         tap("Add material")
         tap("Notes")
-        ui.onNodeWithText("Paste or type your notes").performTextInput("Glycolysis occurs in the cytosol and does not need oxygen.")
-        ui.onNodeWithText("Topic name").performScrollTo().performTextInput("Glycolysis")
+        ui.onNodeWithText("Paste or type your notes").performTextInput(text)
+        ui.onNodeWithText("Topic name").performScrollTo().performTextInput(title)
         shot("9-new-set")
         tap("Make study set")
         waitFor("I have covered this topic")
         shot("10-new-set-made")
-        ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("5 cards due")
+        back()
+    }
+
+    @Test
+    fun ownNotesBecomeASetAndTheStreakEndsAfterMissedDays() {
+        onboard("20", "Start")
+        addNotes("Photosynthesis", NOTES)
+        waitFor("cards due")
+        val cards = model.study.dueCards.size
         tap("Review cards")
-        repeat(5) { tap("Show answer"); tap("Good") }
+        repeat(cards) { tap("Show answer"); tap("Good") }
         tap("Take a short quiz")
-        repeat(10) { tap("a"); tap(if (it == 9) "Finish" else "Next question") }
+        val questions = model.quiz.value!!.questions.size
+        repeat(questions) {
+            val question = model.quiz.value!!.question!!
+            tap(question.choices[question.correctIndex])
+            tap(if (it == questions - 1) "Finish" else "Next question")
+        }
         tap("Back to Today")
+        // The first finished quiz on the student's own material is the moment to show Pro, once.
+        waitFor("You finished a quiz from your own material")
+        shot("11-upgrade")
+        back()
         waitFor("Your streak is 1 day")
         clock.advance(Duration.ofDays(14))
         model.refresh()
         waitFor("Streak: 0 days")
+    }
+
+    @Test
+    fun tutorExamSubjectsAndRewards() {
+        onboard("20", "Start")
+        addNotes("Photosynthesis", NOTES)
+
+        tap("Tutor")
+        waitFor("Ask about anything")
+        ui.onNode(hasSetTextAction()).performTextInput("What do the light reactions make?")
+        tap("Send")
+        waitFor("Test reply")
+        tap("Simpler")
+        waitFor("In short")
+        shot("12-tutor")
+
+        tap("Plan")
+        tap("New practice exam")
+        tap("Make practice exam")
+        waitFor("Question 1 of")
+        val exam = model.study.exams.single()
+        tap(exam.questions.first().let { it.choices[it.correctIndex] })
+        shot("13-exam")
+        tap("Submit exam")
+        tap("Submit")
+        waitFor("1 of ${exam.questions.size} correct")
+        shot("14-exam-result")
+        back()
+        tap("New practice exam")
+        waitFor("You have used your free practice exam")
+        tap("Start free trial")
+        waitFor("You have Pro")
+        back()
+        waitFor("Your personal plan")
+        shot("15-plan-pro")
+
+        back() // From any tab, back leads to Today.
+        tap("Subjects")
+        tap("Add a subject")
+        ui.onNodeWithText("Subject name").performTextInput("History")
+        shot("16-subjects")
+        tap("Save subject")
+        waitFor("History")
+        waitFor("Change subject")
+        tap("Change subject")
+        tap("Biology")
+        tap("See rewards")
+        waitFor("First set")
+        shot("17-rewards")
+    }
+
+    private val StudyViewModel.study get() = (screen.value as Screen.Ready).study
+
+    private companion object {
+        val NOTES = """
+            Photosynthesis changes light energy into chemical energy inside the chloroplast.
+            The light reactions happen in the thylakoid membrane and release oxygen gas.
+            Chlorophyll absorbs mostly blue and red light from the visible spectrum.
+            The Calvin cycle builds sugar from carbon dioxide inside the stroma.
+            Water molecules are split and their electrons replace those lost by chlorophyll.
+            ATP synthase uses the proton gradient to produce energy carriers for the cycle.
+            Stomata open during daytime and allow carbon dioxide to enter the leaves.
+            Plants store extra glucose as starch, which feeds the roots during winter.
+            Bright conditions raise the rate until another factor becomes limiting.
+            Warm temperatures help enzymes work faster, while extreme heat destroys their shape.
+            Cactus species collect carbon dioxide at night and save precious moisture.
+            Respiration later releases the stored energy inside mitochondria of every living cell.
+            Farmers increase harvests by controlling greenhouse temperature, humidity and lighting.
+        """.trimIndent()
     }
 }

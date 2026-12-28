@@ -1,0 +1,226 @@
+package app.exampace.ui
+
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.exampace.R
+import app.exampace.ads.Ads
+import app.exampace.core.BONUS_REPLIES
+import app.exampace.data.Message
+import app.exampace.data.StudyException
+import app.exampace.data.StudyRepository
+import app.exampace.data.TutorMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class TutorState(val draft: String = "", val deep: Boolean = false, val waiting: Boolean = false, val error: String? = null)
+
+/** The chat with the tutor. The messages themselves are saved with the subject. */
+class TutorSession(private val repository: StudyRepository, private val scope: CoroutineScope) {
+    val state = MutableStateFlow(TutorState())
+
+    fun write(text: String) = state.update { it.copy(draft = text) }
+    fun setDeep(deep: Boolean) = state.update { it.copy(deep = deep) }
+
+    fun send() = ask(state.value.draft.trim(), TutorMode.GUIDE)
+    fun followUp(mode: TutorMode) = ask(StudyRepository.FOLLOW_UPS.getValue(mode), mode)
+
+    private fun ask(text: String, mode: TutorMode) {
+        if (text.isEmpty() || state.value.waiting) return
+        val draft = state.value.draft
+        state.update { it.copy(draft = if (mode == TutorMode.GUIDE) "" else draft, waiting = true, error = null) }
+        scope.launch {
+            try {
+                repository.askTutor(text, mode, state.value.deep)
+                state.update { it.copy(waiting = false) }
+            } catch (e: StudyException) {
+                state.update { it.copy(draft = draft, waiting = false, error = e.message) }
+            }
+        }
+    }
+
+    fun report(message: Message) = scope.launch { repository.reportMessage(message) }
+    fun clear() = scope.launch { repository.clearChat() }
+
+    /** Plays an ad and then adds the extra replies. */
+    fun earnReplies(showAd: suspend () -> Boolean) = scope.launch {
+        state.update { it.copy(waiting = true, error = null) }
+        val error = try {
+            if (showAd()) {
+                repository.addBonusReplies()
+                null
+            } else {
+                "No video was finished, so no replies were added. Try again later."
+            }
+        } catch (e: StudyException) {
+            e.message
+        }
+        state.update { it.copy(waiting = false, error = error) }
+    }
+}
+
+@Composable
+fun TutorScreen(
+    state: StudyState,
+    session: TutorSession,
+    ads: Ads?,
+    onAdd: () -> Unit,
+    onUpgrade: (UpgradeReason) -> Unit,
+    /** Set when the chat was opened from a question and not from its tab. */
+    onBack: (() -> Unit)? = null,
+) {
+    val chat by session.state.collectAsStateWithLifecycle()
+    var clear by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val list = rememberLazyListState()
+    LaunchedEffect(state.messages.size, chat.waiting) {
+        val last = list.layoutInfo.totalItemsCount - 1
+        if (state.messages.isNotEmpty() && last >= 0) list.animateScrollToItem(last)
+    }
+
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+            Text(
+                "Tutor",
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            if (state.messages.isNotEmpty()) TextButton({ clear = true }) { Text("Clear chat") }
+        }
+        LazyColumn(Modifier.weight(1f), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Hint(
+                    if (state.sets.isEmpty()) {
+                        "The tutor explains your own study material. Add some to start."
+                    } else {
+                        "Ask about anything in your ${state.subject.name} material. The tutor is an AI and can be wrong, so check the page it names."
+                    },
+                    Modifier.padding(vertical = 8.dp),
+                )
+            }
+            items(state.messages, key = { it.id }) { message ->
+                Bubble(message, state) { session.report(message) }
+            }
+            if (chat.waiting) item { CircularProgressIndicator(Modifier.padding(8.dp)) }
+            chat.error?.let { item { ErrorText(it) } }
+        }
+
+        if (state.sets.isEmpty()) {
+            MainButton("Add material", onClick = onAdd)
+            return@Column
+        }
+        if (state.repliesLeft == 0) {
+            Hint("You have used this month's replies. You get more on the 1st.", Modifier.padding(vertical = 8.dp))
+            if (!state.isPro) {
+                if (ads != null && activity != null && state.canGetBonus) {
+                    SecondButton("Watch an ad for $BONUS_REPLIES more replies", !chat.waiting) {
+                        session.earnReplies { ads.showRewarded(activity) }
+                    }
+                }
+                MainButton("See Pro") { onUpgrade(UpgradeReason.REPLIES) }
+            }
+            return@Column
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.messages.any { !it.fromStudent && !it.safety }) {
+                AssistChip({ session.followUp(TutorMode.SIMPLER) }, { Text("Simpler") }, enabled = !chat.waiting)
+                AssistChip({ session.followUp(TutorMode.EXAMPLE) }, { Text("Example") }, enabled = !chat.waiting)
+                AssistChip({ session.followUp(TutorMode.QUIZ) }, { Text("Quiz me") }, enabled = !chat.waiting)
+            }
+            FilterChip(
+                chat.deep && state.isPro,
+                { if (state.isPro) session.setDeep(!chat.deep) else onUpgrade(UpgradeReason.MENU) },
+                { Text(if (state.isPro) "Deeper answers" else "Deeper answers (Pro)") },
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                chat.draft, session::write, Modifier.weight(1f), label = { Text("Your question") }, maxLines = 4,
+            )
+            Button({ session.send() }, enabled = chat.draft.isNotBlank() && !chat.waiting) { Text("Send") }
+        }
+        Hint(count(state.repliesLeft, "reply", "replies") + " left this month", Modifier.padding(vertical = 8.dp))
+    }
+    if (clear) ConfirmDialog("Clear this chat?", "All messages in this subject will be removed.", "Clear", { session.clear() }) { clear = false }
+}
+
+@Composable
+private fun Bubble(message: Message, state: StudyState, onReport: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.fromStudent) Alignment.End else Alignment.Start) {
+        Surface(
+            Modifier.widthIn(max = 320.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = if (message.fromStudent) colors.primaryContainer else colors.surfaceContainerLow,
+        ) {
+            Text(
+                when {
+                    message.fromStudent -> message.text
+                    message.safety -> SAFETY_TEXT
+                    message.reported -> "You reported this reply. Thank you, we will check it."
+                    else -> message.text
+                },
+                Modifier.padding(12.dp),
+            )
+        }
+        if (!message.fromStudent && !message.safety && !message.reported) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                message.sources.forEach { source ->
+                    val (number, setId) = source.split(":", limit = 2)
+                    SourceButton(state.sets.firstOrNull { it.set.id == setId }, number.toInt())
+                }
+                TextButton(onReport) { Text("Report") }
+            }
+        }
+    }
+}
+
+/** Fixed words, never written by the AI. The numbers are for the four launch countries. */
+private const val SAFETY_TEXT = """It sounds like you're going through something very hard. You matter more than any exam. This app can't give you the help you deserve, but these people can, right now and for free:
+
+US and Canada: call or text 988
+UK: call 116 123 (Samaritans) or 111
+Australia: call 13 11 14 (Lifeline)
+
+If you are in danger, call 911, 999 or 000. It can also help to tell someone you trust how you feel."""

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google's backup restores the study data on a new phone. Nothing else belongs in it. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="study.db" />
+        <include domain="database" path="study.db-wal" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="study.db" />
+        <include domain="database" path="study.db-wal" />
+    </device-transfer>
+</data-extraction-rules>
