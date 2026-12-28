@@ -7,14 +7,14 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:name=".ExamPaceApp"
+        android:name=".LearnsteadApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/backup_rules"
         android:fullBackupContent="@xml/backup_rules_old"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ExamPace">
+        android:theme="@style/Theme.Learnstead">
 
         <activity
             android:name=".MainActivity"

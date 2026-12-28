@@ -8,7 +8,7 @@ plugins {
 }
 
 /** A setting from gradle.properties, which may be empty. */
-fun setting(name: String) = providers.gradleProperty("exampace.$name").getOrElse("").trim()
+fun setting(name: String) = providers.gradleProperty("learnstead.$name").getOrElse("").trim()
 
 // Google's own test ads. Real ad units must never be used while testing.
 val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
@@ -20,17 +20,17 @@ val keystore = Properties().apply {
 }
 
 android {
-    namespace = "app.exampace"
+    namespace = "app.learnstead"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "app.exampace"
+        applicationId = "app.learnstead"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
         buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${setting("cloudProjectNumber").ifEmpty { "0" }}L")
     }
 

@@ -1,0 +1,271 @@
+package app.learnstead
+
+import android.Manifest
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.work.testing.WorkManagerTestInitHelper
+import app.learnstead.data.PageReader
+import app.learnstead.ui.AppParts
+import app.learnstead.ui.LearnsteadUi
+import app.learnstead.ui.Screen
+import app.learnstead.ui.StudyViewModel
+import java.io.File
+import java.time.Duration
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Walks through the app as a student does. Run with -Dshots=<folder> to also save pictures of the screens. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class AppFlowTest {
+    @get:Rule
+    val ui = createAndroidComposeRule<ComponentActivity>()
+    private val clock = TestClock()
+    private val store = FakeStore()
+    private lateinit var model: StudyViewModel
+
+    @Before
+    fun open() {
+        shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
+        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store), PageReader(ui.activity), store)
+        ui.setContent { LearnsteadUi(model, AppParts(store)) }
+    }
+
+    private fun waitFor(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun tap(text: String) {
+        waitFor(text)
+        val node = ui.onAllNodesWithText(text)[0]
+        if (node.fetchSemanticsNode().isInsideScroll()) node.performScrollTo()
+        node.performClick()
+        ui.waitForIdle()
+    }
+
+    private fun SemanticsNode.isInsideScroll() = generateSequence(parent) { it.parent }.any { SemanticsActions.ScrollBy in it.config }
+
+    private fun shot(name: String) {
+        val folder = System.getProperty("shots") ?: return
+        val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
+        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun onboard(age: String, button: String) {
+        waitFor("Subject")
+        ui.onNodeWithText("Subject").performTextInput("Biology")
+        ui.onNodeWithText("Your age").performScrollTo().performTextInput(age)
+        shot("1-welcome")
+        tap(button)
+    }
+
+    @Test
+    fun youngerThan13IsStopped() {
+        onboard("12", "Start")
+        waitFor("aged 13 and older")
+        ui.onNodeWithText("Start").assertIsDisplayed()
+    }
+
+    @Test
+    fun sampleChapterFromCardsToFinishedDay() {
+        onboard("20", "Try with a sample chapter")
+        waitFor("10 cards due")
+        shot("2-today")
+        tap("Review cards")
+        tap("Show answer")
+        shot("3-card")
+        tap("Again")
+        // The open card can be swiped as well: left to see it again, right when it was known.
+        tap("Show answer")
+        swipeCard(right = false)
+        assertEquals(0, model.cards.value!!.remembered)
+        tap("Show answer")
+        swipeCard(right = true)
+        assertEquals(1, model.cards.value!!.remembered)
+        repeat(9) { tap("Show answer"); tap("Good") }
+        waitFor("You remembered 10 cards")
+        tap("Take a short quiz")
+        repeat(10) { i ->
+            waitFor("Question ${i + 1} of 10")
+            val question = model.quiz.value!!.question!!
+            tap(question.choices[if (i == 0) (question.correctIndex + 1) % 4 else question.correctIndex])
+            if (i == 0) { waitFor("Not quite"); shot("4-quiz") }
+            tap(if (i == 9) "Finish" else "Next question")
+        }
+        waitFor("9 of 10 correct")
+        tap("Back to Today")
+        waitFor("Today's plan is done")
+        shot("5-done")
+        tap("Library")
+        waitFor("Covered")
+        ui.onNodeWithText("Cellular Respiration", substring = true).performClick()
+        waitFor("Core Equation")
+        shot("6-notes")
+        val notes = model.study.sets.single().notes.sortedBy { it.position }
+        tap("Learn step by step")
+        notes.forEachIndexed { i, note ->
+            waitFor(note.heading)
+            repeat(note.bullets.size - 1) { tap("Next point") }
+            waitFor("say it in your own words")
+            if (i == 0) shot("6b-learn")
+            tap(if (note == notes.last()) "Finish" else "Next note")
+        }
+        waitFor("You went through ${notes.size} notes")
+        shot("6c-learned")
+        back()
+        ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        tap("Plan")
+        waitFor("Your days")
+        shot("7-plan")
+        tap("Settings")
+        waitFor("Daily reminder")
+        shot("8-settings")
+    }
+
+    private fun swipeCard(right: Boolean) {
+        ui.onNodeWithText("Answer").performTouchInput { if (right) swipeRight(0f, 500f) else swipeLeft(500f, 0f) }
+        ui.waitForIdle()
+    }
+
+    private fun back() {
+        ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+    }
+
+    private fun addNotes(title: String, text: String) {
+        tap("Add material")
+        tap("Notes")
+        ui.onNodeWithText("Paste or type your notes").performTextInput(text)
+        ui.onNodeWithText("Topic name").performScrollTo().performTextInput(title)
+        shot("9-new-set")
+        tap("Make study set")
+        waitFor("I have covered this topic")
+        shot("10-new-set-made")
+        back()
+    }
+
+    @Test
+    fun ownNotesBecomeASetAndTheStreakEndsAfterMissedDays() {
+        onboard("20", "Start")
+        addNotes("Photosynthesis", NOTES)
+        waitFor("cards due")
+        val cards = model.study.dueCards.size
+        tap("Review cards")
+        repeat(cards) { tap("Show answer"); tap("Good") }
+        tap("Take a short quiz")
+        val questions = model.quiz.value!!.questions.size
+        repeat(questions) {
+            val question = model.quiz.value!!.question!!
+            tap(question.choices[question.correctIndex])
+            tap(if (it == questions - 1) "Finish" else "Next question")
+        }
+        tap("Back to Today")
+        // The first finished quiz on the student's own material is the moment to show Pro, once.
+        waitFor("You finished a quiz from your own material")
+        shot("11-upgrade")
+        back()
+        waitFor("Your streak is 1 day")
+        clock.advance(Duration.ofDays(14))
+        model.refresh()
+        waitFor("Streak: 0 days")
+    }
+
+    @Test
+    fun tutorExamSubjectsAndRewards() {
+        onboard("20", "Start")
+        addNotes("Photosynthesis", NOTES)
+
+        tap("Tutor")
+        waitFor("Ask about anything")
+        ui.onNode(hasSetTextAction()).performTextInput("What do the light reactions make?")
+        tap("Send")
+        waitFor("Test reply")
+        tap("Simpler")
+        waitFor("In short")
+        shot("12-tutor")
+
+        tap("Plan")
+        tap("New practice exam")
+        tap("Make practice exam")
+        waitFor("Question 1 of")
+        val exam = model.study.exams.single()
+        tap(exam.questions.first().let { it.choices[it.correctIndex] })
+        shot("13-exam")
+        tap("Submit exam")
+        tap("Submit")
+        waitFor("1 of ${exam.questions.size} correct")
+        shot("14-exam-result")
+        back()
+        tap("New practice exam")
+        waitFor("You have used your free practice exam")
+        tap("Start free trial")
+        waitFor("You have Pro")
+        back()
+        waitFor("Your personal plan")
+        shot("15-plan-pro")
+
+        back() // From any tab, back leads to Today.
+        tap("Subjects")
+        tap("Add a subject")
+        ui.onNodeWithText("Subject name").performTextInput("History")
+        shot("16-subjects")
+        tap("Save subject")
+        waitFor("History")
+        waitFor("Change subject")
+        tap("Change subject")
+        tap("Biology")
+        tap("See rewards")
+        waitFor("First set")
+        shot("17-rewards")
+
+        // The practice exam above gave a rating.
+        tap("See your record and share it")
+        waitFor("Share your result")
+        shot("18-record")
+        tap("Share")
+        ui.waitUntil(10_000) { shadowOf(ui.activity.application).nextStartedActivity?.action == Intent.ACTION_CHOOSER }
+    }
+
+    private val StudyViewModel.study get() = (screen.value as Screen.Ready).study
+
+    private companion object {
+        val NOTES = """
+            Photosynthesis changes light energy into chemical energy inside the chloroplast.
+            The light reactions happen in the thylakoid membrane and release oxygen gas.
+            Chlorophyll absorbs mostly blue and red light from the visible spectrum.
+            The Calvin cycle builds sugar from carbon dioxide inside the stroma.
+            Water molecules are split and their electrons replace those lost by chlorophyll.
+            ATP synthase uses the proton gradient to produce energy carriers for the cycle.
+            Stomata open during daytime and allow carbon dioxide to enter the leaves.
+            Plants store extra glucose as starch, which feeds the roots during winter.
+            Bright conditions raise the rate until another factor becomes limiting.
+            Warm temperatures help enzymes work faster, while extreme heat destroys their shape.
+            Cactus species collect carbon dioxide at night and save precious moisture.
+            Respiration later releases the stored energy inside mitochondria of every living cell.
+            Farmers increase harvests by controlling greenhouse temperature, humidity and lighting.
+        """.trimIndent()
+    }
+}

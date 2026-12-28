@@ -1,19 +1,20 @@
 #!/bin/bash
-# Sets up the ExamPace server, or updates it. Run it in AWS CloudShell after "sam build", or from the ready-made zip.
+# Sets up the Learnstead server, or updates it. Run it in AWS CloudShell after "sam build", or from the ready-made zip.
 #   setup.sh           a server for testing: accepts test builds and has low daily totals
 #   setup.sh release   the server for the public app: accepts only the app from Google Play
 set -euo pipefail
 cd "$(dirname "$0")"
 
 case "${1:-test}" in
-  test) settings=(AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200) ;;
-  release) settings=(AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000) ;;
+  # The test server was made while the app was called ExamPace. With this name it keeps its address and its key.
+  test) name=exampace settings=(AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200) ;;
+  release) name=learnstead settings=(AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000) ;;
   *) echo "Use: setup.sh [release]"; exit 1 ;;
 esac
 
-GOOGLE_NAME=/exampace/google-service-account
+GOOGLE_NAME=/$name/google-service-account
 GOOGLE_FILE=~/google-service-account.json
-KEY_NAME=/exampace/openai-api-key
+KEY_NAME=/$name/openai-api-key
 export AWS_REGION="${AWS_REGION:?Run this in AWS CloudShell}" AWS_PAGER=""
 
 echo "Setup: ${1:-test}, region: $AWS_REGION"
@@ -56,11 +57,12 @@ done
 unset key
 
 echo "Creating the server. This takes a few minutes."
-sam deploy --template-file .aws-sam/build/template.yaml --stack-name exampace --region "$AWS_REGION" --resolve-s3 \
+sam deploy --template-file .aws-sam/build/template.yaml --stack-name "$name" --region "$AWS_REGION" --resolve-s3 \
   --capabilities CAPABILITY_IAM --no-confirm-changeset --no-fail-on-empty-changeset \
-  --parameter-overrides "AlertEmail=$alert_email" "ContactEmail=$contact_email" "${settings[@]}"
+  --parameter-overrides "AlertEmail=$alert_email" "ContactEmail=$contact_email" \
+    "KeyFolder=$name" AndroidPackage=app.learnstead "${settings[@]}"
 
-url=$(aws cloudformation describe-stacks --stack-name exampace \
+url=$(aws cloudformation describe-stacks --stack-name "$name" \
   --query "Stacks[0].Outputs[?OutputKey=='ServerUrl'].OutputValue" --output text)
 echo
 if curl -sf --retry 5 --retry-delay 3 --retry-all-errors "${url%/}/api/health"; then

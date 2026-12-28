@@ -5,7 +5,7 @@ export function privacyPage(contactEmail: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ExamPace privacy policy</title>
+<title>Learnstead privacy policy</title>
 <style>
 body { font: 17px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1.5rem; color: #0f172a; background: #f8fafc; }
 h1, h2 { line-height: 1.25; }
@@ -13,8 +13,8 @@ h1, h2 { line-height: 1.25; }
 </style>
 </head>
 <body>
-<h1>ExamPace privacy policy</h1>
-<p>ExamPace is a study app for people aged 13 and older. It has no accounts and does not ask for your name.</p>
+<h1>Learnstead privacy policy</h1>
+<p>Learnstead is a study app for people aged 13 and older. It has no accounts and does not ask for your name.</p>
 
 <h2>What stays on your phone</h2>
 <p>Your files, photos, notes, flashcards, answers, results, age and exam dates are kept on your phone. If you use Android backup, Google keeps a copy in your Google account so that you can restore it on a new phone. You can delete everything in the app under Settings.</p>

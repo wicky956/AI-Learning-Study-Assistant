@@ -1,0 +1,372 @@
+package app.learnstead.ui
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.learnstead.core.Learner
+import app.learnstead.core.Planner
+import app.learnstead.core.Rating
+import app.learnstead.core.Readiness
+import app.learnstead.core.SkillCheck
+import app.learnstead.core.SourcePage
+import app.learnstead.core.StudyPlan
+import app.learnstead.core.StudyRules
+import app.learnstead.core.Use
+import app.learnstead.data.Card
+import app.learnstead.data.FullExam
+import app.learnstead.data.FullSet
+import app.learnstead.data.Message
+import app.learnstead.data.Outcome
+import app.learnstead.data.PageReader
+import app.learnstead.data.Profile
+import app.learnstead.data.Question
+import app.learnstead.data.QuizResultRow
+import app.learnstead.data.StudyData
+import app.learnstead.data.StudyDay
+import app.learnstead.data.StudyException
+import app.learnstead.data.StudyRepository
+import app.learnstead.data.Subject
+import app.learnstead.store.Store
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface Screen {
+    data object Loading : Screen
+    data object Welcome : Screen
+    data class Ready(val study: StudyState) : Screen
+}
+
+/** What the screens show: everything about the open subject, worked out from the saved data. */
+data class StudyState(
+    val profile: Profile,
+    val subject: Subject,
+    val data: StudyData,
+    val today: LocalDate,
+    val now: Instant,
+    val isPro: Boolean,
+    val streak: Int,
+    val setsLeft: Int,
+    val repliesLeft: Int,
+    val examsLeft: Int,
+    val canGetBonus: Boolean,
+) {
+    val sets: List<FullSet> = data.setsOf(subject.id)
+    val quizResults: List<QuizResultRow> = data.quizResults.filter { it.subjectId == subject.id }
+    val exams: List<FullExam> = data.exams.filter { it.exam.subjectId == subject.id }
+    val messages: List<Message> = data.messages.filter { it.subjectId == subject.id }
+    val readiness: Readiness = data.readiness(subject.id, now)
+    val mastery: Map<String, Double> = sets.associate { it.set.id to it.mastery(now) }
+    val plan: StudyPlan = sets.map { it.topic }.let { topics ->
+        if (isPro) Planner.personalPlan(subject.toCore(), topics, mastery, today) else Planner.plan(subject.toCore(), topics, today)
+    }
+    val day: StudyDay? = data.days.firstOrNull { it.date == today && it.subjectId == subject.id }
+    val dueCards: List<Card> = StudyRules.dueCards(sets.flatMap { it.cards }, now) { it.due }.session
+    val daysLeft: Long? = subject.examDate?.let { ChronoUnit.DAYS.between(today, it) }
+
+    private val readinessHistory = data.readinessDays.filter { it.subjectId == subject.id }.associate { it.date to it.value }
+    val predictedReadiness: Int? = subject.examDate?.let {
+        StudyRules.predictReadiness(readinessHistory + (today to readiness.overall), today, it)
+    }
+
+    /** Today's planned topic first. With nothing planned, the topic the student knows least. */
+    val quizSet: FullSet? = run {
+        val withQuestions = sets.filter { it.usableQuestions.isNotEmpty() }
+        val planned = plan.days.firstOrNull { it.date == today }?.topicIds.orEmpty()
+        planned.firstNotNullOfOrNull { id -> withQuestions.firstOrNull { it.set.id == id } }
+            ?: withQuestions.minByOrNull { mastery.getValue(it.set.id) }
+    }
+
+    /** The practised topic with the lowest result, once there is one that needs work. */
+    val weakestSet: FullSet? = sets.filter { set -> set.questions.any { it.timesAnswered > 0 } || set.cards.any { it.lastReview != null } }
+        .minByOrNull { mastery.getValue(it.set.id) }
+        ?.takeIf { mastery.getValue(it.set.id) < StudyRules.MASTERED }
+
+    fun accuracy(setId: String): Double? {
+        val results = quizResults.filter { it.setId == setId }
+        val total = results.sumOf { it.total }
+        return if (total == 0) null else results.sumOf { it.correct }.toDouble() / total
+    }
+}
+
+/** Why the upgrade screen is open, so that it can start with what the student needs. */
+enum class UpgradeReason(val text: String) {
+    MENU("Study with everything Learnstead has."),
+    FIRST_QUIZ("You finished a quiz from your own material. Pro makes many more."),
+    SETS("You have used this month's free study sets."),
+    REPLIES("You have used this month's free tutor replies."),
+    EXAM("You have used your free practice exam."),
+    SUBJECT("The free version has one subject."),
+    MONTH_BEFORE("Your exam is less than a month away."),
+    TWO_WEEKS_BEFORE("Your exam is less than two weeks away."),
+}
+
+data class CardSession(val queue: List<Card>, val total: Int, val remembered: Int = 0, val flipped: Boolean = false) {
+    val card get() = queue.firstOrNull()
+}
+
+data class QuizSession(
+    val setId: String,
+    val title: String,
+    val questions: List<Question>,
+    val index: Int = 0,
+    val chosen: Int? = null,
+    val correct: Int = 0,
+    val answered: Int = 0,
+    /** Right answers since the last mistake. */
+    val inARow: Int = 0,
+    val outcome: Outcome = Outcome(),
+    val finished: Boolean = false,
+) {
+    val question get() = questions.getOrNull(index)
+}
+
+data class NewSet(
+    val title: String = "",
+    val sourceName: String = "",
+    val pages: List<SourcePage> = emptyList(),
+    val reading: Boolean = false,
+    val creating: Boolean = false,
+    val error: String? = null,
+    val createdId: String? = null,
+)
+
+class StudyViewModel(
+    private val repository: StudyRepository,
+    private val pageReader: PageReader,
+    private val store: Store,
+) : ViewModel() {
+    val today: LocalDate get() = repository.today()
+    private val now = MutableStateFlow(repository.clock.instant())
+
+    val screen: StateFlow<Screen> = combine(repository.data, now, store.pro) { data, _, pro ->
+        val profile = data.profile ?: return@combine Screen.Welcome
+        val subject = data.subjects.firstOrNull { it.id == profile.subjectId } ?: return@combine Screen.Loading
+        Screen.Ready(
+            StudyState(
+                profile = profile,
+                subject = subject,
+                data = data,
+                today = repository.today(),
+                now = repository.clock.instant(),
+                isPro = pro != null,
+                streak = StudyRules.streak(data.streakDays, repository.today()),
+                setsLeft = repository.left(Use.SETS, profile),
+                repliesLeft = repository.left(Use.REPLIES, profile),
+                examsLeft = repository.left(Use.EXAMS, profile),
+                canGetBonus = repository.canGetBonus(profile),
+            ),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Screen.Loading)
+
+    /** Set when the upgrade screen should open by itself. */
+    val upgrade = MutableStateFlow<UpgradeReason?>(null)
+    val tutor = TutorSession(repository, viewModelScope)
+    val exam = ExamSession(repository, viewModelScope)
+    val cards = MutableStateFlow<CardSession?>(null)
+    val quiz = MutableStateFlow<QuizSession?>(null)
+    val newSet = MutableStateFlow(NewSet())
+    private var newSetWork: Job? = null
+
+    /** Called whenever the app comes to the front, because the date or the plan may have changed. */
+    fun refresh() {
+        now.value = repository.clock.instant()
+        store.refresh()
+        viewModelScope.launch {
+            repository.startDay()
+            val state = screen.first { it != Screen.Loading } as? Screen.Ready ?: return@launch
+            val daysLeft = state.study.daysLeft ?: return@launch
+            // A student who has only just started should see the app first.
+            val subject = state.study.subject
+            if (subject.createdAt.atZone(repository.clock.zone).toLocalDate() == state.study.today) return@launch
+            when (daysLeft) {
+                in 1..14 -> suggestUpgrade(UpgradeReason.TWO_WEEKS_BEFORE, subject.id)
+                in 15..30 -> suggestUpgrade(UpgradeReason.MONTH_BEFORE, subject.id)
+            }
+        }
+    }
+
+    /** Opens the upgrade screen by itself, once for each reason, and never for Pro. */
+    private suspend fun suggestUpgrade(reason: UpgradeReason, subjectId: String = "") {
+        if (store.pro.value == null && repository.firstTime(reason.name + subjectId)) upgrade.value = reason
+    }
+
+    fun start(profile: Profile, subject: Subject, withSample: Boolean) = viewModelScope.launch {
+        repository.createProfile(profile, subject)
+        if (withSample) repository.addSample() else repository.startDay()
+    }
+
+    fun addSample() = viewModelScope.launch { repository.addSample() }
+    fun updateProfile(change: (Profile) -> Profile) = viewModelScope.launch { repository.updateProfile(change) }
+    fun updateSubject(change: (Subject) -> Subject) = viewModelScope.launch { repository.updateSubject(change) }
+
+    fun addSubject(name: String, examDate: LocalDate?, dailyMinutes: Int, learner: Learner) = viewModelScope.launch {
+        repository.addSubject(newSubject(name, examDate, dailyMinutes, learner))
+    }
+
+    fun newSubject(name: String, examDate: LocalDate?, dailyMinutes: Int, learner: Learner) = Subject(
+        UUID.randomUUID().toString(), name.trim(), examDate, dailyMinutes, today, repository.clock.instant(),
+        learner.level, learner.skill, learner.aim,
+    )
+
+    /** A skill that the student sets by hand is checked again with the next answers. */
+    fun setLearner(learner: Learner) = updateSubject {
+        val check = if (learner.skill == it.skill) it.skillCheck else SkillCheck(learner.skill)
+        it.copy(level = learner.level, aim = learner.aim).with(check)
+    }
+
+    fun selectSubject(id: String) = viewModelScope.launch { repository.selectSubject(id) }
+    fun deleteSubject(id: String) = viewModelScope.launch { repository.deleteSubject(id) }
+
+    // Flashcards
+
+    fun startCards(cards: List<Card>) {
+        this.cards.value = CardSession(cards, cards.size)
+    }
+
+    fun flip() = cards.update { it?.copy(flipped = true) }
+
+    fun rate(rating: Rating) {
+        val session = cards.value ?: return
+        val card = session.card ?: return
+        val rest = session.queue.drop(1)
+        cards.value = session.copy(
+            queue = if (rating == Rating.AGAIN) rest + card else rest,
+            remembered = session.remembered + if (rating == Rating.AGAIN) 0 else 1,
+            flipped = false,
+        )
+        viewModelScope.launch { repository.rateCard(card.id, rating) }
+    }
+
+    // Quiz
+
+    fun startQuiz(set: FullSet) {
+        val byId = set.questions.associateBy { it.id }
+        val picked = StudyRules.pickQuiz(set.questions.sortedBy { it.position }.map { it.toCore() })
+        quiz.value = QuizSession(set.set.id, set.set.title, picked.map { byId.getValue(it.id) })
+    }
+
+    fun answer(choice: Int) {
+        val session = quiz.value ?: return
+        val question = session.question ?: return
+        if (session.chosen != null) return
+        val right = choice == question.correctIndex
+        quiz.value = session.copy(
+            chosen = choice,
+            answered = session.answered + 1,
+            correct = session.correct + if (right) 1 else 0,
+            inARow = if (right) session.inARow + 1 else 0,
+        )
+        viewModelScope.launch { repository.answerQuestion(question.id, right) }
+    }
+
+    fun nextQuestion() {
+        val session = quiz.value ?: return
+        // A second tap while the next question slides in must not skip it.
+        if (session.chosen == null) return
+        advance(session.copy(index = session.index + 1, chosen = null))
+    }
+
+    /** A reported question does not count in the result, even when it was already answered. */
+    fun reportQuestion() {
+        val session = quiz.value ?: return
+        val question = session.question ?: return
+        val wasRight = session.chosen == question.correctIndex
+        viewModelScope.launch { repository.reportQuestion(question.id) }
+        advance(
+            session.copy(
+                questions = session.questions - question,
+                chosen = null,
+                answered = session.answered - if (session.chosen != null) 1 else 0,
+                correct = session.correct - if (wasRight) 1 else 0,
+                inARow = session.inARow - if (wasRight) 1 else 0,
+            ),
+        )
+    }
+
+    private fun advance(session: QuizSession) {
+        val finished = session.index >= session.questions.size
+        quiz.value = session.copy(finished = finished)
+        if (finished && session.answered > 0) {
+            viewModelScope.launch {
+                val outcome = repository.finishQuiz(session.setId, session.correct, session.answered)
+                quiz.update { if (it?.finished == true) it.copy(outcome = outcome) else it }
+            }
+        }
+    }
+
+    /** When the student leaves the result of a quiz on their own material. */
+    fun leaveQuiz(set: FullSet?) {
+        if (quiz.value?.finished != true || set == null || set.set.sample) return
+        viewModelScope.launch { suggestUpgrade(UpgradeReason.FIRST_QUIZ) }
+    }
+
+    // New study set
+
+    fun resetNewSet() {
+        newSetWork?.cancel()
+        newSet.value = NewSet()
+    }
+
+    fun readPdf(uri: Uri) = read {
+        val name = pageReader.fileName(uri)
+        NewSet(name.removeSuffix(".pdf").replace('_', ' '), name, pageReader.readPdf(uri))
+    }
+
+    fun readPhotos(uris: List<Uri>) = read {
+        NewSet("", if (uris.size == 1) "Photo" else "${uris.size} photos", pageReader.readPhotos(uris))
+    }
+
+    private fun read(block: suspend () -> NewSet) {
+        newSetWork?.cancel()
+        newSetWork = viewModelScope.launch {
+            newSet.value = NewSet(reading = true)
+            newSet.value = try {
+                block()
+            } catch (e: StudyException) {
+                NewSet(error = e.message)
+            }
+        }
+    }
+
+    fun createSet(title: String, sourceName: String, pages: List<SourcePage>) {
+        if (newSet.value.creating) return
+        newSetWork = viewModelScope.launch {
+            newSet.update { it.copy(creating = true, error = null) }
+            try {
+                val id = repository.createSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT })
+                newSet.value = NewSet(createdId = id)
+                if ((screen.value as? Screen.Ready)?.study?.setsLeft == 0) suggestUpgrade(UpgradeReason.SETS)
+            } catch (e: StudyException) {
+                newSet.update { it.copy(creating = false, error = e.message) }
+            }
+        }
+    }
+
+    // Editing
+
+    fun addCard(setId: String, front: String, back: String) = viewModelScope.launch { repository.addCard(setId, front, back) }
+    fun editCard(id: String, front: String, back: String) = viewModelScope.launch { repository.editCard(id, front, back) }
+    fun deleteCard(id: String) = viewModelScope.launch { repository.deleteCard(id) }
+    fun updateQuestion(question: Question) = viewModelScope.launch { repository.updateQuestion(question) }
+    fun deleteQuestion(id: String) = viewModelScope.launch { repository.deleteQuestion(id) }
+    fun updateNote(note: app.learnstead.data.Note) = viewModelScope.launch { repository.updateNote(note) }
+    fun setCovered(id: String, covered: Boolean) = viewModelScope.launch { repository.setCovered(id, covered) }
+    fun deleteSet(id: String) = viewModelScope.launch { repository.deleteSet(id) }
+
+    fun recordExam(result: String, readiness: Int, nextExam: LocalDate?) =
+        viewModelScope.launch { repository.recordExam(result, readiness, nextExam) }
+
+    fun deleteEverything() = viewModelScope.launch { repository.deleteEverything() }
+    suspend fun exportJson() = repository.exportJson()
+}

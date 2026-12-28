@@ -22,7 +22,8 @@ function count(name: string): number {
 
 const parameters = new SSMClient();
 
-async function secret(name: string): Promise<string> {
+async function secret(key: string): Promise<string> {
+  const name = `/${setting('KEY_FOLDER')}/${key}`;
   const { Parameter } = await parameters.send(new GetParameterCommand({ Name: name, WithDecryption: true }));
   if (!Parameter?.Value) throw new Error(`Parameter ${name} is empty`);
   return Parameter.Value.trim();
@@ -30,7 +31,7 @@ async function secret(name: string): Promise<string> {
 
 /** Calls Google's APIs with the service account that Play Console trusts. */
 async function googleClient() {
-  const account = JSON.parse(await secret('/exampace/google-service-account'));
+  const account = JSON.parse(await secret('google-service-account'));
   const google = new JWT({
     email: account.client_email,
     key: account.private_key,
@@ -71,7 +72,7 @@ async function start(): Promise<App> {
   };
   return createApp({
     ai: openAi({
-      apiKey: await secret('/exampace/openai-api-key'),
+      apiKey: await secret('openai-api-key'),
       model: setting('OPENAI_MODEL'),
       deepModel: setting('OPENAI_DEEP_MODEL'),
     }),

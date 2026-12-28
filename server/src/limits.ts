@@ -77,7 +77,7 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
       const day = now().toISOString().slice(0, 10);
       if (!(await add(`${day}_total_${kind}`, 1, totals[kind], seconds))) {
         await giveBack();
-        throw new UserError(429, 'ExamPace is very busy today. Please try again tomorrow.');
+        throw new UserError(429, 'Learnstead is very busy today. Please try again tomorrow.');
       }
       return giveBack;
     },

@@ -1,0 +1,30 @@
+package app.learnstead
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.learnstead.ui.LearnsteadUi
+import app.learnstead.ui.StudyViewModel
+
+class MainActivity : ComponentActivity() {
+    private val app get() = application as LearnsteadApp
+    private val model: StudyViewModel by viewModels {
+        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store) } }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val parts = app.parts(onTimeChanged = model::refresh)
+        setContent { LearnsteadUi(model, parts) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        model.refresh()
+    }
+}

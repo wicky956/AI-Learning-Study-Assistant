@@ -1,0 +1,135 @@
+package app.learnstead.ui
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import app.learnstead.R
+import app.learnstead.ads.Ads
+import app.learnstead.data.Profile
+import app.learnstead.reminders.Reminders
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    profile: Profile,
+    isPro: Boolean,
+    ads: Ads?,
+    privacyUrl: String,
+    onChange: (Profile) -> Unit,
+    onUpgrade: () -> Unit,
+    export: suspend () -> String,
+    onDeleteAll: () -> Unit,
+    testPanel: @Composable () -> Unit,
+) = TabPage("Settings") {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    var pickTime by rememberSaveable { mutableStateOf(false) }
+    var delete by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) onChange(profile.copy(reminderOn = true))
+        message = if (allowed) null else "Allow notifications for Learnstead in your phone's settings to get reminders."
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val saved = runCatching {
+                val text = export()
+                withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } }
+            }
+            message = if (saved.isSuccess) "Your data was saved." else "Your data couldn't be saved. Try another folder."
+        }
+    }
+
+    Panel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Daily reminder", Modifier.weight(1f))
+            Switch(profile.reminderOn, { on ->
+                if (on && Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(context)) {
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    onChange(profile.copy(reminderOn = on))
+                }
+            })
+        }
+        if (profile.reminderOn) {
+            val time = LocalTime.of(profile.reminderHour, profile.reminderMinute)
+            val format = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")
+            SecondButton("Remind me at ${time.format(format)}") { pickTime = true }
+        }
+    }
+    Panel {
+        PanelHead(
+            if (isPro) "Learnstead Pro is active" else "Learnstead Pro",
+            if (isPro) "See what is included or manage your plan." else "More sets, tutor replies and practice exams, and no ads.",
+            Kind.CARDS,
+            R.drawable.ic_premium,
+        )
+        SecondButton(if (isPro) "Your plan" else "See Pro", onClick = onUpgrade)
+    }
+    Panel {
+        PanelHead(
+            "Your data", "Your sets and results are kept on this phone, and in your Google backup if you use one.", Kind.TUTOR, R.drawable.ic_data,
+        )
+        SecondButton("Export my data") { save.launch("learnstead-export.json") }
+        TextButton({ delete = true }) { Text("Delete everything", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        if (privacyUrl.isNotEmpty()) {
+            TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl.toUri())) } }) { Text("Privacy policy") }
+        }
+        if (ads != null && activity != null && ads.hasPrivacyChoices) {
+            TextButton({ ads.showPrivacyChoices(activity) }) { Text("Ad privacy choices") }
+        }
+    }
+    testPanel()
+    message?.let { Hint(it) }
+
+    if (pickTime) {
+        val state = rememberTimePickerState(profile.reminderHour, profile.reminderMinute, DateFormat.is24HourFormat(context))
+        AlertDialog(
+            onDismissRequest = { pickTime = false },
+            confirmButton = {
+                TextButton({
+                    onChange(profile.copy(reminderHour = state.hour, reminderMinute = state.minute))
+                    pickTime = false
+                }) { Text("Set time") }
+            },
+            dismissButton = { TextButton({ pickTime = false }) { Text("Cancel") } },
+            text = { TimePicker(state) },
+        )
+    }
+    if (delete) {
+        ConfirmDialog(
+            "Delete everything?", "All sets, progress and settings will be removed from this phone. This can't be undone.",
+            "Delete", onDeleteAll,
+        ) { delete = false }
+    }
+}

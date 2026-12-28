@@ -174,7 +174,7 @@ test('accepts only the Google Play app on a genuine phone, for this request', as
   const now = 1_800_000_000_000;
   const good = {
     requestDetails: {
-      requestPackageName: 'app.exampace',
+      requestPackageName: 'app.learnstead',
       requestHash: createHash('sha256').update(body).digest('base64url'),
       timestampMillis: String(now - 1000),
     },
@@ -182,7 +182,7 @@ test('accepts only the Google Play app on a genuine phone, for this request', as
     deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_DEVICE_INTEGRITY'] },
   };
   const check = (verdict: any, token: string | undefined = 'token') =>
-    playIntegrity('app.exampace', async () => verdict, () => now)(token, body);
+    playIntegrity('app.learnstead', async () => verdict, () => now)(token, body);
   await check(good);
   const bad = [
     {},
@@ -195,7 +195,7 @@ test('accepts only the Google Play app on a genuine phone, for this request', as
   ];
   for (const verdict of bad) await assert.rejects(check(verdict), { status: 403 });
   await assert.rejects(check(good, ''), { status: 403 });
-  const failing = playIntegrity('app.exampace', async () => { throw new Error('down'); });
+  const failing = playIntegrity('app.learnstead', async () => { throw new Error('down'); });
   await assert.rejects(failing('token', body), { status: 503 });
 });
 
@@ -260,7 +260,7 @@ test('keeps reports and shows the privacy policy', async () => {
 
 test('Pro follows what Google Play says about the purchase', async () => {
   const now = Date.parse('2026-12-28T10:00:00Z');
-  const purchase = (state: string, expiryTime: string, productId = 'exampace_pro') => ({
+  const purchase = (state: string, expiryTime: string, productId = 'learnstead_pro') => ({
     subscriptionState: `SUBSCRIPTION_STATE_${state}`,
     lineItems: [{ productId, expiryTime }],
   });

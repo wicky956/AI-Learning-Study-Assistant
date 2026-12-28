@@ -1,5 +1,5 @@
 {
-  "name": "exampace-server",
+  "name": "learnstead-server",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.18" },

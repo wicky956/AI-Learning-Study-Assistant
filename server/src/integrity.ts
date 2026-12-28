@@ -14,7 +14,7 @@ export function playIntegrity(
   return async (token, body) => {
     const reject = (reason: string) => {
       console.warn(`Integrity check failed: ${reason}`);
-      return new UserError(403, 'Install ExamPace from Google Play to make study sets.');
+      return new UserError(403, 'Install Learnstead from Google Play to make study sets.');
     };
     if (!token) throw reject('no token');
     let verdict: any;

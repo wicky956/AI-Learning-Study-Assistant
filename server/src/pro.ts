@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Sender } from './requests.ts';
 import type { User } from './limits.ts';
 
-const PRO_PRODUCT = 'exampace_pro';
+const PRO_PRODUCT = 'learnstead_pro';
 // A canceled plan stays Pro until the time already paid for ends.
 const PAID_STATES = ['ACTIVE', 'IN_GRACE_PERIOD', 'CANCELED'].map((state) => `SUBSCRIPTION_STATE_${state}`);
 const KEEP_MS = 10 * 60_000;
