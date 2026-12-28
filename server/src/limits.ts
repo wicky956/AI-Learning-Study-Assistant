@@ -1,4 +1,4 @@
-import { FieldValue, Firestore, Timestamp } from '@google-cloud/firestore';
+import { ConditionalCheckFailedException, type DynamoDBClient, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { UserError } from './errors.ts';
 
 export interface Limits {
@@ -9,42 +9,69 @@ export interface Limits {
   reserve(deviceId: string): Promise<() => Promise<void>>;
 }
 
-export function firestoreLimits(
-  db: Firestore,
+export function dynamoLimits(
+  db: DynamoDBClient,
+  table: string,
   setsPerMonth: number,
   setsPerDayInTotal: number,
   now: () => Date = () => new Date(),
 ): Limits {
-  const usage = db.collection('usage');
+  /** Adds one in a single step, so requests at the same moment cannot pass the limit together. */
+  async function addOne(id: string, limit: number, expiresAt: number): Promise<boolean> {
+    if (limit === 0) return false;
+    try {
+      await db.send(
+        new UpdateItemCommand({
+          TableName: table,
+          Key: { id: { S: id } },
+          UpdateExpression: 'ADD madeSets :one SET expiresAt = :expiresAt',
+          ConditionExpression: 'attribute_not_exists(madeSets) OR madeSets < :limit',
+          ExpressionAttributeValues: {
+            ':one': { N: '1' },
+            ':limit': { N: String(limit) },
+            ':expiresAt': { N: String(expiresAt) },
+          },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return false;
+      throw error;
+    }
+  }
+
+  async function giveBack(id: string) {
+    await db.send(
+      new UpdateItemCommand({
+        TableName: table,
+        Key: { id: { S: id } },
+        UpdateExpression: 'ADD madeSets :minusOne',
+        ExpressionAttributeValues: { ':minusOne': { N: '-1' } },
+      }),
+    );
+  }
+
   return {
     async reserve(deviceId) {
       const today = now();
-      const month = today.toISOString().slice(0, 7);
       const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));
-      const device = usage.doc(`${month}_${deviceId}`);
-      // Every set updates this one document, which Firestore handles up to about one set a second.
-      const total = usage.doc(`${today.toISOString().slice(0, 10)}_total`);
-      // A Firestore TTL policy on expiresAt deletes old counts.
-      const expiresAt = Timestamp.fromMillis(nextMonth.getTime() + 7 * 86_400_000);
+      // DynamoDB deletes old counts after this time, in seconds.
+      const expiresAt = nextMonth.getTime() / 1000 + 7 * 86_400;
+      const device = `${today.toISOString().slice(0, 7)}_${deviceId}`;
+      const total = `${today.toISOString().slice(0, 10)}_total`;
 
-      await db.runTransaction(async (transaction) => {
-        const [made, madeInTotal] = (await transaction.getAll(device, total)).map((doc) => (doc.get('sets') as number) ?? 0);
-        if (made >= setsPerMonth) {
-          const reset = nextMonth.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-          throw new UserError(
-            429,
-            `You have made all ${setsPerMonth} study sets for this month. You can make more from ${reset}. Your existing sets still work.`,
-          );
-        }
-        if (madeInTotal >= setsPerDayInTotal) {
-          throw new UserError(429, 'Too many study sets were made today. Please try again tomorrow.');
-        }
-        transaction.set(device, { sets: made + 1, expiresAt });
-        transaction.set(total, { sets: madeInTotal + 1, expiresAt });
-      });
-      return async () => {
-        await device.update({ sets: FieldValue.increment(-1) });
-      };
+      if (!(await addOne(device, setsPerMonth, expiresAt))) {
+        const reset = nextMonth.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+        throw new UserError(
+          429,
+          `You have made all ${setsPerMonth} study sets for this month. You can make more from ${reset}. Your existing sets still work.`,
+        );
+      }
+      if (!(await addOne(total, setsPerDayInTotal, expiresAt))) {
+        await giveBack(device);
+        throw new UserError(429, 'Too many study sets were made today. Please try again tomorrow.');
+      }
+      return () => giveBack(device);
     },
   };
 }

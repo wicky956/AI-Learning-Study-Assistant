@@ -3,11 +3,12 @@ import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, test } from 'node:test';
-import { Firestore } from '@google-cloud/firestore';
+import { CreateTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import type { LambdaFunctionURLEvent } from 'aws-lambda';
 import { openAi } from '../src/ai.ts';
 import { createApp } from '../src/app.ts';
 import { playIntegrity } from '../src/integrity.ts';
-import { firestoreLimits, type Limits } from '../src/limits.ts';
+import { dynamoLimits, type Limits } from '../src/limits.ts';
 
 const servers: Server[] = [];
 after(() => servers.forEach((server) => server.close()));
@@ -71,15 +72,19 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
       return async () => void counts.givenBack++;
     },
   };
-  const url = await listen(createApp({ makeMaterial: openAi('key', 'model', openAiUrl), limits, checkIntegrity: async () => {} }));
-  const send = async (change: object = {}) => {
-    const response = await fetch(`${url}/api/study-sets/generate`, {
-      method: 'POST',
-      body: JSON.stringify({ deviceId: DEVICE, title: 'Cells', pages: [{ pageNumber: 4, text: PAGE }], ...change }),
-    });
-    return { status: response.status, body: (await response.json()) as any };
+  const app = createApp({ makeMaterial: openAi('key', 'model', openAiUrl), limits, checkIntegrity: async () => {} });
+  const request = async (method: string, path: string, body?: string) => {
+    const event = { requestContext: { http: { method, path } }, headers: {}, body, isBase64Encoded: false };
+    const result = (await app(event as unknown as LambdaFunctionURLEvent)) as { statusCode: number; body: string };
+    return { status: result.statusCode, body: JSON.parse(result.body) };
   };
-  return { url, send, calls, counts };
+  const send = (change: object = {}) =>
+    request(
+      'POST',
+      '/api/study-sets/generate',
+      JSON.stringify({ deviceId: DEVICE, title: 'Cells', pages: [{ pageNumber: 4, text: PAGE }], ...change }),
+    );
+  return { request, send, calls, counts };
 }
 
 test('returns only items that quote their page', async () => {
@@ -99,7 +104,7 @@ test('finds the set when the model adds a second message', async () => {
 });
 
 test('refuses bad requests before counting them or calling the AI', async () => {
-  const { send, url, calls, counts } = await start();
+  const { send, request, calls, counts } = await start();
   const page = (pageNumber: number, text = PAGE) => ({ pageNumber, text });
   const cases: [object, number][] = [
     [{ deviceId: 'x' }, 400],
@@ -112,8 +117,8 @@ test('refuses bad requests before counting them or calling the AI', async () => 
     [{ pages: [page(1, 'x'.repeat(600_000))] }, 413],
   ];
   for (const [change, expected] of cases) assert.equal((await send(change)).status, expected);
-  assert.equal((await fetch(`${url}/api/study-sets/generate`, { method: 'POST', body: '{' })).status, 400);
-  assert.equal((await fetch(`${url}/other`)).status, 404);
+  assert.equal((await request('POST', '/api/study-sets/generate', '{')).status, 400);
+  assert.equal((await request('GET', '/other')).status, 404);
   assert.deepEqual([calls.length, counts.reserved], [0, 0]);
 });
 
@@ -180,23 +185,34 @@ test('accepts only the Google Play app on a genuine phone, for this request', as
   await assert.rejects(failing('token', body), { status: 503 });
 });
 
-// Needs the Firestore emulator: see "Tests" in README.md.
-test('counts sets for each phone and in total', { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async () => {
-  const db = new Firestore({ projectId: `test-${Date.now()}` });
+// Needs DynamoDB local: see "Tests" in README.md.
+test('counts sets for each phone and in total', { skip: !process.env.AWS_ENDPOINT_URL_DYNAMODB }, async () => {
+  const db = new DynamoDBClient({ region: 'local', credentials: { accessKeyId: 'local', secretAccessKey: 'local' } });
+  const TableName = `usage-${Date.now()}`;
+  await db.send(
+    new CreateTableCommand({
+      TableName,
+      BillingMode: 'PAY_PER_REQUEST',
+      AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }],
+      KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
+    }),
+  );
   let today = new Date('2026-12-28T10:00:00Z');
-  const limits = firestoreLimits(db, 3, 6, () => today);
+  const limits = dynamoLimits(db, TableName, 3, 6, () => today);
   const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('one')));
-  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 3);
+  const made = results.filter((result) => result.status === 'fulfilled');
+  assert.equal(made.length, 3);
   await assert.rejects(limits.reserve('one'), { status: 429, message: /January 1/ });
 
-  const giveBack = (results.find((result) => result.status === 'fulfilled') as PromiseFulfilledResult<() => Promise<void>>).value;
-  await giveBack();
+  await made[0].value();
   await limits.reserve('one');
   await limits.reserve('two');
   await limits.reserve('three');
   await assert.rejects(limits.reserve('four'), { status: 429, message: /tomorrow/ });
 
+  today = new Date('2026-12-29T00:00:00Z');
+  for (let i = 0; i < 3; i++) await limits.reserve('four');
+  await assert.rejects(limits.reserve('one'), { status: 429, message: /January 1/ });
   today = new Date('2027-01-01T00:00:00Z');
   await limits.reserve('one');
-  await db.terminate();
 });
