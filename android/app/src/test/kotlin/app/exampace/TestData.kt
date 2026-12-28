@@ -3,6 +3,7 @@ package app.exampace
 import android.app.Activity
 import android.content.Context
 import androidx.room.Room
+import app.exampace.core.Learner
 import app.exampace.core.QuizQuestion
 import app.exampace.core.SourcePage
 import app.exampace.data.Profile
@@ -48,12 +49,14 @@ fun subject(name: String = "Biology", examDate: LocalDate? = START.plusDays(10))
 /** Stands in for the server: five cards and twenty questions, all quoting the page they came from. */
 class FakeServices : StudyServices {
     val asked = mutableListOf<TutorQuestion>()
+    val learners = mutableListOf<Learner>()
     val reports = mutableListOf<String>()
     var bonuses = 0
     var tutor: (TutorQuestion) -> TutorReply = { TutorReply("It happens in the cytosol.", listOf(it.passages.first().pageNumber)) }
 
-    override suspend fun makeSet(title: String, pages: List<SourcePage>) = StudySetContent.parse(content(title, pages, 20), pages)
-    override suspend fun makeExam(title: String, pages: List<SourcePage>): List<QuizQuestion> =
+    override suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner) =
+        StudySetContent.parse(content(title, pages, 20), pages).also { learners += learner }
+    override suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion> =
         StudySetContent.parse(content(title, pages, 40), pages).questions
 
     override suspend fun askTutor(question: TutorQuestion): TutorReply {

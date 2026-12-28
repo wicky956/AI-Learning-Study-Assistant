@@ -21,10 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.exampace.core.Learner
 import java.time.LocalDate
 
 @Composable
-fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (UpgradeReason) -> Unit, onBack: () -> Unit) =
+fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (UpgradeReason) -> Unit, onRecord: (String) -> Unit, onBack: () -> Unit) =
     SubPage("Subjects", onBack) {
         var delete by rememberSaveable { mutableStateOf<String?>(null) }
         var adding by rememberSaveable { mutableStateOf(false) }
@@ -51,14 +52,16 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (Upgrade
                         TextButton({ delete = subject.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     }
                 }
+                val record = state.data.recordOf(subject)
+                TextButton({ onRecord(subject.id) }) { Text(record.rating?.let { "Rating: ${it.label}" + record.tier?.let { t -> ", ${t.label}" }.orEmpty() } ?: "Rating and badges") }
             }
         }
 
         if (!adding) {
             MainButton("Add a subject") { if (state.isPro) adding = true else onUpgrade(UpgradeReason.SUBJECT) }
         } else {
-            NewSubject(state) { name, date ->
-                model.addSubject(name, date, state.subject.dailyMinutes)
+            NewSubject(state) { name, date, learner ->
+                model.addSubject(name, date, state.subject.dailyMinutes, learner)
                 onBack()
             }
         }
@@ -66,7 +69,7 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (Upgrade
         subjects.firstOrNull { it.id == delete }?.let { subject ->
             ConfirmDialog(
                 "Delete ${subject.name}?",
-                "Its study sets, practice exams and chat will be removed from this phone.",
+                "Its study sets, practice exams, badges and chat will be removed from this phone.",
                 "Delete",
                 { model.deleteSubject(subject.id) },
             ) { delete = null }
@@ -74,13 +77,18 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (Upgrade
     }
 
 @Composable
-private fun NewSubject(state: StudyState, onAdd: (String, LocalDate?) -> Unit) = Panel {
+private fun NewSubject(state: StudyState, onAdd: (String, LocalDate?, Learner) -> Unit) = Panel {
     var name by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var pick by rememberSaveable { mutableStateOf(false) }
+    // The level is mostly the same for all subjects of a student, but the skill is not.
+    var learner by rememberSaveable(stateSaver = LearnerSaver) {
+        mutableStateOf(FirstLearner.copy(level = state.subject.level, aim = state.subject.aim))
+    }
     PanelTitle("New subject")
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Subject name") }, singleLine = true)
+    LearnerForm(learner, "A good guess is enough. Your first quiz will correct it.") { learner = it }
     SecondButton(date?.let { "Exam on ${it.pretty()}" } ?: "Choose exam date") { pick = true }
-    MainButton("Save subject", enabled = name.isNotBlank()) { onAdd(name, date) }
+    MainButton("Save subject", enabled = name.isNotBlank()) { onAdd(name, date, learner) }
     if (pick) ExamDateDialog(date, state.today, { date = it }) { pick = false }
 }

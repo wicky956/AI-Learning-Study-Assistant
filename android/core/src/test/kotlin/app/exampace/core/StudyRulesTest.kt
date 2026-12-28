@@ -3,9 +3,11 @@ package app.exampace.core
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class StudyRulesTest {
@@ -31,6 +33,16 @@ class StudyRulesTest {
         val afterFirst = all.map { if (it.id in first) it.copy(timesAnswered = 1, lastAnswerCorrect = true) else it }
         val second = StudyRules.pickQuiz(afterFirst).map { it.id }
         assertEquals(20, (first + second).toSet().size)
+    }
+
+    @Test
+    fun twoStudentsGetDifferentQuizzesFromTheSameSet() {
+        val all = (1..20).map { question(it) }
+        assertNotEquals(StudyRules.pickQuiz(all, Random(1)).map { it.id }.toSet(), StudyRules.pickQuiz(all, Random(2)).map { it.id }.toSet())
+        val q = all.first().copy(choices = listOf("a", "b", "c", "d"), correctIndex = 1)
+        val orders = (1..50).map { q.shuffled(Random(it)) }
+        assertTrue(orders.all { it.choices[it.correctIndex] == "b" })
+        assertEquals(setOf(0, 1, 2, 3), orders.map { it.correctIndex }.toSet())
     }
 
     @Test

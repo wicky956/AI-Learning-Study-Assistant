@@ -61,7 +61,7 @@ private val BadgeKind.how
     }
 
 @Composable
-fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onBack: () -> Unit) = SubPage("Rewards", onBack) {
+fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onRecord: (String) -> Unit, onBack: () -> Unit) = SubPage("Rewards", onBack) {
     val points = state.profile.points
     val level = StudyRules.level(points)
     val inLevel = points % StudyRules.POINTS_PER_LEVEL
@@ -74,6 +74,7 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onBack: () -> 
         Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Kind.CARDS.bright)
         Text("${count(StudyRules.POINTS_PER_LEVEL - inLevel, "point")} to level ${level + 1}. You earn points by studying.", textAlign = TextAlign.Center)
     }
+    state.data.subjects.forEach { subject -> RecordPanel(state.data.recordOf(subject)) { onRecord(subject.id) } }
     Panel {
         PanelTitle("App color")
         val dark = isSystemInDarkTheme()

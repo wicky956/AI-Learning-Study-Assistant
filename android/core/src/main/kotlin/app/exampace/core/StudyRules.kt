@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 data class Readiness(val overall: Int, val cards: Int, val quizzes: Int, val topics: Int)
 
@@ -36,9 +37,13 @@ object StudyRules {
         return DueCards(all.take(MAX_SESSION_CARDS), all.size)
     }
 
-    /** Unseen questions first, then wrong ones, then the least practised. Reported ones never return. */
-    fun pickQuiz(questions: List<QuizQuestion>): List<QuizQuestion> =
+    /**
+     * Unseen questions first, then wrong ones, then the least practised. Reported ones never return.
+     * Equal ones come in a random order, so two students with the same set get different quizzes.
+     */
+    fun pickQuiz(questions: List<QuizQuestion>, random: Random = Random.Default): List<QuizQuestion> =
         questions.filterNot { it.reported }
+            .shuffled(random)
             .sortedWith(
                 compareBy<QuizQuestion> { it.timesAnswered > 0 }
                     .thenBy { it.lastAnswerCorrect != false }

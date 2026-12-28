@@ -9,14 +9,18 @@ import app.exampace.core.Rating
 import app.exampace.core.Readiness
 import app.exampace.core.Safety
 import app.exampace.core.SetPage
+import app.exampace.core.Skill
 import app.exampace.core.SourcePage
 import app.exampace.core.StudyRules
+import app.exampace.core.SubjectRating
+import app.exampace.core.Tier
 import app.exampace.core.Use
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +41,7 @@ data class StudyData(
     val exams: List<FullExam>,
     val messages: List<Message>,
     val badges: List<Badge>,
+    val subjectBadges: List<SubjectBadge>,
 ) {
     val streakDays get() = streakDays(days)
 
@@ -44,6 +49,20 @@ data class StudyData(
 
     fun readiness(subjectId: String, now: Instant) =
         readinessOf(setsOf(subjectId), quizResults.filter { it.subjectId == subjectId }, now)
+
+    fun recordOf(subject: Subject) = SubjectRecord(
+        subject,
+        quizResults.filter { it.subjectId == subject.id && !it.sample }.sortedBy { it.finishedAt },
+        subjectBadges.filter { it.subjectId == subject.id },
+    )
+}
+
+/** How the student did in one subject so far. [results] come oldest first and leave out the sample chapter. */
+data class SubjectRecord(val subject: Subject, val results: List<QuizResultRow>, val badges: List<SubjectBadge>) {
+    val rating: SubjectRating? = ratingOf(results)
+    val tier: Tier? = badges.maxOfOrNull { it.tier }
+    val nextTier: Tier? = Tier.entries.firstOrNull { tier -> badges.none { it.tier == tier } }
+    val practiceExams = results.filter { it.setId.isEmpty() }
 }
 
 private fun readinessOf(sets: List<FullSet>, results: List<QuizResultRow>, now: Instant): Readiness = StudyRules.readiness(
@@ -51,6 +70,12 @@ private fun readinessOf(sets: List<FullSet>, results: List<QuizResultRow>, now: 
 )
 
 private fun streakDays(days: List<StudyDay>) = days.filter { it.finished }.map { it.date }.toSet()
+
+/** What a finished quiz or practice exam changed in the subject. */
+data class Outcome(val newSkill: Skill? = null, val newBadge: Tier? = null)
+
+fun ratingOf(results: List<QuizResultRow>): SubjectRating? =
+    SubjectRating.of(results.filterNot { it.sample }.sortedBy { it.finishedAt }.map { it.toCore() })
 
 class StudyRepository(
     private val db: StudyDatabase,
@@ -60,6 +85,7 @@ class StudyRepository(
     /** Outlives a screen, so that reports are sent even when the student moves on. */
     private val background: CoroutineScope,
     val clock: Clock = Clock.systemDefaultZone(),
+    private val random: Random = Random.Default,
 ) {
     private val dao = db.dao()
     private val fsrs = Fsrs()
@@ -68,9 +94,9 @@ class StudyRepository(
         combine(dao.watchProfile(), dao.watchSubjects(), dao.watchSets(), ::Triple),
         combine(dao.watchQuizResults(), dao.watchDays(), dao.watchExamResults(), ::Triple),
         combine(dao.watchReadiness(), dao.watchExams(), dao.watchMessages(), ::Triple),
-        dao.watchBadges(),
-    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), badges ->
-        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges)
+        combine(dao.watchBadges(), dao.watchSubjectBadges(), ::Pair),
+    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), (badges, subjectBadges) ->
+        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges, subjectBadges)
     }
 
     fun today(): LocalDate = LocalDate.now(clock)
@@ -211,7 +237,7 @@ class StudyRepository(
     suspend fun createSet(title: String, sourceName: String, pages: List<SourcePage>): String {
         checkLeft(Use.SETS, "You have made all your sets for this month. You can still study them.")
         val subject = openSubject() ?: error("No subject yet")
-        val content = services.makeSet(title.ifBlank { sourceName }, pages)
+        val content = services.makeSet(title.ifBlank { sourceName }, pages, subject.learner)
         if (content.cards.isEmpty() && content.questions.isEmpty()) {
             throw StudyException("There wasn't enough in these pages to make cards or questions. Try more pages.")
         }
@@ -241,7 +267,8 @@ class StudyRepository(
             dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$id-n$i", id, i, n.heading, n.bullets, n.sourcePage) })
             dao.insertCards(content.cards.mapIndexed { i, c -> Card("$id-c$i", id, i, c.front, c.back, c.sourcePage, due = now) })
             dao.insertQuestions(
-                content.questions.mapIndexed { i, q ->
+                // Another order on every phone, because students who share material also share answers.
+                content.questions.map { it.shuffled(random) }.shuffled(random).mapIndexed { i, q ->
                     Question("$id-q$i", id, i, q.question, q.choices, q.correctIndex, q.explanation, q.sourcePage, q.supportingQuote)
                 },
             )
@@ -284,18 +311,42 @@ class StudyRepository(
     suspend fun answerQuestion(questionId: String, correct: Boolean) = db.withTransaction {
         val q = dao.question(questionId) ?: return@withTransaction
         dao.updateQuestion(q.copy(timesAnswered = q.timesAnswered + 1, lastAnswerCorrect = correct))
+        // The sample chapter has the same questions for everyone, so it says little about the student's own course.
+        val sample = dao.sets().any { it.set.id == q.setId && it.set.sample }
+        if (q.timesAnswered == 0 && !sample) countForSkill(answers = 1, right = if (correct) 1 else 0)
     }
 
-    suspend fun finishQuiz(setId: String, correct: Int, total: Int) = db.withTransaction {
-        addResult(setId, correct, total)
+    private suspend fun countForSkill(answers: Int, right: Int) = updateSubject {
+        it.with(it.skillCheck.add(answers, right)).copy(questionsAnswered = it.questionsAnswered + answers)
+    }
+
+    /** Returns the new skill when it changed. */
+    private suspend fun checkSkill(): Skill? {
+        val before = openSubject()?.skill
+        updateSubject { it.with(it.skillCheck.evaluate()) }
+        return openSubject()?.skill?.takeIf { it != before }
+    }
+
+    /** Returns the best badge when this result earned a new one. */
+    private suspend fun awardSubjectBadge(): Tier? {
+        val subject = openSubject() ?: return null
+        val rating = ratingOf(dao.quizResults().filter { it.subjectId == subject.id }) ?: return null
+        val new = rating.earned(subject.questionsAnswered) - dao.subjectBadges(subject.id).map { it.tier }.toSet()
+        dao.addSubjectBadges(new.map { SubjectBadge(subject.id, it, today()) })
+        return new.maxOrNull()
+    }
+
+    suspend fun finishQuiz(setId: String, correct: Int, total: Int): Outcome = db.withTransaction {
+        addResult(setId, correct, total, sample = dao.sets().any { it.set.id == setId && it.set.sample })
         dao.setCovered(setId, true)
         progress(points = correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
+        Outcome(checkSkill(), awardSubjectBadge())
     }
 
-    private suspend fun addResult(setId: String, correct: Int, total: Int) {
+    private suspend fun addResult(setId: String, correct: Int, total: Int, sample: Boolean = false) {
         val subject = openSubject() ?: return
         dao.addQuizResult(
-            QuizResultRow(subjectId = subject.id, setId = setId, correct = correct, total = total, finishedAt = clock.instant()),
+            QuizResultRow(subjectId = subject.id, setId = setId, correct = correct, total = total, finishedAt = clock.instant(), sample = sample),
         )
     }
 
@@ -331,7 +382,7 @@ class StudyRepository(
         }
         // Several sets can have a page 1, so the pages get new numbers for the request.
         val numbered = Material.examPages(pages).mapIndexed { i, page -> i + 1 to page }.toMap()
-        val questions = services.makeExam(subject.name, numbered.map { (number, page) -> SourcePage(number, page.page.text) })
+        val questions = services.makeExam(subject.name, numbered.map { (number, page) -> SourcePage(number, page.page.text) }, subject.learner)
         if (questions.size < MIN_EXAM_QUESTIONS) {
             throw StudyException("There is too little material for a practice exam. Add more to this subject.")
         }
@@ -339,7 +390,7 @@ class StudyRepository(
         db.withTransaction {
             dao.insertExam(PracticeExam(id, subject.id, clock.instant(), secondsLeft = questions.size * SECONDS_PER_EXAM_QUESTION))
             dao.insertExamQuestions(
-                questions.mapIndexed { i, q ->
+                questions.map { it.shuffled(random) }.shuffled(random).mapIndexed { i, q ->
                     val page = numbered.getValue(q.sourcePage)
                     ExamQuestion(
                         "$id-$i", id, i, page.setId, q.question, q.choices, q.correctIndex, q.explanation,
@@ -360,13 +411,15 @@ class StudyRepository(
     suspend fun answerExam(questionId: String, answer: Int) = dao.answerExamQuestion(questionId, answer)
     suspend fun saveExamTime(examId: String, secondsLeft: Int) = dao.saveExamTime(examId, secondsLeft)
 
-    suspend fun finishExam(examId: String) = db.withTransaction {
-        val full = dao.exam(examId) ?: return@withTransaction
-        if (full.exam.finishedAt != null) return@withTransaction
+    suspend fun finishExam(examId: String): Outcome = db.withTransaction {
+        val full = dao.exam(examId) ?: return@withTransaction Outcome()
+        if (full.exam.finishedAt != null) return@withTransaction Outcome()
         dao.updateExam(full.exam.copy(finishedAt = clock.instant()))
         val correct = full.questions.count { it.right }
         addResult(setId = "", correct, full.questions.size)
         progress(points = POINTS_PER_EXAM + correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
+        countForSkill(answers = full.questions.count { it.answer != null }, right = correct)
+        Outcome(checkSkill(), awardSubjectBadge())
     }
 
     suspend fun reportExamQuestion(question: ExamQuestion) {
@@ -403,7 +456,7 @@ class StudyRepository(
         val questionId = dao.addMessage(question)
         try {
             val reply = services.askTutor(
-                TutorQuestion(subject.name, mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES), passages.map { it.page }),
+                TutorQuestion(subject.name, subject.learner, mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES), passages.map { it.page }),
             )
             if (reply.safety) {
                 dao.deleteMessage(questionId)
@@ -463,7 +516,11 @@ class StudyRepository(
                         .put("answer", it.choices[it.correctIndex]).put("explanation", it.explanation).put("page", it.sourcePage)
                 }))
         }
-        return JSONObject().put("exportedAt", clock.instant().toString()).put("studySets", JSONArray(sets)).toString(2)
+        val results = dao.quizResults().sortedBy { it.finishedAt }.map {
+            JSONObject().put("subject", names[it.subjectId]).put("correct", it.correct).put("total", it.total)
+                .put("practiceExam", it.setId.isEmpty()).put("finishedAt", it.finishedAt.toString())
+        }
+        return JSONObject().put("exportedAt", clock.instant().toString()).put("results", JSONArray(results)).put("studySets", JSONArray(sets)).toString(2)
     }
 
     suspend fun deleteEverything() = withContext(Dispatchers.IO) { db.clearAllTables() }

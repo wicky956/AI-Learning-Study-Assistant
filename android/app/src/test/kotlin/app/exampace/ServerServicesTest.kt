@@ -1,11 +1,15 @@
 package app.exampace
 
+import app.exampace.core.Learner
+import app.exampace.core.Skill
 import app.exampace.core.SourcePage
+import app.exampace.core.StudyAim
+import app.exampace.core.StudyLevel
 import app.exampace.data.Digests
-import app.exampace.data.StudyException
 import app.exampace.data.Message
 import app.exampace.data.ReportKind
 import app.exampace.data.ServerServices
+import app.exampace.data.StudyException
 import app.exampace.data.TutorMode
 import app.exampace.data.TutorQuestion
 import app.exampace.data.deviceId
@@ -26,6 +30,7 @@ import org.robolectric.RuntimeEnvironment
 class ServerServicesTest {
     private val server = MockWebServer()
     private val pages = listOf(SourcePage(4, "Mitochondria release energy from glucose."))
+    private val learner = Learner(StudyLevel.MASTERS, Skill.ADVANCED, StudyAim.TOP_GRADE)
     private val phone = deviceId(RuntimeEnvironment.getApplication())
     private val api by lazy { ServerServices(server.url("/").toString().trimEnd('/'), phone, { "play-token" }) { "proof of $it" } }
 
@@ -36,7 +41,7 @@ class ServerServicesTest {
     fun sendsThePagesWithProofForExactlyThisRequest() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"title":"Cells","notes":[],"quizQuestions":[],"flashcards":[
             {"front":"F","back":"B","sourcePage":4,"supportingQuote":"release energy from glucose"}]}"""))
-        val content = api.makeSet("Cells", pages)
+        val content = api.makeSet("Cells", pages, learner)
         assertEquals("B", content.cards.single().back)
 
         val request = server.takeRequest()
@@ -45,6 +50,7 @@ class ServerServicesTest {
         assertEquals("proof of ${Digests.requestHash(body)}", request.getHeader("X-Integrity-Token"))
         val json = JSONObject(String(body))
         assertTrue(json.getString("deviceId").matches(Regex("[0-9a-f]{64}")))
+        assertEquals("""{"level":"masters","skill":"advanced","aim":"top_grade"}""", json.getJSONObject("learner").toString())
         assertEquals("play-token", json.getString("purchaseToken"))
         assertEquals(4, json.getJSONArray("pages").getJSONObject(0).getInt("pageNumber"))
     }
@@ -52,7 +58,7 @@ class ServerServicesTest {
     @Test
     fun showsTheServersMessageWhenALimitIsReached() {
         server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":"You can make more from January 1."}"""))
-        val error = assertThrows(StudyException::class.java) { runBlocking { api.makeSet("Cells", pages) } }
+        val error = assertThrows(StudyException::class.java) { runBlocking { api.makeSet("Cells", pages, learner) } }
         assertEquals("You can make more from January 1.", error.message)
     }
 
@@ -60,7 +66,7 @@ class ServerServicesTest {
     fun asksTheTutorWithTheChatAndThePassages() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"safety":false,"reply":" Look at page 4. ","pages":[4]}"""))
         val chat = listOf(Message(subjectId = "s", fromStudent = false, text = "Hello"), Message(subjectId = "s", fromStudent = true, text = "Why?"))
-        val reply = api.askTutor(TutorQuestion("Biology", TutorMode.SIMPLER, deep = true, chat, pages))
+        val reply = api.askTutor(TutorQuestion("Biology", learner, TutorMode.SIMPLER, deep = true, chat, pages))
         assertEquals("Look at page 4.", reply.text)
         assertEquals(listOf(4), reply.pages)
         val request = server.takeRequest()
@@ -78,7 +84,7 @@ class ServerServicesTest {
             "explanation":"E","sourcePage":4,"supportingQuote":"release energy from glucose"}]}"""))
         server.enqueue(MockResponse().setBody("{}"))
         server.enqueue(MockResponse().setBody("{}"))
-        assertEquals(1, api.makeExam("B", pages).single().correctIndex)
+        assertEquals(1, api.makeExam("B", pages, learner).single().correctIndex)
         api.addBonusReplies()
         api.report(ReportKind.TUTOR, "Wrong", null)
         assertEquals("/api/practice-exams/generate", server.takeRequest().path)

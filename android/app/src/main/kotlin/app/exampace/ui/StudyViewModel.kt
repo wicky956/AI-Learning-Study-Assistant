@@ -3,9 +3,11 @@ package app.exampace.ui
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.exampace.core.Learner
 import app.exampace.core.Planner
 import app.exampace.core.Rating
 import app.exampace.core.Readiness
+import app.exampace.core.SkillCheck
 import app.exampace.core.SourcePage
 import app.exampace.core.StudyPlan
 import app.exampace.core.StudyRules
@@ -14,6 +16,7 @@ import app.exampace.data.Card
 import app.exampace.data.FullExam
 import app.exampace.data.FullSet
 import app.exampace.data.Message
+import app.exampace.data.Outcome
 import app.exampace.data.PageReader
 import app.exampace.data.Profile
 import app.exampace.data.Question
@@ -122,6 +125,7 @@ data class QuizSession(
     val answered: Int = 0,
     /** Right answers since the last mistake. */
     val inARow: Int = 0,
+    val outcome: Outcome = Outcome(),
     val finished: Boolean = false,
 ) {
     val question get() = questions.getOrNull(index)
@@ -206,12 +210,20 @@ class StudyViewModel(
     fun updateProfile(change: (Profile) -> Profile) = viewModelScope.launch { repository.updateProfile(change) }
     fun updateSubject(change: (Subject) -> Subject) = viewModelScope.launch { repository.updateSubject(change) }
 
-    fun addSubject(name: String, examDate: LocalDate?, dailyMinutes: Int) = viewModelScope.launch {
-        repository.addSubject(newSubject(name, examDate, dailyMinutes))
+    fun addSubject(name: String, examDate: LocalDate?, dailyMinutes: Int, learner: Learner) = viewModelScope.launch {
+        repository.addSubject(newSubject(name, examDate, dailyMinutes, learner))
     }
 
-    fun newSubject(name: String, examDate: LocalDate?, dailyMinutes: Int) =
-        Subject(UUID.randomUUID().toString(), name.trim(), examDate, dailyMinutes, today, repository.clock.instant())
+    fun newSubject(name: String, examDate: LocalDate?, dailyMinutes: Int, learner: Learner) = Subject(
+        UUID.randomUUID().toString(), name.trim(), examDate, dailyMinutes, today, repository.clock.instant(),
+        learner.level, learner.skill, learner.aim,
+    )
+
+    /** A skill that the student sets by hand is checked again with the next answers. */
+    fun setLearner(learner: Learner) = updateSubject {
+        val check = if (learner.skill == it.skill) it.skillCheck else SkillCheck(learner.skill)
+        it.copy(level = learner.level, aim = learner.aim).with(check)
+    }
 
     fun selectSubject(id: String) = viewModelScope.launch { repository.selectSubject(id) }
     fun deleteSubject(id: String) = viewModelScope.launch { repository.deleteSubject(id) }
@@ -286,7 +298,10 @@ class StudyViewModel(
         val finished = session.index >= session.questions.size
         quiz.value = session.copy(finished = finished)
         if (finished && session.answered > 0) {
-            viewModelScope.launch { repository.finishQuiz(session.setId, session.correct, session.answered) }
+            viewModelScope.launch {
+                val outcome = repository.finishQuiz(session.setId, session.correct, session.answered)
+                quiz.update { if (it?.finished == true) it.copy(outcome = outcome) else it }
+            }
         }
     }
 

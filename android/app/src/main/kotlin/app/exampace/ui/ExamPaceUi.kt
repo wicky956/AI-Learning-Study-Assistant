@@ -142,6 +142,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
         }
     }
 
+    fun openRecord(subjectId: String) = nav.navigate("record/$subjectId")
+
     val goHome = { nav.popBackStack(MainTab.TODAY.name, inclusive = false); Unit }
     val back = { nav.popBackStack(); Unit }
 
@@ -190,6 +192,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     state,
                     onDate = { d -> model.updateSubject { it.copy(examDate = d, startedOn = state.today) } },
                     onMinutes = { m -> model.updateSubject { it.copy(dailyMinutes = m) } },
+                    onLearner = model::setLearner,
+                    onRecord = { openRecord(state.subject.id) },
                     onNewExam = ::newExam,
                     onOpenExam = { model.exam.open(it); nav.navigate("exam") },
                     onUpgrade = { openUpgrade(UpgradeReason.MENU) },
@@ -218,9 +222,12 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                 }
             }
             composable("upgrade") { UpgradeScreen(reason, parts.store, back) }
-            composable("subjects") { SubjectsScreen(state, model, ::openUpgrade, back) }
-            composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color.name) } }, back) }
-            composable("exam") { ExamScreen(state, model.exam, back) }
+            composable("subjects") { SubjectsScreen(state, model, ::openUpgrade, ::openRecord, back) }
+            composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color.name) } }, ::openRecord, back) }
+            composable("record/{id}") { entry ->
+                state.data.subjects.firstOrNull { it.id == entry.arguments?.getString("id") }?.let { RecordScreen(state.data.recordOf(it), back) }
+            }
+            composable("exam") { ExamScreen(state, model.exam, { openRecord(state.subject.id) }, back) }
             composable("set/{id}?new={new}", listOf(navArgument("new") { type = NavType.BoolType; defaultValue = false })) { entry ->
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
                     SetScreen(
@@ -270,6 +277,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         model.tutor.write("Explain this question: ${it.question}")
                         nav.navigate("ask")
                     },
+                    onRecord = { openRecord(state.subject.id) },
                     ads = ads,
                     onBack = { model.leaveQuiz(set); goHome() },
                 )

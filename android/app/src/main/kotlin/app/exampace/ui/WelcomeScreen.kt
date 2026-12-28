@@ -48,6 +48,7 @@ fun WelcomeScreen(model: StudyViewModel) {
     var examDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var minutes by rememberSaveable { mutableIntStateOf(20) }
+    var learner by rememberSaveable(stateSaver = LearnerSaver) { mutableStateOf(FirstLearner) }
     var age by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf(true) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -61,7 +62,7 @@ fun WelcomeScreen(model: StudyViewModel) {
             reminderHour = 19,
             reminderMinute = 0,
         ),
-        model.newSubject(subject, examDate, minutes),
+        model.newSubject(subject, examDate, minutes, learner),
         wantsSample,
     )
 
@@ -99,6 +100,8 @@ fun WelcomeScreen(model: StudyViewModel) {
         OutlinedTextField(
             subject, { subject = it }, Modifier.fillMaxWidth(), label = { Text("Subject") }, singleLine = true,
         )
+
+        LearnerForm(learner, "A good guess is enough. Your first quiz will correct it.") { learner = it }
 
         PanelTitle("Exam date")
         SecondButton(examDate?.pretty() ?: "Choose exam date") { pickDate = true }

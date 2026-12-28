@@ -2,6 +2,7 @@ package app.exampace.core
 
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.random.Random
 
 data class SourcePage(val pageNumber: Int, val text: String)
 
@@ -18,7 +19,13 @@ data class QuizQuestion(
     /** How often the student has answered it, so that quizzes rotate through the whole set. */
     val timesAnswered: Int = 0,
     val lastAnswerCorrect: Boolean? = null,
-)
+) {
+    /** The same question with its choices in another order. */
+    fun shuffled(random: Random): QuizQuestion {
+        val order = choices.indices.shuffled(random)
+        return copy(choices = order.map { choices[it] }, correctIndex = order.indexOf(correctIndex))
+    }
+}
 
 data class QuizResult(
     val setId: String,

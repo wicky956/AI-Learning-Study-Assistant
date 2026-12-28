@@ -1,5 +1,6 @@
 package app.exampace.data
 
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -19,10 +20,16 @@ import androidx.room.Update
 import androidx.room.Upsert
 import app.exampace.core.CardMemory
 import app.exampace.core.CardPhase
+import app.exampace.core.Learner
 import app.exampace.core.QuizQuestion
 import app.exampace.core.QuizResult
+import app.exampace.core.Skill
+import app.exampace.core.SkillCheck
+import app.exampace.core.StudyAim
 import app.exampace.core.StudyGoal
+import app.exampace.core.StudyLevel
 import app.exampace.core.StudyRules
+import app.exampace.core.Tier
 import app.exampace.core.TodayProgress
 import app.exampace.core.Topic
 import java.time.Instant
@@ -61,7 +68,22 @@ data class Subject(
     val dailyMinutes: Int,
     val startedOn: LocalDate,
     val createdAt: Instant,
+    @ColumnInfo(defaultValue = "COLLEGE") val level: StudyLevel = StudyLevel.COLLEGE,
+    @ColumnInfo(defaultValue = "INTERMEDIATE") val skill: Skill = Skill.INTERMEDIATE,
+    @ColumnInfo(defaultValue = "PASS") val aim: StudyAim = StudyAim.PASS,
+    /** First answers since the last change of [skill]. */
+    @ColumnInfo(defaultValue = "0") val skillAnswers: Int = 0,
+    @ColumnInfo(defaultValue = "0") val skillRight: Int = 0,
+    @ColumnInfo(defaultValue = "0") val skillChecked: Boolean = false,
+    /** All different questions answered in this subject, without the sample chapter. */
+    @ColumnInfo(defaultValue = "0") val questionsAnswered: Int = 0,
 ) {
+    val learner get() = Learner(level, skill, aim)
+    val skillCheck get() = SkillCheck(skill, skillAnswers, skillRight, skillChecked)
+
+    fun with(check: SkillCheck) =
+        copy(skill = check.skill, skillAnswers = check.answers, skillRight = check.right, skillChecked = check.checked)
+
     fun toCore() = StudyGoal(name, examDate, dailyMinutes, startedOn)
 }
 
@@ -161,6 +183,8 @@ data class QuizResultRow(
     val correct: Int,
     val total: Int,
     val finishedAt: Instant,
+    /** From the sample chapter, which does not count in the rating. */
+    @ColumnInfo(defaultValue = "0") val sample: Boolean = false,
 ) {
     fun toCore() = QuizResult(setId, correct, total, finishedAt, practiceExam = setId.isEmpty())
 }
@@ -253,6 +277,14 @@ enum class BadgeKind { FIRST_SET, WEEK_STREAK, TOPIC_MASTERED, EXAM_FINISHED }
 @Entity(tableName = "badges")
 data class Badge(@PrimaryKey val kind: BadgeKind, val earnedOn: LocalDate)
 
+/** The best badges in one subject stay, also when the rating goes down later. */
+@Entity(
+    tableName = "subject_badges",
+    primaryKeys = ["subjectId", "tier"],
+    foreignKeys = [ForeignKey(Subject::class, ["id"], ["subjectId"], onDelete = ForeignKey.CASCADE)],
+)
+data class SubjectBadge(val subjectId: String, val tier: Tier, val earnedOn: LocalDate)
+
 data class FullSet(
     @Embedded val set: StudySet,
     @Relation(parentColumn = "id", entityColumn = "setId") val pages: List<Page>,
@@ -326,6 +358,15 @@ interface StudyDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addBadge(badge: Badge)
+
+    @Query("SELECT * FROM subject_badges")
+    fun watchSubjectBadges(): Flow<List<SubjectBadge>>
+
+    @Query("SELECT * FROM subject_badges WHERE subjectId = :subjectId")
+    suspend fun subjectBadges(subjectId: String): List<SubjectBadge>
+
+    @Insert
+    suspend fun addSubjectBadges(badges: List<SubjectBadge>)
 
     @Transaction
     @Query("SELECT * FROM practice_exams ORDER BY createdAt DESC")
@@ -442,9 +483,10 @@ class Converters {
     entities = [
         Profile::class, StudySet::class, Page::class, Note::class, Card::class, Question::class,
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
-        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class,
+        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class,
     ],
-    version = 2,
+    version = 3,
+    autoMigrations = [AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

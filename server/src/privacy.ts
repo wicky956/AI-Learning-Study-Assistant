@@ -20,7 +20,7 @@ h1, h2 { line-height: 1.25; }
 <p>Your files, photos, notes, flashcards, answers, results, age and exam dates are kept on your phone. If you use Android backup, Google keeps a copy in your Google account so that you can restore it on a new phone. You can delete everything in the app under Settings.</p>
 
 <h2>What is sent to make study material</h2>
-<p>When you make a study set or a practice exam, the text of the pages you chose is sent to our server and to OpenAI, which writes the material. When you ask the tutor, your question, the last messages of the chat and short passages from your material are sent the same way. We do not store this text on our server. OpenAI does not use it to train its models and may keep it for up to 30 days to detect abuse. Please do not put personal details in your material or questions.</p>
+<p>When you make a study set or a practice exam, the text of the pages you chose is sent to our server and to OpenAI, which writes the material. When you ask the tutor, your question, the last messages of the chat and short passages from your material are sent the same way. Your study level, skill and aim in the subject go along, so that the material fits you. We do not store this text on our server. OpenAI does not use it to train its models and may keep it for up to 30 days to detect abuse. Please do not put personal details in your material or questions.</p>
 
 <h2>What our server keeps</h2>
 <ul>

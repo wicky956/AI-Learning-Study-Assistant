@@ -1,5 +1,6 @@
 package app.exampace
 
+import app.exampace.core.Learner
 import app.exampace.core.QuizQuestion
 import app.exampace.core.SourcePage
 import app.exampace.data.DraftCard
@@ -18,7 +19,7 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
         val text = sentence.replaceFirst(word, "_____")
     }
 
-    override suspend fun makeSet(title: String, pages: List<SourcePage>): StudySetContent {
+    override suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner): StudySetContent {
         delay(delayMillis)
         val gaps = gaps(pages)
         return StudySetContent(
@@ -33,7 +34,7 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
         )
     }
 
-    override suspend fun makeExam(title: String, pages: List<SourcePage>): List<QuizQuestion> {
+    override suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion> {
         delay(delayMillis)
         return questions(gaps(pages).reversed(), 40)
     }

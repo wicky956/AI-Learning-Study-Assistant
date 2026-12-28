@@ -13,7 +13,19 @@ export interface Sender {
   purchaseToken?: string;
 }
 
+export const LEVELS = ['school', 'college', 'university', 'masters'] as const;
+export const SKILLS = ['beginner', 'intermediate', 'advanced'] as const;
+export const AIMS = ['pass', 'top_grade'] as const;
+
+/** Who the material is for. Only these fixed words are accepted, so nothing here can carry instructions to the AI. */
+export interface Learner {
+  level: (typeof LEVELS)[number];
+  skill: (typeof SKILLS)[number];
+  aim: (typeof AIMS)[number];
+}
+
 export interface MaterialRequest extends Sender {
+  learner: Learner;
   title: string;
   pages: Page[];
 }
@@ -27,6 +39,7 @@ export interface TutorMessage {
 }
 
 export interface TutorRequest extends Sender {
+  learner: Learner;
   subject: string;
   mode: TutorMode;
   /** Pro students can ask the stronger model. */
@@ -62,6 +75,16 @@ function sender(json: any): Sender {
   return { deviceId: json.deviceId, purchaseToken: shortText(json.purchaseToken, 2000) || undefined };
 }
 
+/** The first app versions send no learner. They get material that suits everyone from 13. */
+function learner(value: any): Learner {
+  const pick = <T extends string>(all: readonly T[], choice: unknown, otherwise: T) => all.find((one) => one === choice) ?? otherwise;
+  return {
+    level: pick(LEVELS, value?.level, 'school'),
+    skill: pick(SKILLS, value?.skill, 'intermediate'),
+    aim: pick(AIMS, value?.aim, 'pass'),
+  };
+}
+
 function pages(value: unknown, most: number): Page[] {
   if (!Array.isArray(value) || value.length === 0) throw new UserError(400, 'Add at least one page of study material.');
   if (value.length > most) throw new UserError(400, `Choose ${most} pages or fewer.`);
@@ -82,7 +105,12 @@ function pages(value: unknown, most: number): Page[] {
 
 function material(body: string, mostPages: number, fewestCharacters: number): MaterialRequest {
   const json = parse(body);
-  const request = { ...sender(json), title: shortText(json.title, 120) || 'Study set', pages: pages(json.pages, mostPages) };
+  const request = {
+    ...sender(json),
+    learner: learner(json.learner),
+    title: shortText(json.title, 120) || 'Study set',
+    pages: pages(json.pages, mostPages),
+  };
   if (request.pages.reduce((sum, page) => sum + page.text.length, 0) < fewestCharacters) {
     throw new UserError(422, 'There is too little text to study. Add more material.');
   }
@@ -102,6 +130,7 @@ export function parseTutor(body: string): TutorRequest {
   if (messages.at(-1)?.role !== 'student') throw new UserError(400, 'Type a question for the tutor.');
   return {
     ...sender(json),
+    learner: learner(json.learner),
     subject: shortText(json.subject, 80) || 'Study',
     mode: TUTOR_MODES.includes(json.mode) ? json.mode : 'guide',
     deep: json.deep === true,

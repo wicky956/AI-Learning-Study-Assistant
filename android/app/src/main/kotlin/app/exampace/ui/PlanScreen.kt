@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.exampace.R
 import app.exampace.core.DayPhase
+import app.exampace.core.Learner
 import app.exampace.data.FullExam
 import java.time.LocalDate
 import java.time.ZoneId
@@ -35,6 +36,8 @@ fun PlanScreen(
     state: StudyState,
     onDate: (LocalDate?) -> Unit,
     onMinutes: (Int) -> Unit,
+    onLearner: (Learner) -> Unit,
+    onRecord: () -> Unit,
     onNewExam: () -> Unit,
     onOpenExam: (FullExam) -> Unit,
     onUpgrade: () -> Unit,
@@ -53,6 +56,13 @@ fun PlanScreen(
         }
         Hint("Minutes a day: ${goal.dailyMinutes}")
         MinutesPicker(goal.dailyMinutes, onMinutes)
+    }
+
+    RecordPanel(state.data.recordOf(goal), onRecord)
+
+    Panel {
+        PanelHead("Made for you", "New sets, practice exams and the tutor use this.", Kind.CARDS, R.drawable.ic_star)
+        LearnerForm(goal.learner, "It changes by itself when your answers show more or less skill.", onLearner)
     }
 
     Panel {

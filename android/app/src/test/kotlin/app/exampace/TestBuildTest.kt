@@ -52,7 +52,7 @@ class TestBuildTest {
             SourcePage(3, "Mitochondria release energy from glucose molecules. Enzymes lower the activation energy of reactions."),
             SourcePage(4, "Ribosomes build proteins from amino acids. The nucleus protects genetic information inside eukaryotic cells."),
         )
-        val set = ai.makeSet("Cells", pages)
+        val set = ai.makeSet("Cells", pages, subject().learner)
         assertTrue(set.cards.isNotEmpty())
         assertTrue(set.questions.all { app.exampace.core.Material.isUsable(it, pages) })
         assertTrue(set.questions.all { q -> pages.first { it.pageNumber == q.sourcePage }.text.contains(q.choices[q.correctIndex]) })

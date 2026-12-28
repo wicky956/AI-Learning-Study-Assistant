@@ -1,6 +1,7 @@
 package app.exampace
 
 import android.Manifest
+import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -239,6 +240,13 @@ class AppFlowTest {
         tap("See rewards")
         waitFor("First set")
         shot("17-rewards")
+
+        // The practice exam above gave a rating.
+        tap("See your record and share it")
+        waitFor("Share your result")
+        shot("18-record")
+        tap("Share")
+        ui.waitUntil(10_000) { shadowOf(ui.activity.application).nextStartedActivity?.action == Intent.ACTION_CHOOSER }
     }
 
     private val StudyViewModel.study get() = (screen.value as Screen.Ready).study

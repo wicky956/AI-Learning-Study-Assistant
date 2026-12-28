@@ -1,5 +1,6 @@
 package app.exampace.data
 
+import app.exampace.core.Learner
 import app.exampace.core.QuizQuestion
 import app.exampace.core.SourcePage
 import java.io.IOException
@@ -18,6 +19,7 @@ enum class TutorMode { GUIDE, SIMPLER, EXAMPLE, QUIZ }
 
 data class TutorQuestion(
     val subject: String,
+    val learner: Learner,
     val mode: TutorMode,
     /** Asks the stronger model, which only Pro includes. */
     val deep: Boolean,
@@ -33,8 +35,8 @@ enum class ReportKind { QUESTION, TUTOR }
 
 /** Everything that needs the AI or our server. Practice itself works without it. */
 interface StudyServices {
-    suspend fun makeSet(title: String, pages: List<SourcePage>): StudySetContent
-    suspend fun makeExam(title: String, pages: List<SourcePage>): List<QuizQuestion>
+    suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner): StudySetContent
+    suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion>
     suspend fun askTutor(question: TutorQuestion): TutorReply
 
     /** Records that the student watched a rewarded ad. */
@@ -54,17 +56,18 @@ class ServerServices(
     private val integrityToken: suspend (requestHash: String) -> String?,
 ) : StudyServices {
 
-    override suspend fun makeSet(title: String, pages: List<SourcePage>): StudySetContent =
-        StudySetContent.parse(post("study-sets/generate", material(title, pages)), pages)
+    override suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner): StudySetContent =
+        StudySetContent.parse(post("study-sets/generate", material(title, pages, learner)), pages)
 
-    override suspend fun makeExam(title: String, pages: List<SourcePage>): List<QuizQuestion> =
-        StudySetContent.parse(post("practice-exams/generate", material(title, pages)), pages).questions
+    override suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion> =
+        StudySetContent.parse(post("practice-exams/generate", material(title, pages, learner)), pages).questions
 
     override suspend fun askTutor(question: TutorQuestion): TutorReply {
         val answer = post(
             "tutor/reply",
             JSONObject()
                 .put("subject", question.subject)
+                .put("learner", toJson(question.learner))
                 .put("mode", question.mode.name.lowercase())
                 .put("deep", question.deep)
                 .put("messages", JSONArray(question.messages.map {
@@ -84,7 +87,11 @@ class ServerServices(
         post("reports", JSONObject().put("kind", kind.name.lowercase()).put("text", text).put("sourcePage", sourcePage))
     }
 
-    private fun material(title: String, pages: List<SourcePage>) = JSONObject().put("title", title).put("pages", toJson(pages))
+    private fun material(title: String, pages: List<SourcePage>, learner: Learner) =
+        JSONObject().put("title", title).put("learner", toJson(learner)).put("pages", toJson(pages))
+
+    private fun toJson(learner: Learner) = JSONObject()
+        .put("level", learner.level.name.lowercase()).put("skill", learner.skill.name.lowercase()).put("aim", learner.aim.name.lowercase())
 
     private fun toJson(pages: List<SourcePage>) =
         JSONArray(pages.map { JSONObject().put("pageNumber", it.pageNumber).put("text", it.text) })

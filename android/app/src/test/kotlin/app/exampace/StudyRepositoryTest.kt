@@ -1,22 +1,31 @@
 package app.exampace
 
+import app.exampace.core.Learner
 import app.exampace.core.Rating
+import app.exampace.core.Skill
 import app.exampace.core.SourcePage
-import app.exampace.data.StudyException
-import app.exampace.data.ServerServices
+import app.exampace.core.StudyAim
+import app.exampace.core.StudyLevel
+import app.exampace.core.Tier
+import app.exampace.core.Use
 import app.exampace.data.BadgeKind
+import app.exampace.data.Outcome
+import app.exampace.data.ServerServices
+import app.exampace.data.StudyException
+import app.exampace.data.StudySetContent
 import app.exampace.data.TutorMode
 import app.exampace.data.TutorReply
-import app.exampace.store.ProPlan
-import app.exampace.core.Use
+import app.exampace.data.ratingOf
 import app.exampace.reminders.reminderText
-import app.exampace.data.StudySetContent
+import app.exampace.store.ProPlan
 import java.time.Duration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,12 +104,57 @@ class StudyRepositoryTest {
     fun reportedQuestionsAndDeletedSetsAreGone() = runBlocking {
         repository.createProfile(profile(), subject())
         val id = repository.createSet("Cells", "Typed notes", pages)
-        repository.reportQuestion(data().sets.single().questions.first().id)
-        assertTrue(services.reports.single().startsWith("QUESTION Question 1\n* a\n- b"))
+        val question = data().sets.single().questions.first()
+        repository.reportQuestion(question.id)
+        val report = services.reports.single()
+        assertTrue(report.startsWith("QUESTION ${question.question}\n"))
+        assertTrue(listOf("* a", "- b", "- c", "- d").all { it in report })
         assertEquals(19, data().sets.single().usableQuestions.size)
         repository.deleteSet(id)
         assertTrue(data().sets.isEmpty())
         assertEquals(0, today().cardTarget)
+    }
+
+    @Test
+    fun firstAnswersDecideTheSkillThatNewMaterialUses() = runBlocking {
+        repository.createProfile(profile(), subject().copy(level = StudyLevel.UNIVERSITY))
+        val id = repository.createSet("Cells", "Typed notes", pages)
+        assertEquals(Learner(StudyLevel.UNIVERSITY, Skill.INTERMEDIATE, StudyAim.PASS), services.learners.last())
+        val questions = data().sets.single().questions
+        questions.take(10).forEach { repository.answerQuestion(it.id, true) }
+        assertEquals(Outcome(Skill.ADVANCED, Tier.BRONZE), repository.finishQuiz(id, 10, 10))
+        repository.createSet("More", "Typed notes", pages)
+        assertEquals(Skill.ADVANCED, services.learners.last().skill)
+
+        // The same questions again show memory, so they change nothing.
+        repeat(3) { questions.take(10).forEach { repository.answerQuestion(it.id, false) } }
+        assertEquals(Outcome(), repository.finishQuiz(id, 0, 10))
+        assertEquals(0, data().subjects.single().skillAnswers)
+
+        // The rating goes down, but the badge stays.
+        assertEquals(50, ratingOf(data().quizResults)!!.percent)
+        assertEquals(10, data().subjects.single().questionsAnswered)
+        assertEquals(listOf(Tier.BRONZE), data().subjectBadges.map { it.tier })
+    }
+
+    @Test
+    fun theSameMaterialGivesEveryStudentAnotherOrder() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repeat(2) { repository.createSet("Cells", "Typed notes", pages) }
+        val (one, two) = data().sets.map { set -> set.questions.sortedBy { it.position } }
+        assertEquals(one.map { it.question }.toSet(), two.map { it.question }.toSet())
+        assertNotEquals(one.map { it.question to it.choices }, two.map { it.question to it.choices })
+        assertTrue((one + two).all { it.choices[it.correctIndex] == "a" })
+    }
+
+    @Test
+    fun theSampleChapterSaysNothingAboutTheSkill() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val id = repository.addSample()
+        data().sets.single().questions.forEach { repository.answerQuestion(it.id, true) }
+        assertEquals(Outcome(), repository.finishQuiz(id, 10, 10))
+        assertEquals(Skill.INTERMEDIATE, data().subjects.single().skill)
+        assertNull(ratingOf(data().quizResults))
     }
 
     @Test
@@ -115,7 +169,7 @@ class StudyRepositoryTest {
 
     @Test
     fun buildWithoutAServerSaysSo() {
-        val error = assertThrows(StudyException::class.java) { runBlocking { ServerServices("", "", { null }) { null }.makeSet("T", pages) } }
+        val error = assertThrows(StudyException::class.java) { runBlocking { ServerServices("", "", { null }) { null }.makeSet("T", pages, subject().learner) } }
         assertTrue(error.message!!.contains("sample chapter"))
     }
 
@@ -194,8 +248,8 @@ class StudyRepositoryTest {
         assertTrue(exam.questions.filter { it.setId == first }.all { it.sourcePage in 1..6 })
         assertEquals(0, left(Use.EXAMS))
 
-        exam.questions.take(30).forEach { repository.answerExam(it.id, 0) }
-        repository.answerExam(exam.questions[30].id, 1)
+        exam.questions.take(30).forEach { repository.answerExam(it.id, it.correctIndex) }
+        exam.questions[30].let { repository.answerExam(it.id, (it.correctIndex + 1) % 4) }
         repository.finishExam(id)
         repository.finishExam(id)
         val result = data().quizResults.single()

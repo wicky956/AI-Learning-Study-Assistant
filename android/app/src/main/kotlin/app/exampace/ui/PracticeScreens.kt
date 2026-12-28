@@ -225,6 +225,7 @@ fun QuizScreen(
     onNext: () -> Unit,
     onReport: () -> Unit,
     onAskTutor: (Question) -> Unit,
+    onRecord: () -> Unit,
     ads: Ads?,
     onBack: () -> Unit,
 ) = SubPage(session?.title ?: "Quiz", onBack) {
@@ -239,6 +240,7 @@ fun QuizScreen(
                 points = session.correct * StudyRepository.POINTS_PER_CORRECT_ANSWER,
                 celebrate = percent >= CELEBRATE_FROM,
             )
+            OutcomeNews(session.outcome, onRecord)
         } else {
             Panel { PanelTitle("No questions left in this set") }
         }

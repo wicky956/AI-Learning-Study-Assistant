@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.exampace.data.ExamQuestion
 import app.exampace.data.FullExam
 import app.exampace.data.FullSet
+import app.exampace.data.Outcome
 import app.exampace.data.StudyException
 import app.exampace.data.StudyRepository
 import kotlin.math.roundToInt
@@ -38,6 +39,7 @@ data class ExamState(
     val error: String? = null,
     /** Counts down while the exam is on the screen. */
     val secondsLeft: Int = 0,
+    val outcome: Outcome = Outcome(),
 )
 
 /** The practice exam that is open. Answers are saved at once, so an exam survives a closed app. */
@@ -83,7 +85,10 @@ class ExamSession(private val repository: StudyRepository, private val scope: Co
 
     fun finish() {
         val id = state.value.examId ?: return
-        scope.launch { repository.finishExam(id) }
+        scope.launch {
+            val outcome = repository.finishExam(id)
+            state.update { if (it.examId == id && outcome != Outcome()) it.copy(outcome = outcome) else it }
+        }
     }
 
     fun report(question: ExamQuestion) = scope.launch { repository.reportExamQuestion(question) }
@@ -96,7 +101,7 @@ class ExamSession(private val repository: StudyRepository, private val scope: Co
 }
 
 @Composable
-fun ExamScreen(state: StudyState, session: ExamSession, onBack: () -> Unit) = SubPage("Practice exam", onBack) {
+fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, onBack: () -> Unit) = SubPage("Practice exam", onBack) {
     val current by session.state.collectAsStateWithLifecycle()
     val exam = state.exams.firstOrNull { it.exam.id == current.examId }
     when {
@@ -118,7 +123,7 @@ fun ExamScreen(state: StudyState, session: ExamSession, onBack: () -> Unit) = Su
         }
         exam == null -> Unit // It was just saved and shows up in a moment.
         exam.exam.finishedAt == null -> RunningExam(exam, current.secondsLeft, session, onBack)
-        else -> ExamResultView(exam, state.sets, session)
+        else -> ExamResultView(exam, state.sets, session, current.outcome, onRecord)
     }
 }
 
@@ -161,7 +166,7 @@ private fun RunningExam(exam: FullExam, secondsLeft: Int, session: ExamSession, 
 }
 
 @Composable
-private fun ExamResultView(exam: FullExam, sets: List<FullSet>, session: ExamSession) {
+private fun ExamResultView(exam: FullExam, sets: List<FullSet>, session: ExamSession, outcome: Outcome, onRecord: () -> Unit) {
     val questions = exam.questions
     val correct = questions.count { it.right }
     var onlyWrong by rememberSaveable { mutableStateOf(true) }
@@ -173,6 +178,7 @@ private fun ExamResultView(exam: FullExam, sets: List<FullSet>, session: ExamSes
         points = StudyRepository.POINTS_PER_EXAM + correct * StudyRepository.POINTS_PER_CORRECT_ANSWER,
         celebrate = percent >= CELEBRATE_FROM,
     )
+    OutcomeNews(outcome, onRecord)
     val byTopic = questions.groupBy { it.setId }.mapNotNull { (id, list) -> sets.firstOrNull { it.set.id == id }?.let { it.set.title to list } }
     if (byTopic.size > 1) {
         Panel {
