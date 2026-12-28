@@ -3,12 +3,14 @@ package app.exampace.ui
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,12 +19,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -117,7 +119,7 @@ fun TutorScreen(
         if (state.messages.isNotEmpty() && last >= 0) list.animateScrollToItem(last)
     }
 
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
             Text(
@@ -140,9 +142,30 @@ fun TutorScreen(
                 )
             }
             items(state.messages, key = { it.id }) { message ->
-                Bubble(message, state) { session.report(message) }
+                Bubble(message, state, Modifier.animateItem()) { session.report(message) }
             }
-            if (chat.waiting) item { CircularProgressIndicator(Modifier.padding(8.dp)) }
+            if (chat.waiting) {
+                item {
+                    Row(Modifier.animateItem(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        IconTile(Kind.TUTOR.icon, Kind.TUTOR.bright, size = 32.dp)
+                        Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.TUTOR.wash) {
+                            Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { Typing() }
+                        }
+                    }
+                }
+            }
+            if (state.messages.isEmpty() && state.sets.isNotEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                        IconTile(Kind.TUTOR.icon, Kind.TUTOR.bright, Modifier.rise(), size = 88.dp)
+                        PanelTitle("What should we look at?")
+                        val topic = (state.weakestSet ?: state.sets.first()).set.title
+                        listOf("Explain the main idea of $topic", "What should I remember about $topic?", "Compare the key terms in $topic").forEach { idea ->
+                            SuggestionChip({ session.write(idea) }, { Text(idea, Modifier.padding(vertical = 8.dp)) })
+                        }
+                    }
+                }
+            }
             chat.error?.let { item { ErrorText(it) } }
         }
 
@@ -186,13 +209,13 @@ fun TutorScreen(
 }
 
 @Composable
-private fun Bubble(message: Message, state: StudyState, onReport: () -> Unit) {
+private fun Bubble(message: Message, state: StudyState, modifier: Modifier, onReport: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.fromStudent) Alignment.End else Alignment.Start) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = if (message.fromStudent) Alignment.End else Alignment.Start) {
         Surface(
             Modifier.widthIn(max = 320.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = if (message.fromStudent) colors.primaryContainer else colors.surfaceContainerLow,
+            shape = if (message.fromStudent) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp),
+            color = if (message.fromStudent) colors.primary else colors.surfaceContainerLow,
         ) {
             Text(
                 when {
@@ -201,7 +224,7 @@ private fun Bubble(message: Message, state: StudyState, onReport: () -> Unit) {
                     message.reported -> "You reported this reply. Thank you, we will check it."
                     else -> message.text
                 },
-                Modifier.padding(12.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
         if (!message.fromStudent && !message.safety && !message.reported) {

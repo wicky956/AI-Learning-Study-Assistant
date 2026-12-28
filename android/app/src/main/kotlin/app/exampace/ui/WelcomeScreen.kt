@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.exampace.core.StudyRules
 import app.exampace.data.Profile
@@ -87,8 +88,13 @@ fun WelcomeScreen(model: StudyViewModel) {
         Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Know what to study today", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Hint("Add your notes and get a daily plan of flashcards and quizzes up to your exam.")
+        Hero {
+            RunningTrack {
+                Text("ExamPace", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+            Text("Know what to study today", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Add your notes and get a daily plan of flashcards and quizzes up to your exam.", textAlign = TextAlign.Center)
+        }
 
         OutlinedTextField(
             subject, { subject = it }, Modifier.fillMaxWidth(), label = { Text("Subject") }, singleLine = true,

@@ -1,12 +1,24 @@
 package app.exampace.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.exampace.R
 
 private val Light = lightColorScheme(
     background = Color(0xFFF8FAFC),
@@ -43,6 +55,25 @@ private val Dark = darkColorScheme(
 
 /** Right and wrong are also told apart by words, never by colour alone. */
 val rightColor @Composable get() = if (isSystemInDarkTheme()) Color(0xFF6EE7B7) else Color(0xFF047857)
+
+/** Lexend was drawn to make reading easier. It carries titles, buttons and labels, and longer text stays in the phone's font. */
+@OptIn(ExperimentalTextApi::class)
+private val Lexend = FontFamily(
+    listOf(FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        Font(R.font.lexend, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+    },
+)
+
+private val Type = Typography().run {
+    fun TextStyle.lexend() = copy(fontFamily = Lexend, letterSpacing = 0.sp)
+    copy(
+        displayMedium = displayMedium.lexend(), headlineMedium = headlineMedium.lexend(), headlineSmall = headlineSmall.lexend(),
+        titleLarge = titleLarge.lexend(), titleMedium = titleMedium.lexend(), titleSmall = titleSmall.lexend(),
+        labelLarge = labelLarge.lexend(), labelMedium = labelMedium.lexend(),
+    )
+}
+
+private val RoundShapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(24.dp))
 
 /** Colors that open with levels. They change the look only, never what the student can do. */
 enum class AppColor(
@@ -81,4 +112,4 @@ enum class AppColor(
 
 @Composable
 fun ExamPaceTheme(color: AppColor = AppColor.BLUE, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = color.scheme(isSystemInDarkTheme()), content = content)
+    MaterialTheme(color.scheme(isSystemInDarkTheme()), shapes = RoundShapes, typography = Type, content = content)

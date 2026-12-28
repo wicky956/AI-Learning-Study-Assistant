@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -104,14 +103,14 @@ fun ExamScreen(state: StudyState, session: ExamSession, onBack: () -> Unit) = Su
     when {
         current.creating -> {
             Panel {
-                PanelTitle("Making your practice exam")
+                PanelHead("Making your practice exam", null, Kind.EXAM)
                 Hint("It covers all your ${state.subject.name} material. This can take a minute.")
                 CircularProgressIndicator()
             }
         }
         exam == null && current.examId == null -> {
             Panel {
-                PanelTitle("Check if you're ready")
+                PanelHead("Check if you're ready", null, Kind.EXAM)
                 Hint("Up to 40 new questions from all your ${state.subject.name} material, with a timer and no hints. You can pause and come back.")
             }
             current.error?.let { ErrorText(it) }
@@ -139,10 +138,10 @@ private fun RunningExam(exam: FullExam, secondsLeft: Int, session: ExamSession, 
         Text("Question ${index + 1} of ${questions.size}", Modifier.weight(1f))
         Text("%d:%02d left".format(secondsLeft / 60, secondsLeft % 60), fontWeight = FontWeight.SemiBold)
     }
-    LinearProgressIndicator({ (questions.size - open).toFloat() / questions.size }, Modifier.fillMaxWidth())
+    Bar((questions.size - open).toFloat() / questions.size, Kind.EXAM.bright, wait = 0)
     Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     question.choices.forEachIndexed { i, choice ->
-        Choice(choice, if (question.answer == i) ChoiceLook.SELECTED else ChoiceLook.OPEN) { session.answer(question, i) }
+        Choice(i, choice, if (question.answer == i) ChoiceLook.SELECTED else ChoiceLook.OPEN) { session.answer(question, i) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val size = Modifier.weight(1f).heightIn(min = 52.dp)
@@ -166,10 +165,14 @@ private fun ExamResultView(exam: FullExam, sets: List<FullSet>, session: ExamSes
     val questions = exam.questions
     val correct = questions.count { it.right }
     var onlyWrong by rememberSaveable { mutableStateOf(true) }
-    Panel {
-        PanelTitle("$correct of ${questions.size} correct")
-        if (questions.isNotEmpty()) Hint("${(correct * 100.0 / questions.size).roundToInt()}% right")
-    }
+    val percent = if (questions.isEmpty()) 0 else (correct * 100.0 / questions.size).roundToInt()
+    ResultHero(
+        "$correct of ${questions.size} correct",
+        "The questions you missed are below, with the right answers.",
+        percent,
+        points = StudyRepository.POINTS_PER_EXAM + correct * StudyRepository.POINTS_PER_CORRECT_ANSWER,
+        celebrate = percent >= CELEBRATE_FROM,
+    )
     val byTopic = questions.groupBy { it.setId }.mapNotNull { (id, list) -> sets.firstOrNull { it.set.id == id }?.let { it.set.title to list } }
     if (byTopic.size > 1) {
         Panel {

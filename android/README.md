@@ -38,4 +38,6 @@ Do the steps in `../server/README.md` first. Then:
 5. Raise `versionCode` in `app/build.gradle.kts`, run `./gradlew :app:bundleRelease` and upload `app/build/outputs/bundle/release/app-release.aab` to the internal testing track. Real purchases and the Play Integrity check work only in a build from Google Play. License testers in Play Console pay nothing.
 6. Fill in the Play Console forms: the privacy policy address (`exampace.serverUrl` followed by `/privacy`), the target audience of 13 and older, ads, and data safety. For data safety: the app sends page text and tutor questions to the server and to the AI company, a device id for the limits, purchase data, and what the AdMob SDK collects.
 
+The Lexend font (`app/src/main/assets/licenses/lexend.txt`, OFL) and the Material Symbols icons (Apache 2.0) are free to use in the app.
+
 `core/src/test/resources/fsrs_reference.csv` holds results from py-fsrs 6.3.4, the open-source FSRS reference, with fuzzing off.

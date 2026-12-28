@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import app.exampace.R
 import app.exampace.core.MAX_PAGES_PER_SET
 import app.exampace.core.Material
 import app.exampace.data.PageReader
@@ -59,6 +60,11 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
     }
     Hint("${count(setsLeft, "new set")} left this month")
 
+    when (tab) {
+        0 -> PanelHead("From a PDF", "Lecture notes, slides saved as PDF, or a book chapter.", Kind.QUIZ, R.drawable.ic_pdf)
+        1 -> PanelHead("From photos", "Take a clear picture of each page.", Kind.TUTOR, R.drawable.ic_camera)
+        else -> PanelHead("From your notes", "Paste text or type it here.", Kind.CARDS, R.drawable.ic_notes)
+    }
     PrimaryTabRow(tab) {
         listOf("PDF", "Photo", "Notes").forEachIndexed { i, name ->
             Tab(tab == i, { if (tab != i) { tab = i; model.resetNewSet() } }, enabled = !form.creating, text = { Text(name) })

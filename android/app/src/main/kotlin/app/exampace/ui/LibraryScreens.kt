@@ -1,5 +1,6 @@
 package app.exampace.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,19 +34,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.exampace.data.FullSet
 import app.exampace.data.Question
+import kotlin.math.roundToInt
 
 @Composable
 fun LibraryScreen(state: StudyState, onOpen: (String) -> Unit, onAdd: () -> Unit) = TabPage("Library") {
     if (state.sets.isEmpty()) Hint("Your study sets will be here.")
-    state.sets.forEach { full ->
+    state.sets.forEachIndexed { i, full ->
+        val kind = Kind.entries[i % Kind.entries.size]
+        val source = remember { MutableInteractionSource() }
         Card(
             onClick = { onOpen(full.set.id) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().rise().press(source),
+            interactionSource = source,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                PanelTitle(full.set.title)
-                Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + if (full.set.covered) ". Covered." else "")
+            Row(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                Ring((state.mastery.getValue(full.set.id) * 100).roundToInt(), kind.bright, 58.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PanelTitle(full.set.title)
+                    Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + if (full.set.covered) ". Covered." else "")
+                }
             }
         }
     }

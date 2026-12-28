@@ -253,6 +253,8 @@ class StudyViewModel(
 
     fun nextQuestion() {
         val session = quiz.value ?: return
+        // A second tap while the next question slides in must not skip it.
+        if (session.chosen == null) return
         advance(session.copy(index = session.index + 1, chosen = null))
     }
 

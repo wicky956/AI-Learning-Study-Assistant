@@ -11,15 +11,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.exampace.R
 import app.exampace.core.StudyRules
 import app.exampace.data.BadgeKind
 
@@ -29,6 +32,22 @@ private val BadgeKind.title
         BadgeKind.WEEK_STREAK -> "7-day streak"
         BadgeKind.TOPIC_MASTERED -> "Topic mastered"
         BadgeKind.EXAM_FINISHED -> "Exam finished"
+    }
+
+private val BadgeKind.icon
+    get() = when (this) {
+        BadgeKind.FIRST_SET -> R.drawable.ic_cards
+        BadgeKind.WEEK_STREAK -> R.drawable.ic_streak
+        BadgeKind.TOPIC_MASTERED -> R.drawable.ic_star
+        BadgeKind.EXAM_FINISHED -> R.drawable.ic_trophy
+    }
+
+private val BadgeKind.color
+    get() = when (this) {
+        BadgeKind.FIRST_SET -> Kind.CARDS
+        BadgeKind.WEEK_STREAK -> Kind.STREAK
+        BadgeKind.TOPIC_MASTERED -> Kind.TUTOR
+        BadgeKind.EXAM_FINISHED -> Kind.EXAM
     }
 
 private val BadgeKind.how
@@ -44,10 +63,11 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onBack: () -> 
     val points = state.profile.points
     val level = StudyRules.level(points)
     val inLevel = points % StudyRules.POINTS_PER_LEVEL
-    Panel {
-        PanelTitle("Level $level")
-        LinearProgressIndicator({ inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL }, Modifier.fillMaxWidth())
-        Hint("${count(StudyRules.POINTS_PER_LEVEL - inLevel, "point")} to level ${level + 1}. You earn points by studying.")
+    Hero {
+        IconTile(R.drawable.ic_trophy, Kind.CARDS.bright, size = 76.dp)
+        Text("Level $level", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Kind.CARDS.bright)
+        Text("${count(StudyRules.POINTS_PER_LEVEL - inLevel, "point")} to level ${level + 1}. You earn points by studying.", textAlign = TextAlign.Center)
     }
     Panel {
         PanelTitle("App color")
@@ -72,9 +92,17 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onBack: () -> 
         PanelTitle("Badges")
         BadgeKind.entries.forEach { kind ->
             val badge = state.data.badges.firstOrNull { it.kind == kind }
-            Column {
-                Text(kind.title, fontWeight = FontWeight.SemiBold)
-                Hint(badge?.let { "Earned on ${it.earnedOn.pretty()}" } ?: kind.how)
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                IconTile(
+                    if (badge == null) R.drawable.ic_lock else kind.icon,
+                    if (badge == null) MaterialTheme.colorScheme.surfaceVariant else kind.color.bright,
+                    size = 52.dp,
+                    tint = if (badge == null) MaterialTheme.colorScheme.outline else Color(0xFF14213D),
+                )
+                Column {
+                    Text(kind.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Hint(badge?.let { "Earned on ${it.earnedOn.pretty()}" } ?: kind.how)
+                }
             }
         }
     }

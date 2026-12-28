@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
+import app.exampace.R
 import app.exampace.ads.Ads
 import app.exampace.data.Profile
 import app.exampace.reminders.Reminders
@@ -87,13 +88,18 @@ fun SettingsScreen(
         }
     }
     Panel {
-        PanelTitle(if (isPro) "ExamPace Pro is active" else "ExamPace Pro")
-        Hint(if (isPro) "See what is included or manage your plan." else "More sets, tutor replies and practice exams, and no ads.")
+        PanelHead(
+            if (isPro) "ExamPace Pro is active" else "ExamPace Pro",
+            if (isPro) "See what is included or manage your plan." else "More sets, tutor replies and practice exams, and no ads.",
+            Kind.CARDS,
+            R.drawable.ic_premium,
+        )
         SecondButton(if (isPro) "Your plan" else "See Pro", onClick = onUpgrade)
     }
     Panel {
-        PanelTitle("Your data")
-        Hint("Your sets and results are kept on this phone, and in your Google backup if you use one.")
+        PanelHead(
+            "Your data", "Your sets and results are kept on this phone, and in your Google backup if you use one.", Kind.TUTOR, R.drawable.ic_data,
+        )
         SecondButton("Export my data") { save.launch("exampace-export.json") }
         TextButton({ delete = true }) { Text("Delete everything", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
         if (privacyUrl.isNotEmpty()) {

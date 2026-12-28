@@ -1,9 +1,12 @@
 package app.exampace.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,7 +16,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.exampace.R
 import app.exampace.core.DayPhase
 import app.exampace.data.FullExam
 import java.time.LocalDate
@@ -37,8 +44,9 @@ fun PlanScreen(
     var allDays by rememberSaveable { mutableStateOf(false) }
 
     Panel {
-        PanelTitle(goal.name)
-        Hint(goal.examDate?.let { "Exam on ${it.pretty()}" } ?: "Studying without an exam date")
+        PanelHead(
+            goal.name, goal.examDate?.let { "Exam on ${it.pretty()}" } ?: "Studying without an exam date", Kind.QUIZ, R.drawable.ic_calendar,
+        )
         Row {
             TextButton({ pick = true }) { Text(if (goal.examDate == null) "Add exam date" else "Change date") }
             if (goal.examDate != null) TextButton({ onDate(null) }) { Text("Remove date") }
@@ -48,12 +56,12 @@ fun PlanScreen(
     }
 
     Panel {
-        PanelTitle("Readiness: ${state.readiness.overall}%")
+        PanelHead("Readiness: ${state.readiness.overall}%", null, Kind.TUTOR, R.drawable.ic_target)
         if (state.quizResults.isEmpty() && state.readiness.cards == 0) {
             Hint("No results yet. The score uses remembered cards (50%), quiz results (30%) and covered topics (20%).")
         }
-        Score("Remembered cards", state.readiness.cards)
-        Score("Recent quizzes", state.readiness.quizzes)
+        Score("Remembered cards", state.readiness.cards, Kind.CARDS)
+        Score("Recent quizzes", state.readiness.quizzes, Kind.QUIZ)
         Score("Topics covered", state.readiness.topics)
         if (goal.examDate != null) {
             when {
@@ -66,7 +74,7 @@ fun PlanScreen(
     }
 
     Panel {
-        PanelTitle("Practice exams")
+        PanelHead("Practice exams", null, Kind.EXAM)
         val (finished, open) = state.exams.partition { it.exam.finishedAt != null }
         open.forEach { exam ->
             val minutes = (exam.exam.secondsLeft + 59) / 60
@@ -109,7 +117,7 @@ fun PlanScreen(
             val titles = state.sets.associate { it.set.id to it.set.title }
             val days = state.plan.days
             (if (allDays) days else days.take(DAYS_SHOWN)).forEach { day ->
-                Column {
+                Stop(day.phase, today = day.date == state.today) {
                     Text(if (day.date == state.today) "Today" else day.date.pretty(), fontWeight = FontWeight.SemiBold)
                     Hint(
                         when (day.phase) {
@@ -133,11 +141,29 @@ fun PlanScreen(
     if (pick) ExamDateDialog(goal.examDate, state.today, { onDate(it) }) { pick = false }
 }
 
+/** One day on the way to the exam. */
 @Composable
-fun Score(label: String, percent: Int) {
+private fun Stop(phase: DayPhase, today: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val color = when (phase) {
+        DayPhase.LEARN -> Kind.CARDS.bright
+        DayPhase.REVIEW -> Kind.TUTOR.bright
+        DayPhase.EXAM -> Kind.QUIZ.bright
+    }
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        Modifier.fillMaxWidth().drawBehind {
+            val x = 12.dp.toPx()
+            if (phase != DayPhase.EXAM) drawLine(line, Offset(x, 12.dp.toPx()), Offset(x, size.height + 12.dp.toPx()), 2.dp.toPx())
+            drawCircle(color, (if (today) 9 else 6).dp.toPx(), Offset(x, 12.dp.toPx()))
+        }.padding(start = 34.dp),
+    ) { Column(content = content) }
+}
+
+@Composable
+fun Score(label: String, percent: Int, kind: Kind = Kind.TUTOR) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Text("$percent%")
+        Text("$percent%", style = MaterialTheme.typography.labelLarge, color = kind.text)
     }
-    LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth())
+    Bar(percent / 100f, kind.bright)
 }

@@ -2,7 +2,22 @@ package app.exampace.ui
 
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -20,9 +35,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -126,9 +143,26 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     val goHome = { nav.popBackStack(MainTab.TODAY.name, inclusive = false); Unit }
     val back = { nav.popBackStack(); Unit }
 
-    NavHost(nav, startDestination = MainTab.TODAY.name) {
-        composable(MainTab.TODAY.name) {
-            WithTabs(nav) {
+    Scaffold(
+        bottomBar = {
+            AnimatedVisibility(page == null || MainTab.entries.any { it.name == page?.destination?.route }, enter = expandVertically(), exit = shrinkVertically()) {
+                Tabs(page?.destination?.route, nav)
+            }
+        },
+        // Each page keeps clear of the status bar by itself.
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        NavHost(
+            nav,
+            startDestination = MainTab.TODAY.name,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            // Tabs fade into each other. Pages above them slide in from the right and leave the same way.
+            enterTransition = { fadeIn(tween(220, 60)) + if (toTab()) scaleIn(tween(280), 0.97f) else slideInHorizontally(tween(320)) { it / 4 } },
+            exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(220, 60)) },
+            popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { it / 4 } },
+        ) {
+            composable(MainTab.TODAY.name) {
                 TodayScreen(
                     state,
                     onCards = { model.startCards(state.dueCards); nav.navigate("cards") },
@@ -143,15 +177,13 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     ads = ads,
                 )
             }
-        }
-        composable(MainTab.LIBRARY.name) {
-            WithTabs(nav) { LibraryScreen(state, { nav.navigate("set/$it") }, ::addMaterial) }
-        }
-        composable(MainTab.TUTOR.name) {
-            WithTabs(nav) { TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade) }
-        }
-        composable(MainTab.PLAN.name) {
-            WithTabs(nav) {
+            composable(MainTab.LIBRARY.name) {
+                LibraryScreen(state, { nav.navigate("set/$it") }, ::addMaterial)
+            }
+            composable(MainTab.TUTOR.name) {
+                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade)
+            }
+            composable(MainTab.PLAN.name) {
                 PlanScreen(
                     state,
                     onDate = { d -> model.updateSubject { it.copy(examDate = d, startedOn = state.today) } },
@@ -161,9 +193,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onUpgrade = { openUpgrade(UpgradeReason.MENU) },
                 )
             }
-        }
-        composable(MainTab.SETTINGS.name) {
-            WithTabs(nav) {
+            composable(MainTab.SETTINGS.name) {
                 SettingsScreen(
                     state.profile,
                     state.isPro,
@@ -180,81 +210,78 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     testPanel = parts.testPanel,
                 )
             }
-        }
-        composable("ask") {
-            Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, onBack = back)
-            }
-        }
-        composable("upgrade") { UpgradeScreen(reason, parts.store, back) }
-        composable("subjects") { SubjectsScreen(state, model, ::openUpgrade, back) }
-        composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color.name) } }, back) }
-        composable("exam") { ExamScreen(state, model.exam, back) }
-        composable("set/{id}") { entry ->
-            state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
-                SetScreen(full, model, onQuiz = { openQuiz(full) }, onBack = back)
-            }
-        }
-        composable("new") {
-            LaunchedEffect(newSet.createdId) {
-                newSet.createdId?.let { id ->
-                    nav.navigate("set/$id") { popUpTo("new") { inclusive = true } }
-                    model.resetNewSet()
+            composable("ask") {
+                Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
+                    TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, onBack = back)
                 }
             }
-            NewSetScreen(newSet, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() })
-        }
-        composable("cards") {
-            CardsScreen(
-                cards,
-                state.sets,
-                onFlip = { model.flip() },
-                onRate = model::rate,
-                onQuiz = state.quizSet?.let { set -> { nav.popBackStack(); openQuiz(set) } },
-                ads = ads,
-                onBack = goHome,
-            )
-        }
-        composable("quiz") {
-            val set = state.sets.firstOrNull { it.set.id == quiz?.setId }
-            QuizScreen(
-                quiz,
-                set,
-                onAnswer = model::answer,
-                onNext = model::nextQuestion,
-                onReport = model::reportQuestion,
-                onAskTutor = {
-                    model.tutor.write("Explain this question: ${it.question}")
-                    nav.navigate("ask")
-                },
-                ads = ads,
-                onBack = { model.leaveQuiz(set); goHome() },
-            )
+            composable("upgrade") { UpgradeScreen(reason, parts.store, back) }
+            composable("subjects") { SubjectsScreen(state, model, ::openUpgrade, back) }
+            composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color.name) } }, back) }
+            composable("exam") { ExamScreen(state, model.exam, back) }
+            composable("set/{id}") { entry ->
+                state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
+                    SetScreen(full, model, onQuiz = { openQuiz(full) }, onBack = back)
+                }
+            }
+            composable("new") {
+                LaunchedEffect(newSet.createdId) {
+                    newSet.createdId?.let { id ->
+                        nav.navigate("set/$id") { popUpTo("new") { inclusive = true } }
+                        model.resetNewSet()
+                    }
+                }
+                NewSetScreen(newSet, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() })
+            }
+            composable("cards") {
+                CardsScreen(
+                    cards,
+                    state.sets,
+                    onFlip = { model.flip() },
+                    onRate = model::rate,
+                    onQuiz = state.quizSet?.let { set -> { nav.popBackStack(); openQuiz(set) } },
+                    ads = ads,
+                    onBack = goHome,
+                )
+            }
+            composable("quiz") {
+                val set = state.sets.firstOrNull { it.set.id == quiz?.setId }
+                QuizScreen(
+                    quiz,
+                    set,
+                    onAnswer = model::answer,
+                    onNext = model::nextQuestion,
+                    onReport = model::reportQuestion,
+                    onAskTutor = {
+                        model.tutor.write("Explain this question: ${it.question}")
+                        nav.navigate("ask")
+                    },
+                    ads = ads,
+                    onBack = { model.leaveQuiz(set); goHome() },
+                )
+            }
         }
     }
 }
 
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.toTab() = MainTab.entries.any { it.name == targetState.destination.route }
+
 @Composable
-private fun WithTabs(nav: NavHostController, content: @Composable () -> Unit) {
-    val current by nav.currentBackStackEntryAsState()
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                MainTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = current?.destination?.route == tab.name,
-                        onClick = {
-                            nav.navigate(tab.name) {
-                                popUpTo(MainTab.TODAY.name) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(tab.label) },
-                    )
+private fun Tabs(route: String?, nav: NavHostController) = NavigationBar {
+    MainTab.entries.forEach { tab ->
+        val selected = (route ?: MainTab.TODAY.name) == tab.name
+        val scale by animateFloatAsState(if (selected) 1.18f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "tab")
+        NavigationBarItem(
+            selected = selected,
+            onClick = {
+                nav.navigate(tab.name) {
+                    popUpTo(MainTab.TODAY.name) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
                 }
-            }
-        },
-    ) { padding -> Box(Modifier.padding(padding)) { content() } }
+            },
+            icon = { Icon(painterResource(tab.icon), contentDescription = null, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) },
+            label = { Text(tab.label, maxLines = 1) },
+        )
+    }
 }

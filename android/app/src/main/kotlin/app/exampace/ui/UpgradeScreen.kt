@@ -2,6 +2,10 @@ package app.exampace.ui
 
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -9,10 +13,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.exampace.R
 import app.exampace.core.Use
 import app.exampace.store.Offers
 import app.exampace.store.PlanKind
@@ -29,21 +38,25 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
     LaunchedEffect(Unit) { store.refresh() }
 
     if (pro != null) {
-        Panel {
-            PanelTitle("You have Pro")
-            Hint("Thank you. Everything below is open.")
+        Celebration(confetti = true) {
+            IconTile(R.drawable.ic_premium, Kind.CARDS.bright, size = 76.dp)
+            Text("You have Pro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Thank you. Everything below is open.")
         }
     } else {
-        Text(reason.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Hero {
+            IconTile(R.drawable.ic_premium, Kind.CARDS.bright, size = 76.dp)
+            Text(reason.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        }
     }
     Panel {
-        Text("•  ${Use.SETS.pro} study sets a month instead of ${Use.SETS.free}")
-        Text("•  ${Use.REPLIES.pro} tutor replies a month instead of ${Use.REPLIES.free}")
-        Text("•  Deeper answers from a stronger AI model")
-        Text("•  ${Use.EXAMS.pro} practice exams a month")
-        Text("•  As many subjects as you need")
-        Text("•  A personal plan that starts with your weakest topics, and your expected readiness on exam day")
-        Text("•  No ads")
+        Feature(R.drawable.ic_cards, Kind.CARDS, "${Use.SETS.pro} study sets a month instead of ${Use.SETS.free}")
+        Feature(R.drawable.ic_tutor, Kind.TUTOR, "${Use.REPLIES.pro} tutor replies a month instead of ${Use.REPLIES.free}")
+        Feature(R.drawable.ic_spark, Kind.STREAK, "Deeper answers from a stronger AI model")
+        Feature(R.drawable.ic_timer, Kind.EXAM, "${Use.EXAMS.pro} practice exams a month")
+        Feature(R.drawable.ic_library, Kind.CARDS, "As many subjects as you need")
+        Feature(R.drawable.ic_target, Kind.QUIZ, "A personal plan that starts with your weakest topics, and your expected readiness on exam day")
+        Feature(R.drawable.ic_check, Kind.TUTOR, "No ads")
     }
 
     if (pro == null) {
@@ -72,3 +85,10 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, address.toUri())) }
     }) { Text("Manage or cancel in Google Play") }
 }
+
+@Composable
+private fun Feature(@DrawableRes icon: Int, kind: Kind, text: String) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        IconTile(icon, kind.bright, size = 34.dp)
+        Text(text, Modifier.weight(1f))
+    }

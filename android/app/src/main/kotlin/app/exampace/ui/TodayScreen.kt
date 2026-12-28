@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,11 +16,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.exampace.R
 import app.exampace.ads.Ads
 import app.exampace.core.StudyRules
 import java.time.LocalDate
+import java.time.format.TextStyle as DayStyle
+import kotlin.math.roundToInt
 
 @Composable
 fun TodayScreen(
@@ -36,26 +43,39 @@ fun TodayScreen(
     onRewards: () -> Unit,
     onPracticeExam: () -> Unit,
     ads: Ads?,
-) = TabPage("Today") {
+) = TabPage(
+    "Today",
+    action = {
+        TextButton(onSubjects) { Text(if (state.data.subjects.size > 1) "Change subject" else "Subjects") }
+    },
+) {
     val goal = state.subject
     val left = state.daysLeft
-    Hint(
-        when {
-            left == null -> goal.name
-            left > 1 -> "${goal.name} exam in $left days"
-            left == 1L -> "${goal.name} exam tomorrow"
-            left == 0L -> "${goal.name} exam today"
-            else -> "${goal.name} exam was on ${goal.examDate?.pretty()}"
-        },
-    )
-    TextButton(onSubjects) { Text(if (state.data.subjects.size > 1) "Change subject" else "Subjects") }
+    Hero {
+        Text(
+            when {
+                left == null -> goal.name
+                left > 1 -> "${goal.name} exam in $left days"
+                left == 1L -> "${goal.name} exam tomorrow"
+                left == 0L -> "${goal.name} exam today"
+                else -> "${goal.name} exam was on ${goal.examDate?.pretty()}"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        val ready by grow(state.readiness.overall / 100f, wait = 350)
+        Track({ ready }) {
+            Text("${(ready * 100).roundToInt()}%", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+            Text(if (goal.examDate == null) "ready" else "ready for the exam", style = MaterialTheme.typography.labelLarge)
+        }
+    }
 
     if (left != null && left <= 0) ExamPanel(state, onRecordExam)
 
     if (state.sets.isEmpty()) {
         Panel {
-            PanelTitle("Add your first material")
-            Hint("Use a PDF, a photo of a page or your own notes.")
+            PanelHead("Add your first material", "Use a PDF, a photo of a page or your own notes.", Kind.CARDS, R.drawable.ic_pdf)
             MainButton("Add material", onClick = onAdd)
             SecondButton("Try a sample chapter", onClick = onSample)
         }
@@ -65,29 +85,33 @@ fun TodayScreen(
     val day = state.day
     if (day?.finished == true) {
         Panel {
-            PanelTitle("Today's plan is done")
-            Hint("Your streak is ${count(state.streak, "day")}. Come back tomorrow for the next step.")
+            PanelHead(
+                "Today's plan is done",
+                "Your streak is ${count(state.streak, "day")}. Come back tomorrow for the next step.",
+                Kind.TUTOR,
+                R.drawable.ic_check,
+            )
         }
     }
 
     Panel {
-        PanelTitle("1. Flashcards")
         val due = state.dueCards.size
-        if (due > 0) {
-            Hint(
-                "${count(due, "card")} due" +
-                    if (due == StudyRules.MAX_SESSION_CARDS) ". A session never has more than ${StudyRules.MAX_SESSION_CARDS}." else ".",
-            )
-            MainButton("Review cards", onClick = onCards)
-        } else {
-            Hint("Nothing is due now.")
-        }
+        PanelHead(
+            "1. Flashcards",
+            when (due) {
+                0 -> "Nothing is due now."
+                StudyRules.MAX_SESSION_CARDS -> "${count(due, "card")} due. A session never has more than $due."
+                else -> "${count(due, "card")} due."
+            },
+            Kind.CARDS,
+        )
+        if (day != null && day.cardTarget > 0) Bar(day.cardsReviewed.toFloat() / day.cardTarget, Kind.CARDS.bright)
+        if (due > 0) MainButton("Review cards", onClick = onCards)
     }
 
     state.quizSet?.let { set ->
         Panel {
-            PanelTitle("2. Short quiz")
-            Hint(set.set.title + if (set == state.weakestSet) ". This is your weakest topic." else "")
+            PanelHead("2. Short quiz", set.set.title + if (set == state.weakestSet) ". This is your weakest topic." else "", Kind.QUIZ)
             val done = (day?.quizzesFinished ?: 0) > 0
             if (done || state.dueCards.isNotEmpty()) {
                 SecondButton(if (done) "Take another quiz" else "Start quiz", onClick = onQuiz)
@@ -99,8 +123,7 @@ fun TodayScreen(
 
     if (left != null && left in 1..14) {
         Panel {
-            PanelTitle("Test yourself before the exam")
-            Hint("A practice exam shows what still needs work.")
+            PanelHead("Test yourself before the exam", "A practice exam shows what still needs work.", Kind.EXAM)
             SecondButton("Practice exam", onClick = onPracticeExam)
         }
     }
@@ -116,17 +139,42 @@ fun TodayScreen(
     }
 
     Panel {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                PanelTitle("Readiness")
-                Hint("Streak: ${count(state.streak, "day")}. Level ${StudyRules.level(state.profile.points)}.")
-            }
-            Text("${state.readiness.overall}%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        }
-        LinearProgressIndicator({ state.readiness.overall / 100f }, Modifier.fillMaxWidth())
+        PanelHead("Streak: ${count(state.streak, "day")}. Level ${StudyRules.level(state.profile.points)}.", null, Kind.STREAK)
+        Week(state)
         TextButton(onRewards) { Text("See rewards") }
     }
     SecondButton("Add material", onClick = onAdd)
+}
+
+/** The last seven days, with a flame for each finished plan. */
+@Composable
+private fun Week(state: StudyState) {
+    val finished = state.data.streakDays
+    val locale = LocalConfiguration.current.locales[0]
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        (6L downTo 0L).map { state.today.minusDays(it) }.forEach { date ->
+            val done = date in finished
+            val name = date.dayOfWeek.getDisplayName(DayStyle.SHORT, locale)
+            Column(
+                Modifier.clearAndSetSemantics { contentDescription = "$name: ${if (done) "plan finished" else "not finished"}" },
+                Arrangement.spacedBy(4.dp),
+                Alignment.CenterHorizontally,
+            ) {
+                IconTile(
+                    R.drawable.ic_streak,
+                    if (done) Kind.STREAK.bright else MaterialTheme.colorScheme.surfaceVariant,
+                    size = 34.dp,
+                    tint = if (done) Color(0xFF14213D) else MaterialTheme.colorScheme.outline,
+                )
+                Text(
+                    name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (date == state.today) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (date == state.today) FontWeight.Bold else FontWeight.Medium,
+                )
+            }
+        }
+    }
 }
 
 @Composable
