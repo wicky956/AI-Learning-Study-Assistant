@@ -31,7 +31,6 @@ android {
         targetSdk = 37
         versionCode = 3
         versionName = "0.3.0"
-        buildConfigField("String", "SERVER_URL", "\"${setting("serverUrl").trimEnd('/')}\"")
         buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${setting("cloudProjectNumber").ifEmpty { "0" }}L")
     }
 
@@ -56,11 +55,15 @@ android {
             buildConfigField("String", "NATIVE_AD_UNIT", "\"$native\"")
             buildConfigField("String", "REWARDED_AD_UNIT", "\"$rewarded\"")
         }
+        fun server(type: ApplicationBuildType, name: String) =
+            type.buildConfigField("String", "SERVER_URL", "\"${setting(name).trimEnd('/')}\"")
         debug {
+            server(this, "testServerUrl")
             versionNameSuffix = "-test"
             adUnits(this, testAdMobAppId, testNativeAdUnit, testRewardedAdUnit)
         }
         release {
+            server(this, "serverUrl")
             // Without ad units the release has no ads, but the consent library still needs an app id.
             adUnits(this, setting("admobAppId").ifEmpty { testAdMobAppId }, setting("nativeAdUnit"), setting("rewardedAdUnit"))
             signingConfig = signingConfigs.findByName("release")

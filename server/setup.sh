@@ -1,18 +1,41 @@
 #!/bin/bash
 # Sets up the ExamPace server, or updates it. Run it in AWS CloudShell after "sam build", or from the ready-made zip.
+#   setup.sh           a server for testing: accepts test builds and has low daily totals
+#   setup.sh release   the server for the public app: accepts only the app from Google Play
 set -euo pipefail
 cd "$(dirname "$0")"
 
+case "${1:-test}" in
+  test) settings=(AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200) ;;
+  release) settings=(AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000) ;;
+  *) echo "Use: setup.sh [release]"; exit 1 ;;
+esac
+
+GOOGLE_NAME=/exampace/google-service-account
+GOOGLE_FILE=~/google-service-account.json
 KEY_NAME=/exampace/openai-api-key
 export AWS_REGION="${AWS_REGION:?Run this in AWS CloudShell}" AWS_PAGER=""
 
-echo "Region: $AWS_REGION"
+echo "Setup: ${1:-test}, region: $AWS_REGION"
 aws sts get-caller-identity --query Account --output text >/dev/null
+
+is_saved() { aws ssm describe-parameters --parameter-filters "Key=Name,Values=$1" --query 'length(Parameters)' --output text; }
+
+if [ "${1:-test}" = release ]; then
+  if [ -f "$GOOGLE_FILE" ]; then
+    aws ssm put-parameter --name "$GOOGLE_NAME" --type SecureString --overwrite --value "file://$GOOGLE_FILE" >/dev/null
+    rm "$GOOGLE_FILE"
+    echo "Google's key file is saved in Parameter Store and removed from CloudShell."
+  elif [ "$(is_saved "$GOOGLE_NAME")" = 0 ]; then
+    echo "First upload Google's key file to CloudShell as google-service-account.json. README.md says how to get it."
+    exit 1
+  fi
+fi
 
 read -rp "1/3  Email for AWS bill alerts: " alert_email
 read -rp "2/3  Public contact email for the privacy policy: " contact_email
 
-saved=$(aws ssm describe-parameters --parameter-filters "Key=Name,Values=$KEY_NAME" --query 'length(Parameters)' --output text)
+saved=$(is_saved "$KEY_NAME")
 while true; do
   prompt="3/3  OpenAI API key (it stays invisible when you paste it): "
   if [ "$saved" != 0 ]; then prompt="3/3  New OpenAI API key, or only Enter to keep the saved one: "; fi
@@ -35,8 +58,7 @@ unset key
 echo "Creating the server. This takes a few minutes."
 sam deploy --template-file .aws-sam/build/template.yaml --stack-name exampace --region "$AWS_REGION" --resolve-s3 \
   --capabilities CAPABILITY_IAM --no-confirm-changeset --no-fail-on-empty-changeset \
-  --parameter-overrides "AlertEmail=$alert_email" "ContactEmail=$contact_email" \
-  AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200
+  --parameter-overrides "AlertEmail=$alert_email" "ContactEmail=$contact_email" "${settings[@]}"
 
 url=$(aws cloudformation describe-stacks --stack-name exampace \
   --query "Stacks[0].Outputs[?OutputKey=='ServerUrl'].OutputValue" --output text)

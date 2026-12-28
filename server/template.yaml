@@ -125,5 +125,5 @@ Resources:
 
 Outputs:
   ServerUrl:
-    Description: Put this in exampace.serverUrl in android/gradle.properties
+    Description: Put this in android/gradle.properties
     Value: !GetAtt ServerUrl.FunctionUrl

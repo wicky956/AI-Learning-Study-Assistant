@@ -16,7 +16,7 @@ Open this folder in Android Studio, or run:
 
 `assembleDebug` makes a build in which every feature works without any account:
 
-- While `exampace.serverUrl` is empty, simple rules on the phone (`PretendAi`) write the cards, questions, practice exams and tutor replies. With an address, the build uses the real server.
+- While `exampace.testServerUrl` is empty, simple rules on the phone (`PretendAi`) write the cards, questions, practice exams and tutor replies. With an address, the build uses the test server.
 - Purchases are pretend and cost nothing. They show the planned prices.
 - Ads are Google's test ads.
 - Settings ends with test tools: Pro on or off, go to the next day, and reset the monthly limits.
