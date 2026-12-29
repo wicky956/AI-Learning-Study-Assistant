@@ -1,4 +1,5 @@
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from 'aws-lambda';
+import type { Accounts, CheckSignIn } from './accounts.ts';
 import type { Ai } from './ai.ts';
 import { UserError } from './errors.ts';
 import type { CheckIntegrity } from './integrity.ts';
@@ -6,15 +7,22 @@ import type { Kind, Limits, User } from './limits.ts';
 import { privacyPage } from './privacy.ts';
 import type { FindUser } from './pro.ts';
 import type { SaveReport } from './reports.ts';
-import { parseExam, parseLesson, parsePath, parseReport, parseSender, parseStartTest, parseStudySet, parseTutor, type Sender } from './requests.ts';
+import {
+  parseExam, parseLesson, parsePath, parseReport, parseSave, parseSender, parseSession, parseSignIn, parseStartTest, parseStudySet, parseTutor,
+  type Sender, type Session,
+} from './requests.ts';
 import { keepSupported } from './studySet.ts';
 
 const MAX_BODY_BYTES = 500_000;
+/** Lambda itself stops at 6 MB. */
+const MAX_SAVE_BYTES = 5_000_000;
 const FEWEST_EXAM_QUESTIONS = 10;
 
 interface Services {
   ai: Ai;
   limits: Limits;
+  accounts: Accounts;
+  checkSignIn: CheckSignIn;
   checkIntegrity: CheckIntegrity;
   findUser: FindUser;
   saveReport: SaveReport;
@@ -23,7 +31,7 @@ interface Services {
 
 export type App = (event: LambdaFunctionURLEvent) => Promise<LambdaFunctionURLResult>;
 
-export function createApp({ ai, limits, checkIntegrity, findUser, saveReport, contactEmail }: Services): App {
+export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, findUser, saveReport, contactEmail }: Services): App {
   /** Runs work that counts towards a limit. A failure gives the use back. */
   async function counted<T>(kind: Kind, user: User, work: () => Promise<T>): Promise<T> {
     const giveBack = await limits.reserve(kind, user);
@@ -35,13 +43,31 @@ export function createApp({ ai, limits, checkIntegrity, findUser, saveReport, co
     }
   }
 
+  function readBody(event: LambdaFunctionURLEvent, mostBytes: number, tooLong: string): Buffer {
+    const body = Buffer.from(event.body ?? '', event.isBase64Encoded ? 'base64' : 'utf8');
+    if (body.length > mostBytes) throw new UserError(413, tooLong);
+    return body;
+  }
+
   function route<R extends Sender>(parse: (body: string) => R, answer: (request: R, user: User) => Promise<object>) {
     return async (event: LambdaFunctionURLEvent) => {
-      const body = Buffer.from(event.body ?? '', event.isBase64Encoded ? 'base64' : 'utf8');
-      if (body.length > MAX_BODY_BYTES) throw new UserError(413, 'This holds too much text. Choose fewer pages.');
+      const body = readBody(event, MAX_BODY_BYTES, 'This holds too much text. Choose fewer pages.');
       const request = parse(body.toString('utf8'));
       await checkIntegrity(event.headers['x-integrity-token'], body);
-      return answer(request, await findUser(request));
+      const user = await findUser(request);
+      // Free use counts for the phone and for the account, so a new phone does not start again from zero.
+      if (!user.pro && request.session) user.account = await accounts.find(request.session);
+      return answer(request, user);
+    };
+  }
+
+  /** For a signed-in phone. Signing in was only possible with the real app, so these need no new proof from Google Play. */
+  function accountRoute<R extends Session>(parse: (body: string) => R, answer: (request: R, account: string) => Promise<object>) {
+    return async (event: LambdaFunctionURLEvent) => {
+      const request = parse(readBody(event, MAX_SAVE_BYTES, 'Your progress is too large to save. Delete study sets that you no longer need.').toString('utf8'));
+      const account = await accounts.find(request.session);
+      if (!account) throw new UserError(401, 'You are signed out. Sign in again to save your progress.');
+      return answer(request, account);
     };
   }
 
@@ -95,6 +121,35 @@ export function createApp({ ai, limits, checkIntegrity, findUser, saveReport, co
 
     'POST /api/tutor/bonus': route(parseSender, async (_request, user) => {
       await limits.addBonusReplies(user);
+      return { ok: true };
+    }),
+
+    'POST /api/account/sign-in': route(parseSignIn, async ({ idToken, deviceId }) => {
+      const { account, session, saved } = await accounts.signIn(await checkSignIn(idToken, deviceId));
+      await limits.link(deviceId, account);
+      return { session, saved };
+    }),
+
+    'POST /api/account/save': accountRoute(parseSave, async ({ data, base, replace }, account) => {
+      await limits.reserve('saves', { id: account, pro: false });
+      const revision = await accounts.save(account, data, base, replace);
+      if (!revision) throw new UserError(409, 'Another phone has saved newer progress.');
+      return { revision };
+    }),
+
+    // `base` is what the phone already has, so that unchanged progress is not sent again.
+    'POST /api/account/load': accountRoute(parseSession, async ({ base }, account) => {
+      const progress = await accounts.load(account);
+      return progress && progress.revision === base ? { revision: base } : { ...progress };
+    }),
+
+    'POST /api/account/sign-out': accountRoute(parseSession, async ({ session }) => {
+      await accounts.signOut(session);
+      return { ok: true };
+    }),
+
+    'POST /api/account/delete': accountRoute(parseSession, async (_request, account) => {
+      await accounts.remove(account);
       return { ok: true };
     }),
 

@@ -33,13 +33,13 @@ if [ "${1:-test}" = release ]; then
   fi
 fi
 
-read -rp "1/3  Email for AWS bill alerts: " alert_email
-read -rp "2/3  Public contact email for the privacy policy: " contact_email
+read -rp "1/4  Email for AWS bill alerts: " alert_email
+read -rp "2/4  Public contact email for the privacy policy: " contact_email
 
 saved=$(is_saved "$KEY_NAME")
 while true; do
-  prompt="3/3  OpenAI API key (it stays invisible when you paste it): "
-  if [ "$saved" != 0 ]; then prompt="3/3  New OpenAI API key, or only Enter to keep the saved one: "; fi
+  prompt="3/4  OpenAI API key (it stays invisible when you paste it): "
+  if [ "$saved" != 0 ]; then prompt="3/4  New OpenAI API key, or only Enter to keep the saved one: "; fi
   read -rsp "$prompt" key; echo
   key=$(tr -d '[:space:]' <<<"$key")
   if [ -z "$key" ] && [ "$saved" != 0 ]; then break; fi
@@ -55,6 +55,14 @@ while true; do
   echo "OpenAI did not accept this key (answer $status). Try again."
 done
 unset key
+
+while true; do
+  read -rp "4/4  Google sign-in client ID, or only Enter to leave it as it is: " client_id
+  client_id=$(tr -d '[:space:]' <<<"$client_id")
+  if [ -z "$client_id" ]; then break; fi
+  if [[ "$client_id" == *.apps.googleusercontent.com ]]; then settings+=("GoogleClientId=$client_id"); break; fi
+  echo "A client ID ends with .apps.googleusercontent.com. Try again."
+done
 
 echo "Creating the server. This takes a few minutes."
 sam deploy --template-file .aws-sam/build/template.yaml --stack-name "$name" --region "$AWS_REGION" --resolve-s3 \

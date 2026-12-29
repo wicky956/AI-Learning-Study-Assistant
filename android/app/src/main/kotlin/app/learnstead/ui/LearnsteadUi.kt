@@ -124,6 +124,9 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
 @Composable
 private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads: Ads?) {
     val nav = rememberNavController()
+    val activity = LocalActivity.current
+    val account = model.account?.collectAsStateWithLifecycle()?.value
+    account?.choice?.let { ChooseProgressDialog(it, account, model) }
     val cards by model.cards.collectAsStateWithLifecycle()
     val quiz by model.quiz.collectAsStateWithLifecycle()
     val newSet by model.newSet.collectAsStateWithLifecycle()
@@ -259,6 +262,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onPlan = { openTab(MainTab.PLAN) },
                     onMistakes = ::openMistakes,
                     onPath = ::openPath,
+                    onSave = if (account != null && account.email == null) ({ openTab(MainTab.SETTINGS); activity?.let { model.signIn(it) } }) else null,
                     ads = ads,
                 )
             }
@@ -298,6 +302,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onUpgrade = { openUpgrade(UpgradeReason.MENU) },
                     export = model::exportJson,
                     onDeleteAll = { model.deleteEverything() },
+                    accountPanel = { account?.let { AccountPanel(it, model) } },
+                    signedIn = account?.email != null,
                     testPanel = parts.testPanel,
                 )
             }

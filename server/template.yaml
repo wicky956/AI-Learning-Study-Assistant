@@ -46,6 +46,10 @@ Parameters:
   AndroidPackage:
     Type: String
     Default: app.learnstead
+  GoogleClientId:
+    Type: String
+    Default: ''
+    Description: The OAuth client ID of type "Web application". While it is empty, only test builds can sign in
   KeyFolder:
     Type: String
     Default: learnstead
@@ -70,6 +74,9 @@ Resources:
         Variables:
           USAGE_TABLE: !Ref Usage
           REPORTS_TABLE: !Ref Reports
+          ACCOUNTS_TABLE: !Ref Accounts
+          PROGRESS_BUCKET: !Ref Progress
+          GOOGLE_CLIENT_ID: !Ref GoogleClientId
           ALLOW_TEST_BUILDS: !Ref AllowTestBuilds
           SETS_PER_DAY: !Ref SetsPerDay
           EXAMS_PER_DAY: !Ref ExamsPerDay
@@ -84,8 +91,18 @@ Resources:
       Policies:
         - Statement:
             - Effect: Allow
-              Action: dynamodb:UpdateItem
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
               Resource: !GetAtt Usage.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt Accounts.Arn
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+              Resource: !Sub ${Progress.Arn}/*
+            # Without it, S3 answers "forbidden" instead of "not found" for an account that has saved nothing yet.
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt Progress.Arn
             - Effect: Allow
               Action: dynamodb:PutItem
               Resource: !GetAtt Reports.Arn
@@ -115,6 +132,32 @@ Resources:
         - { AttributeName: id, KeyType: HASH }
       TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
 
+  # Who signed in, only as codes. Kept when the server is deleted by mistake.
+  Accounts:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: id, KeyType: HASH }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+
+  # One compressed file for each account. S3 encrypts it.
+  Progress:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          # The time starts again with every save. Also in src/accounts.ts.
+          - { Id: unused, Status: Enabled, ExpirationInDays: 730 }
+
   # Questions and replies that students reported. Read them in the DynamoDB console.
   Reports:
     Type: AWS::DynamoDB::Table
@@ -142,3 +185,7 @@ Outputs:
   ServerUrl:
     Description: Put this in android/gradle.properties
     Value: !GetAtt ServerUrl.FunctionUrl
+  AccountsTable:
+    Value: !Ref Accounts
+  ProgressBucket:
+    Value: !Ref Progress

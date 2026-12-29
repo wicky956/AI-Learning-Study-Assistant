@@ -42,6 +42,30 @@ class ServerServicesTest {
     fun stop() = server.shutdown()
 
     @Test
+    fun aSignedInPhoneSendsItsSessionAndUnderstandsTheAnswers() = runBlocking {
+        val signedIn = ServerServices(server.url("/").toString().trimEnd('/'), phone, { null }, { "s1" }) { "proof" }
+        server.enqueue(MockResponse().setBody("{\"ok\":true}"))
+        signedIn.addBonusReplies()
+        assertEquals("s1", JSONObject(server.takeRequest().body.readUtf8()).getString("session"))
+
+        server.enqueue(MockResponse().setBody("{\"session\":\"s2\",\"saved\":{\"revision\":\"r1\",\"savedAt\":\"2026-12-29T10:00:00.000Z\"}}"))
+        val answer = signedIn.signIn("token")
+        assertEquals("s2" to java.time.Instant.parse("2026-12-29T10:00:00Z"), answer.session to answer.savedAt)
+        val request = server.takeRequest()
+        assertEquals("/api/account/sign-in", request.path)
+        assertEquals("proof", request.getHeader("X-Integrity-Token"))
+
+        server.enqueue(MockResponse().setBody("{\"revision\":\"r1\"}"))
+        assertEquals(null, signedIn.load("s2", "r1")!!.data)
+        assertEquals(null, server.takeRequest().getHeader("X-Integrity-Token"))
+        server.enqueue(MockResponse().setBody("{}"))
+        assertEquals(null, signedIn.load("s2", null))
+        server.enqueue(MockResponse().setResponseCode(409).setBody("{\"error\":\"Another phone\"}"))
+        val conflict = runCatching { signedIn.save("s2", "AAAA", "r1", false) }.exceptionOrNull() as StudyException
+        assertEquals(409, conflict.status)
+    }
+
+    @Test
     fun sendsThePagesWithProofForExactlyThisRequest() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"title":"Cells","notes":[],"quizQuestions":[],"flashcards":[
             {"front":"F","back":"B","sourcePage":4,"supportingQuote":"release energy from glucose"}]}"""))

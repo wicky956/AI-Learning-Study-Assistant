@@ -5,10 +5,12 @@ import type { AddressInfo } from 'node:net';
 import { after, test } from 'node:test';
 import { CreateTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import type { LambdaFunctionURLEvent } from 'aws-lambda';
+import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3';
+import { type Accounts, awsAccounts, type Identity, testSignIn } from '../src/accounts.ts';
 import { openAi } from '../src/ai.ts';
 import { createApp } from '../src/app.ts';
 import { playIntegrity } from '../src/integrity.ts';
-import { dynamoLimits, type Kind, type Limits } from '../src/limits.ts';
+import { dynamoLimits, type Kind, type Limits, type User } from '../src/limits.ts';
 import { testUser, userFinder } from '../src/pro.ts';
 import type { Report } from '../src/requests.ts';
 
@@ -48,6 +50,41 @@ interface Scenario {
   flag?: { category: string; onCheck: number };
 }
 
+/** The same rules as the real one, without AWS. */
+function memoryAccounts(): Accounts {
+  const all = new Map<string, { sessions: Set<string>; data?: string; revision: number }>();
+  let next = 0;
+  return {
+    async signIn({ id }: Identity) {
+      const one = all.get(id) ?? { sessions: new Set<string>(), revision: 0 };
+      all.set(id, one);
+      const session = `${id}.${++next}`;
+      one.sessions.add(session);
+      return { account: id, session, saved: one.data ? { revision: `${one.revision}`, savedAt: '2026-12-29T10:00:00.000Z' } : undefined };
+    },
+    async find(session) {
+      const id = session.split('.')[0];
+      return all.get(id)?.sessions.has(session) ? id : undefined;
+    },
+    async save(account, data, base, replace) {
+      const one = all.get(account)!;
+      if (!replace && (base ?? '0') !== `${one.revision}`) return undefined;
+      one.data = data;
+      return `${++one.revision}`;
+    },
+    async load(account) {
+      const one = all.get(account)!;
+      return one.data ? { data: one.data, revision: `${one.revision}` } : undefined;
+    },
+    async signOut(session) {
+      all.get(session.split('.')[0])?.sessions.delete(session);
+    },
+    async remove(account) {
+      all.delete(account);
+    },
+  };
+}
+
 /** Stands in for OpenAI and for the limits, and records what reached them. */
 async function start({ answer = completed(message(JSON.stringify(material))), failures = 0, flag }: Scenario = {}) {
   const calls: { path: string; body: any }[] = [];
@@ -70,18 +107,27 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
   );
   const counts = { reserved: 0, givenBack: 0 };
   const kinds: Kind[] = [];
+  const users: User[] = [];
   const reports: Report[] = [];
+  const links: string[][] = [];
+  const accounts = memoryAccounts();
   const limits: Limits = {
-    async reserve(kind) {
+    async reserve(kind, user) {
+      users.push(user);
       counts.reserved++;
       kinds.push(kind);
       return async () => void counts.givenBack++;
     },
     async addBonusReplies() {},
+    async link(phone, account) {
+      links.push([phone, account]);
+    },
   };
   const app = createApp({
     ai: openAi({ apiKey: 'key', model: 'model', deepModel: 'deep', baseUrl: openAiUrl }),
     limits,
+    accounts,
+    checkSignIn: testSignIn(undefined),
     checkIntegrity: async () => {},
     findUser: testUser,
     saveReport: async (report) => void reports.push(report),
@@ -99,7 +145,7 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
       JSON.stringify({ deviceId: DEVICE, title: 'Cells', pages: [{ pageNumber: 4, text: PAGE }], ...change }),
     );
   const ask = (path: string, body: object) => request('POST', path, JSON.stringify({ deviceId: DEVICE, ...body }));
-  return { app, request, send, ask, calls, counts, kinds, reports };
+  return { app, request, send, ask, calls, counts, kinds, reports, links, users };
 }
 
 test('returns only items that quote their page', async () => {
@@ -340,9 +386,12 @@ test('Pro follows what Google Play says about the purchase', async () => {
   await assert.rejects(failing(500)({ deviceId: DEVICE, purchaseToken: 'token' }));
 });
 
-// Needs DynamoDB local: see "Tests" in README.md.
-test('counts uses for each student and in total', { skip: !process.env.AWS_ENDPOINT_URL_DYNAMODB }, async () => {
-  const db = new DynamoDBClient({ region: 'local', credentials: { accessKeyId: 'local', secretAccessKey: 'local' } });
+const AWS = process.env.AWS_ENDPOINT_URL;
+const local = { region: 'us-east-1', credentials: { accessKeyId: 'local', secretAccessKey: 'local' } };
+
+// Needs a stand-in for AWS: see "Tests" in README.md.
+test('counts uses for each student and in total', { skip: !AWS }, async () => {
+  const db = new DynamoDBClient(local);
   const TableName = `usage-${Date.now()}`;
   await db.send(
     new CreateTableCommand({
@@ -353,7 +402,7 @@ test('counts uses for each student and in total', { skip: !process.env.AWS_ENDPO
     }),
   );
   let today = new Date('2026-12-28T10:00:00Z');
-  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5 }, () => today);
+  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5, saves: 5 }, () => today);
   const free = (id: string) => ({ id, pro: false });
   const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('sets', free('one'))));
   const made = results.filter((result) => result.status === 'fulfilled');
@@ -379,6 +428,101 @@ test('counts uses for each student and in total', { skip: !process.env.AWS_ENDPO
   await limits.reserve('sets', free('one'));
   await assert.rejects(limits.reserve('exams', free('one')), { status: 429, message: /Pro/ });
   await limits.reserve('exams', { id: 'one', pro: true });
+
+  // A second phone with the same account goes on where the first one stopped.
+  today = new Date('2027-01-03T00:00:00Z');
+  await limits.reserve('sets', free('old phone'));
+  await limits.reserve('sets', free('old phone'));
+  await limits.link('old phone', 'account');
+  await limits.link('new phone', 'account');
+  const signedIn = { id: 'new phone', pro: false, account: 'account' };
+  await limits.reserve('sets', signedIn);
+  await assert.rejects(limits.reserve('sets', signedIn), { status: 429, message: /all 3 study sets/ });
+  // What the account refused was given back to the phone, so signed out it has two left.
+  await limits.reserve('sets', free('new phone'));
+  await limits.reserve('sets', free('new phone'));
+  await assert.rejects(limits.reserve('sets', free('new phone')), { status: 429 });
+  for (let i = 0; i < 10; i++) await limits.reserve('replies', signedIn);
+  await limits.addBonusReplies(signedIn);
+  await limits.reserve('replies', signedIn);
+});
+
+test('keeps progress in AWS and ends every session with the account', { skip: !AWS }, async () => {
+  const db = new DynamoDBClient(local);
+  const files = new S3Client({ ...local, forcePathStyle: true });
+  const TableName = `accounts-${Date.now()}`;
+  await db.send(
+    new CreateTableCommand({
+      TableName,
+      BillingMode: 'PAY_PER_REQUEST',
+      AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }],
+      KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
+    }),
+  );
+  await files.send(new CreateBucketCommand({ Bucket: TableName }));
+  const accounts = awsAccounts(db, TableName, files, TableName);
+  const identity = { id: '123', email: 'Student@Example.com' };
+
+  const one = await accounts.signIn(identity);
+  assert.equal(one.saved, undefined);
+  assert.equal(await accounts.load(one.account), undefined);
+  const first = await accounts.save(one.account, 'AAAA', undefined, false);
+  assert.ok(first);
+  assert.equal(await accounts.save(one.account, 'BBBB', undefined, false), undefined);
+
+  const two = await accounts.signIn(identity);
+  assert.equal(two.account, one.account);
+  assert.equal(two.saved?.revision, first);
+  assert.ok(await accounts.save(two.account, 'CCCC', first, false));
+  assert.equal(await accounts.save(one.account, 'DDDD', first, false), undefined);
+  assert.equal((await accounts.load(one.account))?.data, 'CCCC');
+  assert.ok(await accounts.save(one.account, 'DDDD', undefined, true));
+
+  assert.equal(await accounts.find(one.session), one.account);
+  assert.equal(await accounts.find(`${one.account}.${'x'.repeat(43)}`), undefined);
+  assert.equal(await accounts.find('nonsense'), undefined);
+  await accounts.signOut(one.session);
+  assert.equal(await accounts.find(one.session), undefined);
+  assert.equal(await accounts.find(two.session), two.account);
+  await accounts.remove(two.account);
+  assert.equal(await accounts.find(two.session), undefined);
+  assert.equal(await accounts.load(two.account), undefined);
+  await accounts.signOut(two.session);
+});
+
+test('saves progress for a signed-in student and notices another phone', async () => {
+  const { ask, links, users } = await start();
+  const signIn = async () => (await ask('/api/account/sign-in', { idToken: 'test-sara' })).body;
+  assert.equal((await ask('/api/account/sign-in', { idToken: 'real.google.token' })).status, 401);
+  const one = await signIn();
+  assert.equal(one.saved, undefined);
+  assert.deepEqual(links, [[DEVICE, 'test-sara']]);
+  assert.deepEqual((await ask('/api/account/load', { session: one.session })).body, {});
+
+  const saved = await ask('/api/account/save', { session: one.session, data: 'AAAA' });
+  assert.equal(saved.status, 200);
+  const two = await signIn();
+  assert.equal(two.saved.revision, saved.body.revision);
+  assert.equal((await ask('/api/account/save', { session: two.session, data: 'BBBB', base: two.saved.revision })).status, 200);
+  const late = { session: one.session, data: 'CCCC', base: saved.body.revision };
+  assert.equal((await ask('/api/account/save', late)).status, 409);
+  const { body } = await ask('/api/account/load', { session: one.session });
+  assert.equal(body.data, 'BBBB');
+  assert.deepEqual((await ask('/api/account/load', { session: one.session, base: body.revision })).body, { revision: body.revision });
+  assert.equal((await ask('/api/account/save', { ...late, replace: true })).status, 200);
+  assert.equal((await ask('/api/account/save', { ...late, data: '<script>' })).status, 400);
+
+  // The AI's limits count for the account too, but not for Pro.
+  const set = { title: 'Cells', pages: [{ pageNumber: 4, text: PAGE }], session: one.session };
+  await ask('/api/study-sets/generate', set);
+  assert.deepEqual(users.at(-1), { id: DEVICE, pro: false, account: 'test-sara' });
+  await ask('/api/study-sets/generate', { ...set, purchaseToken: 'test-plan' });
+  assert.deepEqual(users.at(-1), { id: DEVICE, pro: true });
+
+  await ask('/api/account/sign-out', { session: one.session });
+  assert.equal((await ask('/api/account/load', { session: one.session })).status, 401);
+  assert.equal((await ask('/api/account/delete', { session: two.session })).status, 200);
+  assert.equal((await ask('/api/account/save', { session: two.session, data: 'AAAA' })).status, 401);
 });
 
 test('writes for the level, skill and aim of the student', async () => {

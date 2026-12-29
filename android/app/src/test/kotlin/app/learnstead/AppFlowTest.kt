@@ -22,6 +22,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.work.testing.WorkManagerTestInitHelper
+import app.learnstead.account.Accounts
+import app.learnstead.account.GoogleIdentity
+import app.learnstead.account.GoogleSignIn
+import app.learnstead.account.PretendAccountServer
 import app.learnstead.data.PageReader
 import app.learnstead.sound.Sound
 import app.learnstead.ui.AppParts
@@ -51,15 +55,24 @@ class AppFlowTest {
     private val clock = TestClock()
     private val store = FakeStore()
     private lateinit var model: StudyViewModel
+    private lateinit var repository: app.learnstead.data.StudyRepository
+    private val online by lazy { PretendAccountServer(ui.activity.getSharedPreferences("server", 0)) }
+
+    private fun accounts() = Accounts(
+        object : GoogleSignIn { override suspend fun ask(activity: android.app.Activity, nonce: String) = GoogleIdentity("test-sara", "sara@example.com") },
+        online, repository.backup, ui.activity.getSharedPreferences("account", 0), "phone",
+    )
 
     @Before
     fun open() {
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
-        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store), PageReader(ui.activity), store)
-        ui.setContent { LearnsteadUi(model, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
+        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts())
+        newPhone.value = model
+        ui.setContent { LearnsteadUi(newPhone.value!!, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
     }
 
+    private val newPhone = androidx.compose.runtime.mutableStateOf<StudyViewModel?>(null)
     private val heard = mutableListOf<Pair<Sound, Int>>()
 
     private fun waitFor(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -101,6 +114,52 @@ class AppFlowTest {
         tap("Next")
         waitFor("aged 13 and older.")
         ui.onNodeWithText("Your age").assertIsDisplayed()
+    }
+
+    @Test
+    fun progressIsSavedAndComesBackOnANewPhone() {
+        onboard("20", "Try a sample chapter")
+        waitFor("1 of 5 done")
+        tap("Settings")
+        tap("Sign in with Google")
+        waitFor("Your progress is saved")
+        waitFor("Last saved")
+        shot("account-saved")
+
+        // A new phone has the app's first page and the same account.
+        kotlinx.coroutines.runBlocking { repository.deleteEverything() }
+        ui.activity.getSharedPreferences("account", 0).edit().clear().commit()
+        model = StudyViewModel(repository, PageReader(ui.activity), store, accounts())
+        newPhone.value = model
+        waitFor("Skip")
+        tap("Skip")
+        ui.onNodeWithText("Your age").performTextInput("21")
+        tap("Next")
+        waitFor("Used Learnstead before?")
+        shot("account-welcome")
+        tap("Sign in with Google")
+        waitFor("1 of 5 done")
+        assertEquals(21, model.study.profile.age)
+        assertEquals("Biology", model.study.subject.name)
+        assertEquals("sara@example.com", model.account!!.value.email)
+
+        // Another phone saves, and this one has changed as well.
+        kotlinx.coroutines.runBlocking {
+            online.save("test-sara", repository.backup.make()!!.data, null, replace = true)
+            repository.updateProfile { it.copy(points = 777) }
+        }
+        tap("Settings")
+        tap("Save now")
+        waitFor("Which progress do you want to keep?")
+        tap("Keep what is on this phone")
+        waitUntilGone("Which progress do you want to keep?")
+        assertEquals(777, model.study.profile.points)
+        tap("Delete everything")
+        waitFor("and your saved progress from your account")
+        tap("Delete")
+        waitFor("Know what to study today")
+        assertEquals(null, model.account!!.value.email)
+        assertEquals(null, kotlinx.coroutines.runBlocking { online.load("test-sara", null) })
     }
 
     @Test
@@ -146,6 +205,8 @@ class AppFlowTest {
         waitFor("Fix your mistakes")
 
         // Later tips come one at a time.
+        waitFor("You have made progress")
+        tap("Got it")
         waitFor("Plan shows what comes next")
         tap("See plan")
         waitFor("Readiness combines")

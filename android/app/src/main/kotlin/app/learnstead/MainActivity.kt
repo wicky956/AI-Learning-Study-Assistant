@@ -7,13 +7,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.learnstead.account.SaveWorker
 import app.learnstead.ui.LearnsteadUi
 import app.learnstead.ui.StudyViewModel
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LearnsteadApp
     private val model: StudyViewModel by viewModels {
-        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store) } }
+        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store, app.accounts) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,5 +27,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refresh()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (app.accounts?.session != null) SaveWorker.schedule(this)
     }
 }

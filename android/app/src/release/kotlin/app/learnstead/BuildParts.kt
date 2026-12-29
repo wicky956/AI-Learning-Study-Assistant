@@ -2,6 +2,9 @@ package app.learnstead
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import app.learnstead.account.AccountServer
+import app.learnstead.account.GoogleSignIn
+import app.learnstead.account.PlaySignIn
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.StudyServices
@@ -16,6 +19,11 @@ class BuildParts(context: Context, scope: CoroutineScope) {
     val store: Store = PlayStore(context, scope)
 
     fun services(server: ServerServices): StudyServices = server
+    fun accountServer(server: ServerServices): AccountServer = server
+
+    /** Null hides everything about saving progress. */
+    val googleSignIn: GoogleSignIn? =
+        if (BuildConfig.GOOGLE_CLIENT_ID.isEmpty() || BuildConfig.SERVER_URL.isEmpty()) null else PlaySignIn(BuildConfig.GOOGLE_CLIENT_ID)
 
     @Composable
     @Suppress("UNUSED_PARAMETER") // The debug build uses them.

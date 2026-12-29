@@ -3,6 +3,7 @@ package app.learnstead.ui
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
 import app.learnstead.core.StudyRules
 import app.learnstead.data.Profile
@@ -69,6 +71,7 @@ private enum class Welcome { TODAY, MATERIAL, READY, AGE, SUBJECT, SKILL, EXAM, 
 @Composable
 fun WelcomeScreen(model: StudyViewModel) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var at by rememberSaveable { mutableStateOf(Welcome.TODAY) }
     var forward by rememberSaveable { mutableStateOf(true) }
     var subject by rememberSaveable { mutableStateOf("") }
@@ -173,6 +176,7 @@ fun WelcomeScreen(model: StudyViewModel) {
                         )
                         LevelChoice(learner) { learner = it }
                         Hint("Your material is written for this level.")
+                        model.account?.let { BringBackPanel(it.collectAsStateWithLifecycle().value) { activity?.let { model.signIn(it, age.toInt()) } } }
                     }
                     Welcome.SKILL -> {
                         PaceSays("How well do you know it already? A good guess is enough, your first quiz will correct it.")

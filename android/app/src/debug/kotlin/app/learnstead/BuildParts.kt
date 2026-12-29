@@ -9,6 +9,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.learnstead.account.AccountServer
+import app.learnstead.account.GoogleSignIn
+import app.learnstead.account.PlaySignIn
+import app.learnstead.account.PretendAccountServer
+import app.learnstead.account.TestSignIn
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.StudyServices
@@ -40,6 +45,11 @@ class BuildParts(context: Context, @Suppress("UNUSED_PARAMETER") scope: Coroutin
     val store = TestStore(saved)
 
     fun services(server: ServerServices): StudyServices = if (BuildConfig.SERVER_URL.isEmpty()) PretendAi() else server
+
+    fun accountServer(server: ServerServices): AccountServer = if (BuildConfig.SERVER_URL.isEmpty()) PretendAccountServer(saved) else server
+
+    /** Without a client ID a window for a made-up name stands in for Google. */
+    val googleSignIn: GoogleSignIn? = if (BuildConfig.GOOGLE_CLIENT_ID.isEmpty()) TestSignIn() else PlaySignIn(BuildConfig.GOOGLE_CLIENT_ID)
 
     @Composable
     fun TestPanel(repository: StudyRepository, onTimeChanged: () -> Unit) = Panel {

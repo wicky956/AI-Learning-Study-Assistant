@@ -54,6 +54,9 @@ fun SettingsScreen(
     onUpgrade: () -> Unit,
     export: suspend () -> String,
     onDeleteAll: () -> Unit,
+    /** The panel for saving progress with a Google account. */
+    accountPanel: @Composable () -> Unit,
+    signedIn: Boolean,
     testPanel: @Composable () -> Unit,
 ) = TabPage("Settings") {
     val context = LocalContext.current
@@ -115,9 +118,11 @@ fun SettingsScreen(
         )
         SecondButton(if (isPro) "Your plan" else "See Pro", onClick = onUpgrade)
     }
+    accountPanel()
     Panel {
         PanelHead(
-            "Your data", "Your sets and results are kept on this phone, and in your Google backup if you use one.", Kind.TUTOR, R.drawable.ic_data,
+            "Your data",
+            if (signedIn) "Your sets and results are kept on this phone and saved in your account." else "Your sets and results are kept on this phone, and in your Google backup if you use one.", Kind.TUTOR, R.drawable.ic_data,
         )
         SecondButton("Export my data") { save.launch("learnstead-export.json") }
         TextButton({ delete = true }) { Text("Delete everything", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
@@ -147,7 +152,8 @@ fun SettingsScreen(
     }
     if (delete) {
         ConfirmDialog(
-            "Delete everything?", "All sets, progress and settings will be removed from this phone. This can't be undone.",
+            "Delete everything?",
+            "All sets, progress and settings will be removed from this phone" + (if (signedIn) ", and your saved progress from your account" else "") + ". This can't be undone.",
             "Delete", onDeleteAll,
         ) { delete = false }
     }

@@ -716,6 +716,8 @@ class StudyRepository(
         return JSONObject().put("exportedAt", clock.instant().toString()).put("results", JSONArray(results)).put("studySets", JSONArray(sets)).toString(2)
     }
 
+    val backup = Backup(db)
+
     suspend fun deleteEverything() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
     companion object {

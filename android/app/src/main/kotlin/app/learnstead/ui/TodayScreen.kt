@@ -47,6 +47,8 @@ fun TodayScreen(
     onPlan: () -> Unit,
     onMistakes: (MistakeTopic) -> Unit,
     onPath: () -> Unit,
+    /** Null when the student is signed in already, or cannot sign in. */
+    onSave: (() -> Unit)?,
     ads: Ads?,
 ) = TabPage(
     "Today",
@@ -104,7 +106,7 @@ fun TodayScreen(
         }
     }
 
-    if (!guided) TodayTip(state, onPlan, onRewards, onPracticeExam, onPath)
+    if (!guided) TodayTip(state, onPlan, onRewards, onPracticeExam, onPath, onSave)
 
     Panel {
         val due = state.dueCards.size

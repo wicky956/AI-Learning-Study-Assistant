@@ -1,13 +1,15 @@
-import { ConditionalCheckFailedException, type DynamoDBClient, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
+import { ConditionalCheckFailedException, type DynamoDBClient, GetItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { UserError } from './errors.ts';
 
-/** `paths` are topic lists, `topics` are lessons the AI writes, and `extras` are short lessons about mistakes. */
-export type Kind = 'sets' | 'replies' | 'exams' | 'reports' | 'paths' | 'tests' | 'topics' | 'extras';
+/** `paths` are topic lists, `topics` are lessons the AI writes, `extras` are short lessons about mistakes, and `saves` are saves of the progress. */
+export type Kind = 'sets' | 'replies' | 'exams' | 'reports' | 'paths' | 'tests' | 'topics' | 'extras' | 'saves';
 
 export interface User {
   /** The phone, or the purchase for Pro, so that Pro limits hold across the student's phones. */
   id: string;
   pro: boolean;
+  /** The Google account of a free user who signed in. Every use counts for it as well. */
+  account?: string;
 }
 
 export interface Limits {
@@ -18,13 +20,15 @@ export interface Limits {
   reserve(kind: Kind, user: User): Promise<() => Promise<void>>;
   /** Adds the replies earned with a rewarded ad. Works once a day for each phone. */
   addBonusReplies(user: User): Promise<void>;
+  /** What a phone has used so far also counts for the account that signs in on it. */
+  link(phone: string, account: string): Promise<void>;
 }
 
 /** Most uses by all phones together in one day. They cap the AI bill. */
 export type DailyTotals = Record<Kind, number>;
 
-const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0 };
-const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30 };
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0, saves: 1500 };
+const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30, saves: 1500 };
 const NAMES: Record<Kind, string> = {
   sets: 'study sets',
   replies: 'tutor replies',
@@ -34,6 +38,7 @@ const NAMES: Record<Kind, string> = {
   tests: 'start tests',
   topics: 'AI lessons',
   extras: 'extra lessons',
+  saves: 'saves',
 };
 /** What free users get once and not each month, with the name of one. */
 const SAMPLES: Partial<Record<Kind, string>> = { exams: 'practice exam', paths: 'topic list', topics: 'AI lesson' };
@@ -65,6 +70,25 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
     }
   }
 
+  /** Sets a count, unless it is higher already. */
+  async function raise(id: string, used: string, expiresAt: number): Promise<void> {
+    try {
+      await db.send(
+        new UpdateItemCommand({
+          TableName: table,
+          Key: { id: { S: id } },
+          UpdateExpression: 'SET used = :used, expiresAt = :expiresAt',
+          ConditionExpression: 'attribute_not_exists(used) OR used < :used',
+          ExpressionAttributeValues: { ':used': { N: used }, ':expiresAt': { N: String(expiresAt) } },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
+  }
+
+  const owners = (user: User) => (user.account ? [user.id, user.account] : [user.id]);
+
   function period(kind: Kind, user: User) {
     const today = now();
     if (SAMPLES[kind] && !user.pro) return { name: 'sample', expiresAt: today.getTime() / 1000 + 400 * DAY_SECONDS };
@@ -76,16 +100,24 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
     async reserve(kind, user) {
       const { name, expiresAt, nextMonth } = period(kind, user);
       const seconds = Math.floor(expiresAt);
-      const own = `${name}_${kind}_${user.id}`;
+      const all = owners(user).map((id) => `${name}_${kind}_${id}`);
       const limit = (user.pro ? PRO : FREE)[kind];
 
       if (limit === 0) throw new UserError(403, `Pro includes ${NAMES[kind]}.`);
-      if (!(await add(own, 1, limit, seconds))) {
+      const counted: string[] = [];
+      const giveBack = async () => {
+        for (const own of counted) await add(own, -1, limit, seconds);
+      };
+      for (const own of all) {
+        if (await add(own, 1, limit, seconds)) {
+          counted.push(own);
+          continue;
+        }
+        await giveBack();
         if (!nextMonth) throw new UserError(429, `You have used your free ${SAMPLES[kind]}${limit > 1 ? 's' : ''}. Pro includes ${PRO[kind]} a month.`);
         const reset = nextMonth.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
         throw new UserError(429, `You have used all ${limit} ${NAMES[kind]} for this month. You get more on ${reset}.`);
       }
-      const giveBack = async () => void (await add(own, -1, limit, seconds));
       const day = now().toISOString().slice(0, 10);
       if (!(await add(`${day}_total_${kind}`, 1, totals[kind], seconds))) {
         await giveBack();
@@ -97,11 +129,25 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
     async addBonusReplies(user) {
       const { name, expiresAt } = period('replies', user);
       const day = now().toISOString().slice(0, 10);
-      if (!(await add(`${day}_bonus_${user.id}`, 1, 1, expiresAt))) {
-        throw new UserError(429, 'You can get extra replies once a day. Try again tomorrow.');
+      for (const id of owners(user)) {
+        if (!(await add(`${day}_bonus_${id}`, 1, 1, expiresAt))) {
+          throw new UserError(429, 'You can get extra replies once a day. Try again tomorrow.');
+        }
       }
       // The count goes down, which leaves room for more replies.
-      await add(`${name}_replies_${user.id}`, -BONUS_REPLIES, 0, expiresAt);
+      for (const id of owners(user)) await add(`${name}_replies_${id}`, -BONUS_REPLIES, 0, expiresAt);
+    },
+
+    async link(phone, account) {
+      const free = { id: phone, pro: false };
+      const kinds = (Object.keys(FREE) as Kind[]).filter((kind) => FREE[kind] > 0 && kind !== 'saves' && kind !== 'reports');
+      await Promise.all(
+        kinds.map(async (kind) => {
+          const { name, expiresAt } = period(kind, free);
+          const { Item } = await db.send(new GetItemCommand({ TableName: table, Key: { id: { S: `${name}_${kind}_${phone}` } } }));
+          if (Item?.used?.N) await raise(`${name}_${kind}_${account}`, Item.used.N, Math.floor(expiresAt));
+        }),
+      );
     },
   };
 }

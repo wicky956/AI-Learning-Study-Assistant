@@ -2,6 +2,7 @@ package app.learnstead
 
 import android.app.Application
 import androidx.room.Room
+import app.learnstead.account.Accounts
 import app.learnstead.ads.AdUnits
 import app.learnstead.ads.Ads
 import app.learnstead.ads.GoogleAds
@@ -11,6 +12,7 @@ import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyDatabase
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.deviceId
+import app.learnstead.reminders.Reminders
 import app.learnstead.sound.SoundPlayer
 import app.learnstead.ui.AppParts
 import kotlinx.coroutines.CoroutineScope
@@ -29,13 +31,28 @@ class LearnsteadApp : Application() {
 
     val store by lazy { build.store }
     val pageReader by lazy { PageReader(this) }
-    val repository by lazy {
-        val server = ServerServices(
+    private val account by lazy { getSharedPreferences("account", MODE_PRIVATE) }
+    private val server by lazy {
+        ServerServices(
             BuildConfig.SERVER_URL,
             deviceId(this),
             purchaseToken = { store.pro.value?.purchaseToken },
+            session = { accounts?.session },
             integrityToken = PlayIntegrity(this, BuildConfig.CLOUD_PROJECT_NUMBER)::token,
         )
+    }
+
+    /** Null in a build that cannot sign in with Google. */
+    val accounts: Accounts? by lazy {
+        build.googleSignIn?.let { google ->
+            Accounts(google, build.accountServer(server), repository.backup, account, deviceId(this), onRestored = {
+                // The permission for reminders does not come along to a new phone.
+                if (!Reminders.canNotify(this)) repository.updateProfile { it.copy(reminderOn = false) }
+                repository.startDay()
+            })
+        }
+    }
+    val repository by lazy {
         StudyRepository(
             db = Room.databaseBuilder(this, StudyDatabase::class.java, "study.db")
                 // Version 1 was only in the first test build.

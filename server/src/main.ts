@@ -1,6 +1,8 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import { S3Client } from '@aws-sdk/client-s3';
 import { JWT } from 'google-auth-library';
+import { awsAccounts, type CheckSignIn, googleSignIn, noSignIn, testSignIn } from './accounts.ts';
 import { openAi } from './ai.ts';
 import { type App, createApp } from './app.ts';
 import { type CheckIntegrity, playIntegrity } from './integrity.ts';
@@ -62,6 +64,13 @@ async function playChecks(): Promise<{ checkIntegrity: CheckIntegrity; findUser:
   };
 }
 
+/** Without a client ID nobody can sign in, and everything else still works. */
+function signInCheck(): CheckSignIn {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const google = clientId ? googleSignIn(clientId) : undefined;
+  return process.env.ALLOW_TEST_BUILDS === 'true' ? testSignIn(google) : (google ?? noSignIn);
+}
+
 async function start(): Promise<App> {
   const db = new DynamoDBClient();
   const totals = {
@@ -73,6 +82,7 @@ async function start(): Promise<App> {
     tests: count('PATHS_PER_DAY'),
     topics: count('TOPICS_PER_DAY'),
     extras: count('TOPICS_PER_DAY'),
+    saves: 20_000,
   };
   return createApp({
     ai: openAi({
@@ -80,6 +90,8 @@ async function start(): Promise<App> {
       model: setting('OPENAI_MODEL'),
       deepModel: setting('OPENAI_DEEP_MODEL'),
     }),
+    accounts: awsAccounts(db, setting('ACCOUNTS_TABLE'), new S3Client(), setting('PROGRESS_BUCKET')),
+    checkSignIn: signInCheck(),
     limits: dynamoLimits(db, setting('USAGE_TABLE'), totals),
     saveReport: dynamoReports(db, setting('REPORTS_TABLE')),
     contactEmail: setting('CONTACT_EMAIL'),

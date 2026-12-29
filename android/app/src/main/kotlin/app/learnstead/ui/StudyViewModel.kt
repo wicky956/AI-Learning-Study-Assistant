@@ -1,8 +1,11 @@
 package app.learnstead.ui
 
+import android.app.Activity
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.learnstead.account.AccountState
+import app.learnstead.account.Accounts
 import app.learnstead.core.Learner
 import app.learnstead.core.Material
 import app.learnstead.core.PathStep
@@ -209,6 +212,8 @@ class StudyViewModel(
     private val repository: StudyRepository,
     private val pageReader: PageReader,
     private val store: Store,
+    /** Null when this build cannot sign in with Google. */
+    private val accounts: Accounts? = null,
 ) : ViewModel() {
     val today: LocalDate get() = repository.today()
     private val now = MutableStateFlow(repository.clock.instant())
@@ -254,6 +259,7 @@ class StudyViewModel(
         viewModelScope.launch {
             repository.startDay()
             val state = screen.first { it != Screen.Loading } as? Screen.Ready ?: return@launch
+            launch { accounts?.check(state.study.profile.age) }
             val daysLeft = state.study.daysLeft ?: return@launch
             // A student who has only just started should see the app first.
             val subject = state.study.subject
@@ -309,6 +315,21 @@ class StudyViewModel(
 
     fun selectSubject(id: String) = viewModelScope.launch { repository.selectSubject(id) }
     fun deleteSubject(id: String) = viewModelScope.launch { repository.deleteSubject(id) }
+
+    // Saved progress
+
+    val account: StateFlow<AccountState>? = accounts?.state
+
+    /** With an [age] in the welcome steps, before there is a profile. */
+    fun signIn(activity: Activity, age: Int? = null) = viewModelScope.launch { accounts?.signIn(activity, age) }
+    fun saveNow() = viewModelScope.launch { accounts?.saveNow() }
+    fun signOut(activity: Activity) = viewModelScope.launch { accounts?.signOut(activity) }
+    fun deleteSavedProgress() = viewModelScope.launch { accounts?.delete() }
+
+    fun chooseProgress(useSaved: Boolean) = viewModelScope.launch {
+        val age = (screen.value as? Screen.Ready)?.study?.profile?.age ?: return@launch
+        accounts?.choose(useSaved, age)
+    }
 
     // Flashcards
 
@@ -469,7 +490,8 @@ class StudyViewModel(
     fun recordExam(result: String, readiness: Int, nextExam: LocalDate?) =
         viewModelScope.launch { repository.recordExam(result, readiness, nextExam) }
 
-    fun deleteEverything() = viewModelScope.launch { repository.deleteEverything() }
+    /** The saved progress goes first. When that fails, nothing is deleted. */
+    fun deleteEverything() = viewModelScope.launch { if (accounts?.delete() != false) repository.deleteEverything() }
     fun reportLesson(set: FullSet, page: Page) = repository.reportLesson(set.set.title, page)
     suspend fun exportJson() = repository.exportJson()
 }

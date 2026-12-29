@@ -1,11 +1,15 @@
 package app.learnstead.data
 
+import app.learnstead.account.AccountServer
+import app.learnstead.account.SavedProgress
+import app.learnstead.account.SignedIn
 import app.learnstead.core.Learner
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -13,7 +17,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** A message that can be shown to the student as it is. */
-class StudyException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class StudyException(message: String, cause: Throwable? = null, /** The server's answer, when there was one. */ val status: Int? = null) : Exception(message, cause)
 
 enum class TutorMode { GUIDE, SIMPLER, EXAMPLE, QUIZ, MISTAKES }
 
@@ -77,8 +81,10 @@ class ServerServices(
     private val serverUrl: String,
     private val deviceId: String,
     private val purchaseToken: () -> String?,
+    /** The account, when the student signed in to save progress. */
+    private val session: () -> String? = { null },
     private val integrityToken: suspend (requestHash: String) -> String?,
-) : StudyServices {
+) : StudyServices, AccountServer {
 
     override suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner): StudySetContent =
         StudySetContent.parse(post("study-sets/generate", material(title, pages, learner)), pages)
@@ -142,6 +148,29 @@ class ServerServices(
         post("reports", JSONObject().put("kind", kind.name.lowercase()).put("text", text).put("sourcePage", sourcePage))
     }
 
+    override suspend fun signIn(idToken: String): SignedIn {
+        val answer = post("account/sign-in", JSONObject().put("idToken", idToken))
+        return SignedIn(answer.getString("session"), answer.optJSONObject("saved")?.let { Instant.parse(it.getString("savedAt")) })
+    }
+
+    override suspend fun save(session: String, data: String, base: String?, replace: Boolean): String =
+        account("save", JSONObject().put("session", session).put("data", data).put("base", base).put("replace", replace)).getString("revision")
+
+    override suspend fun load(session: String, base: String?): SavedProgress? =
+        account("load", JSONObject().put("session", session).put("base", base)).takeIf { it.has("revision") }
+            ?.let { SavedProgress(it.getString("revision"), if (it.has("data")) it.getString("data") else null) }
+
+    override suspend fun signOut(session: String) {
+        account("sign-out", JSONObject().put("session", session))
+    }
+
+    override suspend fun delete(session: String) {
+        account("delete", JSONObject().put("session", session))
+    }
+
+    /** The session itself proves who asks, so these go without a new proof from Google Play. */
+    private suspend fun account(path: String, request: JSONObject) = request(path = "account/$path", request.toString().toByteArray(), proof = false)
+
     private fun material(title: String, pages: List<SourcePage>, learner: Learner) =
         JSONObject().put("title", title).put("learner", toJson(learner)).put("pages", toJson(pages))
 
@@ -151,12 +180,14 @@ class ServerServices(
     private fun toJson(pages: List<SourcePage>) =
         JSONArray(pages.map { JSONObject().put("pageNumber", it.pageNumber).put("text", it.text) })
 
-    private suspend fun post(path: String, request: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun post(path: String, request: JSONObject): JSONObject =
+        request(path, request.put("deviceId", deviceId).put("purchaseToken", purchaseToken()).put("session", session()).toString().toByteArray(), proof = true)
+
+    private suspend fun request(path: String, body: ByteArray, proof: Boolean): JSONObject = withContext(Dispatchers.IO) {
         if (serverUrl.isEmpty()) {
             throw StudyException("This needs the Learnstead server, which isn't set up in this build. You can study the sample chapter.")
         }
-        val body = request.put("deviceId", deviceId).put("purchaseToken", purchaseToken()).toString().toByteArray()
-        val token = integrityToken(Digests.requestHash(body))
+        val token = if (proof) integrityToken(Digests.requestHash(body)) else null
         try {
             send("$serverUrl/api/$path", body, token)
         } catch (e: IOException) {
@@ -180,7 +211,7 @@ class ServerServices(
             val text = (if (ok) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (!ok) {
                 val message = runCatching { JSONObject(text).optString("error") }.getOrNull()
-                throw StudyException(message?.takeIf { it.isNotBlank() } ?: "Something went wrong on the server. Try again.")
+                throw StudyException(message?.takeIf { it.isNotBlank() } ?: "Something went wrong on the server. Try again.", status = connection.responseCode)
             }
             return JSONObject(text)
         } finally {

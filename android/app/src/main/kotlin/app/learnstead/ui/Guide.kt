@@ -57,6 +57,7 @@ enum class Tip(val text: String) {
     PATH_NEW("Some topics have no material yet? The AI can plan your whole course and write the lessons. The first topic is free."),
     PLAN("Your first day is done. Plan shows what comes next, day by day, and how ready you are."),
     READINESS("Readiness combines your cards, quizzes and topics. It grows when you study a little every day."),
+    SAVE("You have made progress. Sign in with Google to save it, and get everything back if you change your phone."),
     REWARDS("Each day with a finished plan makes your streak longer. Points open new colors, and every subject has its own badges."),
     EXAM("You have enough material for a practice exam. It has a timer and no hints, like the real one."),
     ;
@@ -99,10 +100,11 @@ fun TipCard(tip: Tip, stays: Boolean = false, action: String? = null, onAction: 
 
 /** The tip for Today. There is one at a time, and only after the first steps. */
 @Composable
-fun TodayTip(state: StudyState, onPlan: () -> Unit, onRewards: () -> Unit, onExam: () -> Unit, onPath: () -> Unit) {
+fun TodayTip(state: StudyState, onPlan: () -> Unit, onRewards: () -> Unit, onExam: () -> Unit, onPath: () -> Unit, onSave: (() -> Unit)?) {
     val tips = LocalTips.current
     val dayDone = state.data.days.any { it.finished }
     when {
+        dayDone && onSave != null && tips.isNew(Tip.SAVE) -> TipCard(Tip.SAVE, stays = true, "Save my progress", onSave)
         dayDone && tips.isNew(Tip.PLAN) -> TipCard(Tip.PLAN, stays = true, "See plan", onPlan)
         dayDone && tips.isNew(Tip.REWARDS) -> TipCard(Tip.REWARDS, stays = true, "See rewards", onRewards)
         dayDone && state.path.isEmpty() && state.pathsLeft > 0 && tips.isNew(Tip.PATH_NEW) -> TipCard(Tip.PATH_NEW, stays = true, "See how", onPath)
@@ -183,6 +185,7 @@ private val HelpTopics = listOf(
     ),
     "See your progress" to listOf(
         HelpTopic("Rating and badges", "Each subject has a rating out of 5 from your last 10 results, and badges from Bronze to Diamond. You can share them as a picture without your name.", Kind.CARDS, R.drawable.ic_trophy),
+        HelpTopic("Save your progress", "Sign in with Google in Settings. Learnstead then saves your subjects, sets and results each time you leave the app. On a new phone, sign in with the same account to get everything back.", Kind.QUIZ, R.drawable.ic_data),
         HelpTopic("Sounds", "Short sounds mark answers, finished steps and new badges. Practice exams stay quiet. You can turn sounds and vibration off in Settings.", Kind.TUTOR, R.drawable.ic_settings),
         HelpTopic("Streak and points", "Finish your plan every day to keep your streak. One rest day a week is fine. Points open new app colors.", Kind.STREAK),
     ),

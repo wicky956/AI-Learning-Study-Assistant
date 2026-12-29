@@ -14,6 +14,25 @@ const MAX_TOPICS = 40;
 export interface Sender {
   deviceId: string;
   purchaseToken?: string;
+  /** Sent when the student signed in to save progress. */
+  session?: string;
+}
+
+/** Sent by a signed-in phone about its saved progress. */
+export interface Session {
+  session: string;
+  /** The save that the phone has. */
+  base?: string;
+}
+
+export interface SaveRequest extends Session {
+  data: string;
+  /** The student chose this phone's progress over the saved one. */
+  replace: boolean;
+}
+
+export interface SignInRequest extends Sender {
+  idToken: string;
 }
 
 export const LEVELS = ['school', 'college', 'university', 'masters'] as const;
@@ -113,7 +132,11 @@ function sender(json: any): Sender {
   if (typeof json.deviceId !== 'string' || !/^[0-9a-f]{64}$/.test(json.deviceId)) {
     throw new UserError(400, 'Please update the app and try again.');
   }
-  return { deviceId: json.deviceId, purchaseToken: shortText(json.purchaseToken, 2000) || undefined };
+  return {
+    deviceId: json.deviceId,
+    purchaseToken: shortText(json.purchaseToken, 2000) || undefined,
+    session: shortText(json.session, 200) || undefined,
+  };
 }
 
 /** The first app versions send no learner. They get material that suits everyone from 13. */
@@ -168,6 +191,25 @@ function material(body: string, mostPages: number, fewestCharacters: number): Ma
     throw new UserError(422, 'There is too little text to study. Add more material.');
   }
   return request;
+}
+
+export function parseSignIn(body: string): SignInRequest {
+  const json = parse(body);
+  const idToken = shortText(json.idToken, 5000);
+  if (!idToken) throw new UserError(400, 'The app sent a request the server could not read.');
+  return { ...sender(json), idToken };
+}
+
+const session = (json: any): Session => ({ session: shortText(json.session, 200), base: shortText(json.base, 100) || undefined });
+
+export const parseSession = (body: string): Session => session(parse(body));
+
+export function parseSave(body: string): SaveRequest {
+  const json = parse(body);
+  if (typeof json.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(json.data)) {
+    throw new UserError(400, 'The app sent progress the server could not read.');
+  }
+  return { ...session(json), data: json.data, replace: json.replace === true };
 }
 
 export const parseSender = (body: string): Sender => sender(parse(body));

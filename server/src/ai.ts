@@ -138,7 +138,7 @@ const KNOWN_FACTS = `State only facts that are well established and that you are
 Never invent sources, and never write that something was in an exam.`;
 
 const TOPIC_AIMS: Record<Learner['aim'], string> = {
-  pass: 'The student wants to pass. List only the 8 to 14 topics that matter most in exams, and leave out the rest.',
+  pass: 'The student wants to pass. List 8 to 14 topics that together cover every main area of the course at a basic level. Leave out only the hardest details.',
   top_grade: 'The student wants a top grade. List the whole course in 12 to 25 topics, with the harder ones too.',
 };
 
@@ -146,7 +146,7 @@ const topicInstructions = (learner: Learner) => `You plan courses for students a
 ${COURSE_DATA}
 The list is for ${LEVEL_RULES[learner.level]}
 ${TOPIC_AIMS[learner.aim]}
-With a syllabus, use only its topics, in its order. It can be the text of a photographed contents page: ignore page numbers, exercises and other parts that are not topics, correct misread words, and join short sections that belong together. Without one, list what such a course usually covers. Do not claim to know the official syllabus of an exam board.
+With a syllabus, use only its topics, in its order. It can be the text of a photographed contents page: ignore page numbers, exercises and other parts that are not topics, correct misread words, and join short sections that belong together. Without one, first go through every main area that courses with this name and level usually teach, also the ones that are easy to forget, and make sure that each of them is in the list. When there are too many, join related areas in one topic and name them all in its title or summary. Never leave an area out to keep the list short. Do not claim to know the official syllabus of an exam board.
 Each topic fits one lesson of about 15 minutes. Put topics that others build on first.
 title has at most 8 words and no number. summary says in one sentence what the student will be able to do.
 problem is "none" in most cases. It is "needs_own_material" when a correct lesson would depend on recent news, current law, prices or texts that only the student's class has.

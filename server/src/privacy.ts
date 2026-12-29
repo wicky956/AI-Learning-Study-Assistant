@@ -14,17 +14,21 @@ h1, h2 { line-height: 1.25; }
 </head>
 <body>
 <h1>Learnstead privacy policy</h1>
-<p>Learnstead is a study app for people aged 13 and older. It has no accounts and does not ask for your name.</p>
+<p>Learnstead is a study app for people aged 13 and older. You can use it without an account. Signing in with Google is your choice, and only saves your progress.</p>
 
 <h2>What stays on your phone</h2>
 <p>Your files, photos, notes, flashcards, answers, results, age and exam dates are kept on your phone. If you use Android backup, Google keeps a copy in your Google account so that you can restore it on a new phone. You can delete everything in the app under Settings.</p>
 
+<h2>If you sign in to save your progress</h2>
+<p>Your subjects, exam dates, study sets with the text of their pages, tutor chats, answers, results and settings are sent to our server and stored there encrypted, so that you can get them back on another phone. Your age and your original files and photos stay on your phone. Google tells us your account number and email address. We store both only as codes, and we do not store your name or picture. We use the saved progress for nothing else. It is deleted when you delete it, or two years after your last save.</p>
+<p id="delete">To delete it, open Settings in the app and choose "Delete saved progress". If you no longer have the app, write to <a href="mailto:${contactEmail}">${contactEmail}</a> from the email address of your Google account, and we delete it within 30 days.</p>
+
 <h2>What is sent to make study material</h2>
-<p>When you make a study set or a practice exam, the text of the pages you chose is sent to our server and to OpenAI, which writes the material. For the AI Study Path, your subject, exam board, syllabus, topic list, wrong answers and short passages from your own material about a topic are sent, and the AI writes the lessons. When you ask the tutor, your question, the last messages of the chat and short passages from your material are sent the same way, together with up to four quiz questions about them that you answered wrong, so that the tutor can explain exactly those. Your study level, skill and aim in the subject go along, so that the material fits you. We do not store this text on our server. OpenAI does not use it to train its models and may keep it for up to 30 days to detect abuse. Please do not put personal details in your material or questions.</p>
+<p>When you make a study set or a practice exam, the text of the pages you chose is sent to our server and to OpenAI, which writes the material. For the AI Study Path, your subject, exam board, syllabus, topic list, wrong answers and short passages from your own material about a topic are sent, and the AI writes the lessons. When you ask the tutor, your question, the last messages of the chat and short passages from your material are sent the same way, together with up to four quiz questions about them that you answered wrong, so that the tutor can explain exactly those. Your study level, skill and aim in the subject go along, so that the material fits you. We do not store this text on our server, unless you signed in to save your progress. OpenAI does not use it to train its models and may keep it for up to 30 days to detect abuse. Please do not put personal details in your material or questions.</p>
 
 <h2>What our server keeps</h2>
 <ul>
-<li>A coded number for your phone, or for your purchase, with how many sets, exams and replies you used. It is deleted within 14 months.</li>
+<li>A coded number for your phone, for your purchase and for the account you signed in with, with how many sets, exams and replies you used. It is deleted within 14 months.</li>
 <li>Questions and tutor replies that you report, without anything that names you. They are deleted after 12 months.</li>
 </ul>
 
