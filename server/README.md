@@ -20,6 +20,8 @@ At the end it prints the server's address. Put it in `learnstead.testServerUrl` 
 
 Run `./setup.sh` again to update the server or change the key.
 
+Run `./reset-limits.sh` to set all counts of the test server back to zero, so that testing can go on.
+
 To change another setting, run the `sam deploy` command from `setup.sh` with the new values. The app needs no update.
 
 ## Before the public launch

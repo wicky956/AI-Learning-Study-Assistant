@@ -71,8 +71,16 @@ class BuildParts(context: Context, @Suppress("UNUSED_PARAMETER") scope: Coroutin
             onTimeChanged()
         }
         if (days > 0) Hint("The app is ${count(days, "day")} ahead.")
-        SecondButton("Reset monthly limits") {
-            scope.launch { repository.updateProfile { it.copy(usageMonth = "", sampleExamUsed = false, bonusDay = null, promptsSeen = emptyList()) } }
+        SecondButton("Reset the limits on this phone") {
+            scope.launch {
+                repository.updateProfile {
+                    it.copy(
+                        usageMonth = "", sampleExamUsed = false, bonusDay = null, promptsSeen = emptyList(),
+                        freePathUsed = false, secondFreePathUsed = false, freeTopicUsed = false,
+                    )
+                }
+            }
         }
+        if (BuildConfig.SERVER_URL.isNotEmpty()) Hint("The server counts too. Run reset-limits.sh there as well.")
     }
 }
