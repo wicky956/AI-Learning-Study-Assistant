@@ -53,6 +53,8 @@ enum class Tip(val text: String) {
     WRONG_ANSWER("Still not clear? \"Ask the tutor\" explains this question from your own page."),
     TUTOR("Ask in your own words. Under a reply you can ask for a simpler one, an example or a small test."),
     MISTAKES("The tutor knows which quiz questions you missed. It explains them, and then you try them again. A right answer takes a question off the list."),
+    PATH("Start one topic at a time. The AI writes its lesson then, and your cards, quizzes and practice exams use it. You can add or remove topics below."),
+    PATH_NEW("Some topics have no material yet? The AI can plan your whole course and write the lessons. The first topic is free."),
     PLAN("Your first day is done. Plan shows what comes next, day by day, and how ready you are."),
     READINESS("Readiness combines your cards, quizzes and topics. It grows when you study a little every day."),
     REWARDS("Each day with a finished plan makes your streak longer. Points open new colors, and every subject has its own badges."),
@@ -97,19 +99,20 @@ fun TipCard(tip: Tip, stays: Boolean = false, action: String? = null, onAction: 
 
 /** The tip for Today. There is one at a time, and only after the first steps. */
 @Composable
-fun TodayTip(state: StudyState, onPlan: () -> Unit, onRewards: () -> Unit, onExam: () -> Unit) {
+fun TodayTip(state: StudyState, onPlan: () -> Unit, onRewards: () -> Unit, onExam: () -> Unit, onPath: () -> Unit) {
     val tips = LocalTips.current
     val dayDone = state.data.days.any { it.finished }
     when {
         dayDone && tips.isNew(Tip.PLAN) -> TipCard(Tip.PLAN, stays = true, "See plan", onPlan)
         dayDone && tips.isNew(Tip.REWARDS) -> TipCard(Tip.REWARDS, stays = true, "See rewards", onRewards)
+        dayDone && state.path.isEmpty() && state.pathsLeft > 0 && tips.isNew(Tip.PATH_NEW) -> TipCard(Tip.PATH_NEW, stays = true, "See how", onPath)
         state.canMakeExam && tips.isNew(Tip.EXAM) -> TipCard(Tip.EXAM, stays = true, "Practice exam", onExam)
     }
 }
 
 /** The checklist of the first session. The next step is open and leads to the feature. */
 @Composable
-fun FirstSteps(state: StudyState, onStep: (FirstStep) -> Unit, onSample: () -> Unit) = Panel {
+fun FirstSteps(state: StudyState, onStep: (FirstStep) -> Unit, onSample: () -> Unit, onPath: () -> Unit) = Panel {
     val done = state.stepsDone
     val next = FirstStep.entries.firstOrNull { it !in done }
     val close = LocalTips.current.markSeen
@@ -152,7 +155,10 @@ fun FirstSteps(state: StudyState, onStep: (FirstStep) -> Unit, onSample: () -> U
         }
         if (step == next) {
             MainButton(step.button, shine = true) { onStep(step) }
-            if (step == FirstStep.MATERIAL) SecondButton("Try a sample chapter", onClick = onSample)
+            if (step == FirstStep.MATERIAL) {
+                SecondButton("No material? Let the AI write it", onClick = onPath)
+                TextButton(onSample) { Text("Try a sample chapter") }
+            }
         }
     }
     if (next != FirstStep.MATERIAL) TextButton({ close(Guide.STEPS_CLOSED) }) { Text("Hide these steps") }
@@ -163,6 +169,7 @@ private class HelpTopic(val title: String, val text: String, val kind: Kind, @pa
 private val HelpTopics = listOf(
     "Study every day" to listOf(
         HelpTopic("Material", "Add a PDF, photos of pages or typed notes. The app writes short notes, flashcards and questions from it. Every item names its page, so you can check it.", Kind.STREAK, R.drawable.ic_pdf),
+        HelpTopic("AI Study Path", "No material? The AI lists the topics of your course for your level and aim, and writes a lesson for each topic you start. Cards, quizzes, exams and the tutor then use it. The lessons are checked by AI, but they can still be wrong.", Kind.TUTOR, R.drawable.ic_spark),
         HelpTopic("Step by step notes", "Open a set in Library and read one point at a time. Say each note in your own words before you go on.", Kind.TUTOR, R.drawable.ic_notes),
         HelpTopic("Flashcards", "Say the answer first, then turn the card. Each card comes back shortly before you would forget it.", Kind.CARDS),
         HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. The ones you missed come back in the next quiz.", Kind.QUIZ),
@@ -181,8 +188,8 @@ private val HelpTopics = listOf(
     "Free and Pro" to listOf(
         HelpTopic(
             "What is included",
-            "Free: ${Use.SETS.free} study sets and ${Use.REPLIES.free} tutor replies a month, one practice exam and one subject, with ads. " +
-                "Pro: ${Use.SETS.pro} sets, ${Use.REPLIES.pro} replies and ${Use.EXAMS.pro} exams a month, more subjects, a personal plan and no ads.",
+            "Free: ${Use.SETS.free} study sets and ${Use.REPLIES.free} tutor replies a month, one practice exam, one subject and the first topic of an AI Study Path, with ads. " +
+                "Pro: ${Use.SETS.pro} sets, ${Use.REPLIES.pro} replies and ${Use.EXAMS.pro} exams a month, ${Use.TOPICS.pro} AI topics a month with a start test and extra lessons, more subjects, a personal plan and no ads.",
             Kind.CARDS, R.drawable.ic_premium,
         ),
     ),

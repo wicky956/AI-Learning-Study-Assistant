@@ -50,6 +50,7 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
         }
     }
     Panel {
+        Feature(R.drawable.ic_spark, Kind.TUTOR, "AI Study Path: ${Use.TOPICS.pro} topics a month with lessons for your level and aim, a start test, and extra lessons about your mistakes")
         Feature(R.drawable.ic_cards, Kind.CARDS, "${Use.SETS.pro} study sets a month instead of ${Use.SETS.free}")
         Feature(R.drawable.ic_tutor, Kind.TUTOR, "${Use.REPLIES.pro} tutor replies a month instead of ${Use.REPLIES.free}")
         Feature(R.drawable.ic_spark, Kind.STREAK, "Deeper answers from a stronger AI model")

@@ -28,6 +28,14 @@ Parameters:
   RepliesPerDay:
     Type: Number
     Default: 1000
+  PathsPerDay:
+    Type: Number
+    Default: 50
+    Description: Topic lists of the AI Study Path, and the same number of start tests
+  TopicsPerDay:
+    Type: Number
+    Default: 100
+    Description: Lessons written by the AI, and the same number of extra lessons
   OpenAiModel:
     Type: String
     Default: gpt-6-luna
@@ -66,6 +74,8 @@ Resources:
           SETS_PER_DAY: !Ref SetsPerDay
           EXAMS_PER_DAY: !Ref ExamsPerDay
           REPLIES_PER_DAY: !Ref RepliesPerDay
+          PATHS_PER_DAY: !Ref PathsPerDay
+          TOPICS_PER_DAY: !Ref TopicsPerDay
           CONTACT_EMAIL: !Ref ContactEmail
           OPENAI_DEEP_MODEL: !Ref OpenAiDeepModel
           OPENAI_MODEL: !Ref OpenAiModel

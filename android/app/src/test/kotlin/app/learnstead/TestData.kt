@@ -6,13 +6,17 @@ import androidx.room.Room
 import app.learnstead.core.Learner
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
+import app.learnstead.data.Course
+import app.learnstead.data.LessonRequest
 import app.learnstead.data.Profile
 import app.learnstead.data.ReportKind
+import app.learnstead.data.StartQuestion
 import app.learnstead.data.StudyDatabase
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.StudyServices
 import app.learnstead.data.StudySetContent
 import app.learnstead.data.Subject
+import app.learnstead.data.TopicDraft
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
 import app.learnstead.store.Offer
@@ -62,6 +66,16 @@ class FakeServices : StudyServices {
     override suspend fun askTutor(question: TutorQuestion): TutorReply {
         asked += question
         return tutor(question)
+    }
+
+    val lessons = mutableListOf<LessonRequest>()
+    override suspend fun makeTopics(course: Course, syllabus: String) = (syllabus.lines().filter { it.isNotBlank() }).map { TopicDraft(it, "About $it") }
+    override suspend fun makeStartTest(course: Course, topics: List<String>) =
+        topics.indices.map { StartQuestion(it, "Know ${topics[it]}?", listOf("a", "b", "c", "d"), 0, "a") }
+    override suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent {
+        lessons += request
+        val pages = List(if (request.mistakes.isEmpty()) 3 else 1) { SourcePage(it + 1, "Lesson part ${it + 1} explains ${request.topic.title} step by step.") }
+        return StudySetContent.parse(content(request.topic.title, pages, 6), pages)
     }
 
     override suspend fun addBonusReplies() { bonuses++ }

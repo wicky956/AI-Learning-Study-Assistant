@@ -36,6 +36,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,10 +106,10 @@ fun WelcomeScreen(model: StudyViewModel) {
     }
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { remind(it) }
 
-    fun begin(sample: Boolean) = model.start(
+    fun begin(first: FirstMaterial) = model.start(
         Profile(age = age.toInt(), subjectId = "", reminderOn = reminder, reminderHour = 19, reminderMinute = 0),
         model.newSubject(subject, examDate, minutes, learner),
-        sample,
+        first,
     )
 
     BackHandler(at != Welcome.TODAY) { go(Welcome.entries[at.ordinal - 1]) }
@@ -197,7 +198,7 @@ fun WelcomeScreen(model: StudyViewModel) {
                     Welcome.BEGIN -> Celebration(confetti = true) {
                         Pace(Mood.CHEER, 132.dp)
                         Text("You're all set for ${subject.trim()}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Text("Add your own pages now, or look around with a sample chapter first.", textAlign = TextAlign.Center)
+                        Text("Study from your own pages, or let the AI write the lessons for you.", textAlign = TextAlign.Center)
                     }
                 }
                 error?.let { ErrorText(it) }
@@ -221,8 +222,9 @@ fun WelcomeScreen(model: StudyViewModel) {
                     SecondButton("Not now") { remind(false) }
                 }
                 Welcome.BEGIN -> {
-                    MainButton("Add my material", shine = true) { begin(sample = false) }
-                    SecondButton("Try a sample chapter") { begin(sample = true) }
+                    MainButton("Add my material", shine = true) { begin(FirstMaterial.OWN) }
+                    SecondButton("Let the AI write my material") { begin(FirstMaterial.AI) }
+                    TextButton({ begin(FirstMaterial.SAMPLE) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Try a sample chapter") }
                 }
                 else -> MainButton("Next", onClick = ::next)
             }

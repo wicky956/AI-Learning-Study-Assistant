@@ -7,6 +7,12 @@ enum class Use(val free: Int, val pro: Int) {
 
     /** The free practice exam is a single sample. The Pro ones come back each month. */
     EXAMS(free = 1, pro = 20),
+
+    // The AI Study Path. The free ones come once, and the free lesson is also one of the free sets.
+    PATHS(free = 1, pro = 10),
+    START_TESTS(free = 0, pro = 10),
+    TOPICS(free = 1, pro = 30),
+    EXTRAS(free = 0, pro = 30),
     ;
 
     fun limit(isPro: Boolean) = if (isPro) pro else free

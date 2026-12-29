@@ -11,9 +11,11 @@ import app.learnstead.core.Safety
 import app.learnstead.core.SetPage
 import app.learnstead.core.Skill
 import app.learnstead.core.SourcePage
+import app.learnstead.core.StudyPath
 import app.learnstead.core.StudyRules
 import app.learnstead.core.SubjectRating
 import app.learnstead.core.Tier
+import app.learnstead.core.Topic
 import app.learnstead.core.Use
 import java.time.Clock
 import java.time.Instant
@@ -42,13 +44,19 @@ data class StudyData(
     val messages: List<Message>,
     val badges: List<Badge>,
     val subjectBadges: List<SubjectBadge>,
+    val pathTopics: List<PathTopic> = emptyList(),
 ) {
     val streakDays get() = streakDays(days)
 
     fun setsOf(subjectId: String) = sets.filter { it.set.subjectId == subjectId }
 
     fun readiness(subjectId: String, now: Instant) =
-        readinessOf(setsOf(subjectId), quizResults.filter { it.subjectId == subjectId }, now)
+        readinessOf(setsOf(subjectId), quizResults.filter { it.subjectId == subjectId }, openTopics(subjectId), now)
+
+    /** The AI Study Path of a subject, in the order of the course. */
+    fun pathOf(subjectId: String): List<PathTopic> = pathTopics.filter { it.subjectId == subjectId }.sortedBy { it.position }
+
+    private fun openTopics(subjectId: String) = setsOf(subjectId).let { sets -> pathOf(subjectId).withoutLesson(sets) }
 
     fun recordOf(subject: Subject) = SubjectRecord(
         subject,
@@ -65,9 +73,14 @@ data class SubjectRecord(val subject: Subject, val results: List<QuizResultRow>,
     val practiceExams = results.filter { it.setId.isEmpty() }
 }
 
-private fun readinessOf(sets: List<FullSet>, results: List<QuizResultRow>, now: Instant): Readiness = StudyRules.readiness(
-    sets.flatMap { set -> set.cards.map { it.memory() } }, results.map { it.toCore() }, sets.map { it.topic }, now,
+/** Topics of the path that still wait for their lesson. They count as not covered, so one finished lesson is not a finished course. */
+private fun readinessOf(sets: List<FullSet>, results: List<QuizResultRow>, open: List<PathTopic>, now: Instant): Readiness = StudyRules.readiness(
+    sets.flatMap { set -> set.cards.map { it.memory() } }, results.map { it.toCore() }, sets.map { it.topic } + open.map { it.toCore() }, now,
 )
+
+fun List<PathTopic>.withoutLesson(sets: List<FullSet>): List<PathTopic> = filter { topic -> sets.none { it.set.id == topic.setId } }
+
+fun PathTopic.toCore() = Topic(id, title, covered = false)
 
 private fun streakDays(days: List<StudyDay>) = days.filter { it.finished }.map { it.date }.toSet()
 
@@ -94,9 +107,9 @@ class StudyRepository(
         combine(dao.watchProfile(), dao.watchSubjects(), dao.watchSets(), ::Triple),
         combine(dao.watchQuizResults(), dao.watchDays(), dao.watchExamResults(), ::Triple),
         combine(dao.watchReadiness(), dao.watchExams(), dao.watchMessages(), ::Triple),
-        combine(dao.watchBadges(), dao.watchSubjectBadges(), ::Pair),
-    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), (badges, subjectBadges) ->
-        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges, subjectBadges)
+        combine(dao.watchBadges(), dao.watchSubjectBadges(), dao.watchPathTopics(), ::Triple),
+    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), (badges, subjectBadges, path) ->
+        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges, subjectBadges, path)
     }
 
     fun today(): LocalDate = LocalDate.now(clock)
@@ -183,7 +196,7 @@ class StudyRepository(
         val subject = openSubject() ?: return
         val sets = dao.sets().filter { it.set.subjectId == subject.id }
         val results = dao.quizResults().filter { it.subjectId == subject.id }
-        dao.saveReadiness(ReadinessDay(subject.id, today(), readinessOf(sets, results, clock.instant()).overall))
+        dao.saveReadiness(ReadinessDay(subject.id, today(), readinessOf(sets, results, dao.pathTopics(subject.id).withoutLesson(sets), clock.instant()).overall))
     }
 
     private suspend fun awardBadges() {
@@ -207,6 +220,10 @@ class StudyRepository(
             Use.SETS -> if (sameMonth) profile.setsUsed else 0
             Use.REPLIES -> if (sameMonth) profile.repliesUsed else 0
             Use.EXAMS -> if (!pro) (if (profile.sampleExamUsed) 1 else 0) else if (sameMonth) profile.examsUsed else 0
+            Use.PATHS -> if (!pro) (if (profile.freePathUsed) 1 else 0) else if (sameMonth) profile.pathsUsed else 0
+            Use.TOPICS -> if (!pro) (if (profile.freeTopicUsed) 1 else 0) else if (sameMonth) profile.topicsUsed else 0
+            Use.START_TESTS -> if (sameMonth) profile.startTestsUsed else 0
+            Use.EXTRAS -> if (sameMonth) profile.extrasUsed else 0
         }
         return (use.limit(pro) - used).coerceAtLeast(0)
     }
@@ -222,11 +239,18 @@ class StudyRepository(
         val pro = isPro()
         val month = YearMonth.from(today()).toString()
         updateProfile { old ->
-            val p = if (old.usageMonth == month) old else old.copy(usageMonth = month, setsUsed = 0, repliesUsed = 0, examsUsed = 0)
+            val p = if (old.usageMonth == month) old else old.copy(
+                usageMonth = month, setsUsed = 0, repliesUsed = 0, examsUsed = 0,
+                pathsUsed = 0, startTestsUsed = 0, topicsUsed = 0, extrasUsed = 0,
+            )
             when (use) {
                 Use.SETS -> p.copy(setsUsed = p.setsUsed + amount)
                 Use.REPLIES -> p.copy(repliesUsed = p.repliesUsed + amount)
                 Use.EXAMS -> if (pro) p.copy(examsUsed = p.examsUsed + amount) else p.copy(sampleExamUsed = true)
+                Use.PATHS -> if (pro) p.copy(pathsUsed = p.pathsUsed + amount) else p.copy(freePathUsed = true)
+                Use.TOPICS -> if (pro) p.copy(topicsUsed = p.topicsUsed + amount) else p.copy(freeTopicUsed = true)
+                Use.START_TESTS -> p.copy(startTestsUsed = p.startTestsUsed + amount)
+                Use.EXTRAS -> p.copy(extrasUsed = p.extrasUsed + amount)
             }
         }
     }
@@ -258,11 +282,11 @@ class StudyRepository(
         return id
     }
 
-    private suspend fun save(subjectId: String, content: StudySetContent, title: String, sourceName: String, sample: Boolean): String {
+    private suspend fun save(subjectId: String, content: StudySetContent, title: String, sourceName: String, sample: Boolean, aiWritten: Boolean = false): String {
         val id = UUID.randomUUID().toString()
         val now = clock.instant()
         db.withTransaction {
-            dao.insertSet(StudySet(id, subjectId, title, sourceName, now, sample = sample))
+            dao.insertSet(StudySet(id, subjectId, title, sourceName, now, sample = sample, aiWritten = aiWritten))
             dao.insertPages(content.pages.map { Page(id, it.pageNumber, it.text) })
             dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$id-n$i", id, i, n.heading, n.bullets, n.sourcePage) })
             dao.insertCards(content.cards.mapIndexed { i, c -> Card("$id-c$i", id, i, c.front, c.back, c.sourcePage, due = now) })
@@ -275,6 +299,125 @@ class StudyRepository(
         }
         return id
     }
+
+    // AI Study Path
+
+    private fun course(subject: Subject) = Course(subject.name, subject.examBoard, subject.learner)
+
+    /** Makes the list of topics for the open subject. An older list goes, but its finished lessons stay in the Library. */
+    suspend fun makePath(examBoard: String, syllabus: String) {
+        checkLeft(Use.PATHS, "You have used all your topic lists. You can still change the list you have.")
+        updateSubject { it.copy(examBoard = examBoard) }
+        val subject = openSubject() ?: error("No subject yet")
+        val topics = services.makeTopics(course(subject), syllabus)
+        if (topics.isEmpty()) throw StudyException("The AI couldn't make topics for this subject. Check its name and try again.")
+        db.withTransaction {
+            dao.deletePath(subject.id)
+            dao.savePathTopics(topics.mapIndexed { i, topic -> PathTopic(UUID.randomUUID().toString(), subject.id, i, topic.title, topic.summary) })
+            dao.saveSubject((dao.subject(subject.id) ?: subject).copy(startTestDone = false))
+            countUse(Use.PATHS)
+        }
+        startDay()
+    }
+
+    suspend fun addPathTopic(title: String) {
+        val subject = openSubject() ?: return
+        val last = dao.pathTopics(subject.id)
+        if (last.size >= StudyPath.MAX_TOPICS) return
+        dao.savePathTopics(listOf(PathTopic(UUID.randomUUID().toString(), subject.id, (last.lastOrNull()?.position ?: -1) + 1, title, "")))
+    }
+
+    suspend fun deletePathTopic(id: String) = dao.deletePathTopic(id)
+
+    suspend fun makeStartTest(): List<StartQuestion> {
+        checkLeft(Use.START_TESTS, "You have used all your start tests for this month.")
+        val subject = openSubject() ?: error("No subject yet")
+        val questions = services.makeStartTest(course(subject), dao.pathTopics(subject.id).map { it.title })
+        if (questions.isEmpty()) throw StudyException("The start test couldn't be made. Try again.")
+        countUse(Use.START_TESTS)
+        // The AI often puts the right answer first.
+        return questions.map { q ->
+            val order = q.choices.indices.shuffled(random)
+            q.copy(choices = order.map { q.choices[it] }, correctIndex = order.indexOf(q.correctIndex))
+        }
+    }
+
+    /** [answers] says for a topic id if every question about it was right. The answers also set the skill. */
+    suspend fun finishStartTest(answers: Map<String, Boolean>, right: Int, total: Int): Skill? = db.withTransaction {
+        val subject = openSubject() ?: return@withTransaction null
+        dao.savePathTopics(dao.pathTopics(subject.id).filter { it.id in answers }.map { it.copy(known = answers[it.id]) })
+        // These questions are not part of any set, so they do not count for the badges.
+        updateSubject { it.with(it.skillCheck.add(total, right)).copy(startTestDone = true) }
+        checkSkill()
+    }
+
+    suspend fun skipStartTest() = updateSubject { it.copy(startTestDone = true) }
+
+    /** Lets the AI write the lesson of a topic. Returns the id of its new set. */
+    suspend fun startTopic(topicId: String): String {
+        val subject = openSubject() ?: error("No subject yet")
+        val path = dao.pathTopics(subject.id)
+        val topic = path.first { it.id == topicId }
+        val sets = dao.sets()
+        sets.firstOrNull { it.set.id == topic.setId }?.let { return it.set.id }
+        val pro = isPro()
+        checkLeft(Use.TOPICS, if (pro) "You have started all your topics for this month. You can still study them." else "Your free topic is used. Pro opens the others.")
+        // The free lesson is also one of the free sets.
+        if (!pro) checkLeft(Use.SETS, "Your first topic is one of your free sets, and you have used them all. You get new ones on the 1st.")
+        val own = sets.filter { it.set.subjectId == subject.id && !it.set.sample && !it.set.aiWritten }.flatMap { full ->
+            full.pages.sortedBy { it.number }.map { SetPage(full.set.id, SourcePage(it.number, it.text)) }
+        }
+        val request = LessonRequest(
+            TopicDraft(topic.title, topic.summary),
+            path.filter { it.id != topicId }.map { it.title },
+            PassageSearch.find("${topic.title} ${topic.summary}", own).map { it.page },
+        )
+        val content = services.makeLesson(course(subject), request)
+        if (content.pages.isEmpty() || content.questions.isEmpty()) throw StudyException("The lesson didn't turn out well. Try again.")
+        val id = save(subject.id, content, topic.title, AI_SOURCE, sample = false, aiWritten = true)
+        // The student may have removed the topic from the list in the meantime.
+        dao.pathTopics(subject.id).firstOrNull { it.id == topicId }?.let { dao.savePathTopics(listOf(it.copy(setId = id))) }
+        countUse(Use.TOPICS)
+        if (!pro) countUse(Use.SETS)
+        startDay()
+        awardBadges()
+        return id
+    }
+
+    /** Adds a short lesson about the missed questions to their AI lesson. Returns the number of its first page. */
+    suspend fun addExtraLesson(topic: MistakeTopic): Int {
+        checkLeft(Use.EXTRAS, "You have used all your extra lessons for this month.")
+        val full = dao.sets().first { it.set.id == topic.setId }
+        val subject = dao.subject(full.set.subjectId) ?: error("No subject yet")
+        val request = LessonRequest(
+            TopicDraft(topic.title, full.set.title), emptyList(),
+            full.pages.filter { it.number == topic.page }.map { SourcePage(it.number, it.text) },
+            topic.questions.take(MAX_TUTOR_MISTAKES).map { it.toMistake() },
+        )
+        val content = services.makeLesson(course(subject), request)
+        if (content.pages.isEmpty()) throw StudyException("The extra lesson didn't turn out well. Try again.")
+        val shift = full.pages.maxOf { it.number }
+        val key = UUID.randomUUID().toString()
+        val now = clock.instant()
+        db.withTransaction {
+            dao.insertPages(content.pages.map { Page(full.set.id, it.pageNumber + shift, it.text) })
+            val notes = full.notes.maxOfOrNull { it.position + 1 } ?: 0
+            dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$key-n$i", full.set.id, notes + i, n.heading, n.bullets, n.sourcePage + shift) })
+            val cards = full.cards.maxOfOrNull { it.position + 1 } ?: 0
+            dao.insertCards(content.cards.mapIndexed { i, c -> Card("$key-c$i", full.set.id, cards + i, c.front, c.back, c.sourcePage + shift, due = now) })
+            val questions = full.questions.maxOfOrNull { it.position + 1 } ?: 0
+            dao.insertQuestions(
+                content.questions.map { it.shuffled(random) }.mapIndexed { i, q ->
+                    Question("$key-q$i", full.set.id, questions + i, q.question, q.choices, q.correctIndex, q.explanation, q.sourcePage + shift, q.supportingQuote)
+                },
+            )
+            countUse(Use.EXTRAS)
+        }
+        startDay()
+        return shift + 1
+    }
+
+    fun reportLesson(title: String, page: Page) = report(ReportKind.LESSON, "$title\n${page.text}", page.number)
 
     suspend fun updateQuestion(question: Question) = dao.updateQuestion(question)
     suspend fun deleteQuestion(id: String) = dao.deleteQuestion(id)
@@ -566,6 +709,7 @@ class StudyRepository(
     suspend fun deleteEverything() = withContext(Dispatchers.IO) { db.clearAllTables() }
 
     companion object {
+        const val AI_SOURCE = "AI Study Path"
         const val POINTS_PER_CARD = 1
         const val POINTS_PER_CORRECT_ANSWER = 2
         const val POINTS_PER_DAILY_PLAN = 20

@@ -52,12 +52,12 @@ data class StudySetContent(
     }
 }
 
-private fun JSONObject.objects(key: String): List<JSONObject> {
+internal fun JSONObject.objects(key: String): List<JSONObject> {
     val array = optJSONArray(key) ?: return emptyList()
     return (0 until array.length()).mapNotNull(array::optJSONObject)
 }
 
-private fun JSONObject.strings(key: String): List<String> {
+internal fun JSONObject.strings(key: String): List<String> {
     val array: JSONArray = optJSONArray(key) ?: return emptyList()
     return (0 until array.length()).map { array.optString(it).trim() }.filter { it.isNotEmpty() }
 }

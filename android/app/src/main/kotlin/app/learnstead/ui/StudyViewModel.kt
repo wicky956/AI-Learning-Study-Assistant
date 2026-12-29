@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.learnstead.core.Learner
 import app.learnstead.core.Material
+import app.learnstead.core.PathStep
 import app.learnstead.core.Planner
 import app.learnstead.core.Rating
 import app.learnstead.core.Readiness
 import app.learnstead.core.SetPage
 import app.learnstead.core.SkillCheck
 import app.learnstead.core.SourcePage
+import app.learnstead.core.StudyPath
 import app.learnstead.core.StudyPlan
 import app.learnstead.core.StudyRules
 import app.learnstead.core.Use
@@ -20,7 +22,9 @@ import app.learnstead.data.FullSet
 import app.learnstead.data.Message
 import app.learnstead.data.MistakeTopic
 import app.learnstead.data.Outcome
+import app.learnstead.data.Page
 import app.learnstead.data.PageReader
+import app.learnstead.data.PathTopic
 import app.learnstead.data.Profile
 import app.learnstead.data.Question
 import app.learnstead.data.QuizResultRow
@@ -30,6 +34,8 @@ import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.Subject
 import app.learnstead.data.mistakeTopics
+import app.learnstead.data.toCore
+import app.learnstead.data.withoutLesson
 import app.learnstead.store.Store
 import java.time.Instant
 import java.time.LocalDate
@@ -64,6 +70,10 @@ data class StudyState(
     val repliesLeft: Int,
     val examsLeft: Int,
     val canGetBonus: Boolean,
+    val pathsLeft: Int,
+    val startTestsLeft: Int,
+    val topicsLeft: Int,
+    val extrasLeft: Int,
 ) {
     val sets: List<FullSet> = data.setsOf(subject.id)
     val quizResults: List<QuizResultRow> = data.quizResults.filter { it.subjectId == subject.id }
@@ -71,8 +81,28 @@ data class StudyState(
     val messages: List<Message> = data.messages.filter { it.subjectId == subject.id }
     val readiness: Readiness = data.readiness(subject.id, now)
     val mastery: Map<String, Double> = sets.associate { it.set.id to it.mastery(now) }
-    val plan: StudyPlan = sets.map { it.topic }.let { topics ->
-        if (isPro) Planner.personalPlan(subject.toCore(), topics, mastery, today) else Planner.plan(subject.toCore(), topics, today)
+
+    /** The AI Study Path, in the order of the course. */
+    val path: List<PathTopic> = data.pathOf(subject.id)
+    val topicsDone: Int = path.count { topic -> sets.any { it.set.id == topic.setId && it.set.covered } }
+
+    /** Topics without a lesson, in the order in which the student should learn them. */
+    private val openTopics: List<PathTopic> = path.withoutLesson(sets).let { open ->
+        StudyPath.order(open.map { PathStep(it.id, made = false, it.known) }).map { step -> open.first { it.id == step.id } }
+    }
+    val nextTopic: PathTopic? = openTopics.firstOrNull()
+    val freeTopicUsed: Boolean = profile.freeTopicUsed
+
+    /** The free lesson is also one of the free sets. */
+    val canStartTopic: Boolean = topicsLeft > 0 && (isPro || setsLeft > 0)
+
+    /** Titles for the plan, which also names topics that have no lesson yet. */
+    val topicTitles: Map<String, String> = sets.associate { it.set.id to it.set.title } + path.associate { it.id to it.title }
+
+    val plan: StudyPlan = (sets.map { it.topic } + openTopics.take(if (isPro) openTopics.size else if (canStartTopic) 1 else 0).map { it.toCore() }).let { topics ->
+        // Topics without a lesson come after weak ones that the student has started.
+        val known = openTopics.associate { it.id to 0.5 } + mastery
+        if (isPro) Planner.personalPlan(subject.toCore(), topics, known, today) else Planner.plan(subject.toCore(), topics, today)
     }
     val day: StudyDay? = data.days.firstOrNull { it.date == today && it.subjectId == subject.id }
     val dueCards: List<Card> = StudyRules.dueCards(sets.flatMap { it.cards }, now) { it.due }.session
@@ -124,6 +154,9 @@ data class StudyState(
     }
 }
 
+/** Where the first study set comes from. */
+enum class FirstMaterial { OWN, AI, SAMPLE }
+
 /** Why the upgrade screen is open, so that it can start with what the student needs. */
 enum class UpgradeReason(val text: String) {
     MENU("Study with everything Learnstead has."),
@@ -132,6 +165,7 @@ enum class UpgradeReason(val text: String) {
     REPLIES("You have used this month's free tutor replies."),
     EXAM("You have used your free practice exam."),
     SUBJECT("The free version has one subject."),
+    PATH("Let the AI teach you the whole course."),
     MONTH_BEFORE("Your exam is less than a month away."),
     TWO_WEEKS_BEFORE("Your exam is less than two weeks away."),
 }
@@ -192,6 +226,10 @@ class StudyViewModel(
                 repliesLeft = repository.left(Use.REPLIES, profile),
                 examsLeft = repository.left(Use.EXAMS, profile),
                 canGetBonus = repository.canGetBonus(profile),
+                pathsLeft = repository.left(Use.PATHS, profile),
+                startTestsLeft = repository.left(Use.START_TESTS, profile),
+                topicsLeft = repository.left(Use.TOPICS, profile),
+                extrasLeft = repository.left(Use.EXTRAS, profile),
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Screen.Loading)
@@ -200,6 +238,7 @@ class StudyViewModel(
     val upgrade = MutableStateFlow<UpgradeReason?>(null)
     val tutor = TutorSession(repository, viewModelScope)
     val exam = ExamSession(repository, viewModelScope)
+    val path = PathSession(repository, viewModelScope)
     val cards = MutableStateFlow<CardSession?>(null)
     val quiz = MutableStateFlow<QuizSession?>(null)
     val newSet = MutableStateFlow(NewSet())
@@ -237,13 +276,13 @@ class StudyViewModel(
         profile.copy(promptsSeen = profile.promptsSeen - guide.toSet())
     }
 
-    /** True after the welcome steps when the student wants to add material at once. */
-    val addFirst = MutableStateFlow(false)
+    /** What to open after the welcome steps. */
+    val firstPage = MutableStateFlow<FirstMaterial?>(null)
 
-    fun start(profile: Profile, subject: Subject, withSample: Boolean) = viewModelScope.launch {
-        addFirst.value = !withSample
+    fun start(profile: Profile, subject: Subject, first: FirstMaterial) = viewModelScope.launch {
+        firstPage.value = first
         repository.createProfile(profile, subject)
-        if (withSample) repository.addSample() else repository.startDay()
+        if (first == FirstMaterial.SAMPLE) repository.addSample() else repository.startDay()
     }
 
     fun addSample() = viewModelScope.launch { repository.addSample() }
@@ -417,5 +456,6 @@ class StudyViewModel(
         viewModelScope.launch { repository.recordExam(result, readiness, nextExam) }
 
     fun deleteEverything() = viewModelScope.launch { repository.deleteEverything() }
+    fun reportLesson(set: FullSet, page: Page) = repository.reportLesson(set.set.title, page)
     suspend fun exportJson() = repository.exportJson()
 }

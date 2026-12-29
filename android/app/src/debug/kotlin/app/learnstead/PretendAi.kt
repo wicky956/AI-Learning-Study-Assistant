@@ -3,11 +3,15 @@ package app.learnstead
 import app.learnstead.core.Learner
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
+import app.learnstead.data.Course
 import app.learnstead.data.DraftCard
 import app.learnstead.data.DraftNote
+import app.learnstead.data.LessonRequest
 import app.learnstead.data.ReportKind
+import app.learnstead.data.StartQuestion
 import app.learnstead.data.StudyServices
 import app.learnstead.data.StudySetContent
+import app.learnstead.data.TopicDraft
 import app.learnstead.data.TutorMode
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
@@ -54,6 +58,31 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
             TutorMode.QUIZ -> "Test reply. " + (gaps(listOf(page)).firstOrNull()?.let { "Which word is missing? ${it.text}" } ?: "What is this page about?")
         }
         return TutorReply(text, listOf(page.pageNumber))
+    }
+
+    override suspend fun makeTopics(course: Course, syllabus: String): List<TopicDraft> {
+        delay(delayMillis)
+        val own = syllabus.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val titles = own.ifEmpty { listOf("The basics", "Important terms", "How it works", "Causes and effects", "Common problems", "Real examples", "Review of the course") }
+        return titles.map { TopicDraft(it.take(120), "Test topic for ${course.subject}.") }
+    }
+
+    override suspend fun makeStartTest(course: Course, topics: List<String>): List<StartQuestion> {
+        delay(delayMillis)
+        return List(8) { i -> StartQuestion(i % topics.size, "Test question ${i + 1} about ${topics[i % topics.size]}", listOf("Right", "Wrong", "Not this", "Nor this"), 0, "This is a test.") }
+    }
+
+    override suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent {
+        val name = request.topic.title
+        val pages = List(if (request.mistakes.isEmpty()) 4 else 1) { i ->
+            SourcePage(
+                i + 1,
+                "Part ${i + 1} of $name\nThis test lesson stands in for the real one about ${course.subject}. The server writes the actual explanation with worked examples. " +
+                    "Every important statement becomes a flashcard or a question afterwards. Students read one section, repeat it aloud and then continue. " +
+                    "Section ${i + 1} covers another aspect of the chosen subject.",
+            )
+        }
+        return makeSet(name, pages, course.learner)
     }
 
     override suspend fun addBonusReplies() = Unit

@@ -42,7 +42,7 @@ import app.learnstead.data.Question
 import kotlin.math.roundToInt
 
 @Composable
-fun LibraryScreen(state: StudyState, onOpen: (String) -> Unit, onAdd: () -> Unit) = TabPage("Library") {
+fun LibraryScreen(state: StudyState, onOpen: (String) -> Unit, onAdd: () -> Unit, onPath: () -> Unit) = TabPage("Library") {
     if (state.sets.isEmpty()) Hint("Your study sets will be here.")
     state.sets.forEachIndexed { i, full ->
         val kind = Kind.entries[i % Kind.entries.size]
@@ -57,16 +57,17 @@ fun LibraryScreen(state: StudyState, onOpen: (String) -> Unit, onAdd: () -> Unit
                 Ring((state.mastery.getValue(full.set.id) * 100).roundToInt(), kind.bright, 58.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     PanelTitle(full.set.title)
-                    Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + if (full.set.covered) ". Covered." else "")
+                    Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + (if (full.set.covered) ". Covered." else "") + if (full.set.aiWritten) " Written by AI." else "")
                 }
             }
         }
     }
     MainButton("Add material", onClick = onAdd)
+    SecondButton("AI Study Path", onClick = onPath)
 }
 
 @Composable
-fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage(full.set.title, onBack) {
+fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage(full.set.title, onBack) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var delete by rememberSaveable { mutableStateOf(false) }
     if (isNew) {
@@ -81,6 +82,7 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
         Amount(full.usableQuestions.size, "Questions", Kind.QUIZ, 2)
     }
     if (tab == 0 && full.notes.any { it.bullets.isNotEmpty() }) TipCard(Tip.NEW_SET)
+    if (full.set.aiWritten) SecondButton("Read the lesson", onClick = onLesson)
     PrimaryTabRow(tab) {
         listOf("Notes", "Cards", "Quiz").forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
     }

@@ -7,6 +7,8 @@ const MAX_CHARACTERS = 90_000;
 const MAX_MESSAGES = 8;
 const MAX_MISTAKES = 4;
 const EXAM_QUESTIONS = 40;
+const MAX_SYLLABUS = 12_000;
+const MAX_TOPICS = 40;
 
 /** Sent with every request: which phone it is and, for Pro, the Google Play purchase. */
 export interface Sender {
@@ -58,8 +60,37 @@ export interface TutorRequest extends Sender {
   mistakes: Mistake[];
 }
 
+/** The subject the AI writes material for. The student types all three texts. */
+export interface PathRequest extends Sender {
+  learner: Learner;
+  subject: string;
+  examBoard: string;
+  syllabus: string;
+}
+
+export interface StartTestRequest extends Sender {
+  learner: Learner;
+  subject: string;
+  examBoard: string;
+  topics: string[];
+}
+
+export interface LessonRequest extends Sender {
+  learner: Learner;
+  subject: string;
+  examBoard: string;
+  topic: string;
+  summary: string;
+  /** The other topics of the subject, which have their own lessons. */
+  others: string[];
+  /** Parts of the student's own material about this topic. */
+  pages: Page[];
+  /** Given for a short extra lesson about just these wrong answers. */
+  mistakes: Mistake[];
+}
+
 export interface Report extends Sender {
-  kind: 'question' | 'tutor';
+  kind: 'question' | 'tutor' | 'lesson';
   text: string;
   sourcePage?: number;
 }
@@ -162,10 +193,46 @@ export function parseTutor(body: string): TutorRequest {
   };
 }
 
+function course(json: any) {
+  const subject = shortText(json.subject, 80);
+  if (!subject) throw new UserError(400, 'Enter a subject first.');
+  return { ...sender(json), learner: learner(json.learner), subject, examBoard: shortText(json.examBoard, 80) };
+}
+
+const titles = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : []).slice(0, MAX_TOPICS).map((title) => shortText(title, 120)).filter(Boolean);
+
+export function parsePath(body: string): PathRequest {
+  const json = parse(body);
+  return { ...course(json), syllabus: shortText(json.syllabus, MAX_SYLLABUS) };
+}
+
+export function parseStartTest(body: string): StartTestRequest {
+  const json = parse(body);
+  const topics = titles(json.topics);
+  if (topics.length === 0) throw new UserError(400, 'Make your topic list first.');
+  return { ...course(json), topics };
+}
+
+export function parseLesson(body: string): LessonRequest {
+  const json = parse(body);
+  const topic = shortText(json.topic, 120);
+  if (!topic) throw new UserError(400, 'Choose a topic first.');
+  const own = Array.isArray(json.pages) && json.pages.length > 0 ? pages(json.pages, 4) : [];
+  return {
+    ...course(json),
+    topic,
+    summary: shortText(json.summary, 300),
+    others: titles(json.others),
+    pages: own.map((page) => ({ ...page, text: page.text.slice(0, 1600) })),
+    mistakes: mistakes(json.mistakes),
+  };
+}
+
 export function parseReport(body: string): Report {
   const json = parse(body);
   const text = shortText(json.text, 2000);
-  if (!text || (json.kind !== 'question' && json.kind !== 'tutor')) throw new UserError(400, 'The report is empty.');
+  if (!text || !['question', 'tutor', 'lesson'].includes(json.kind)) throw new UserError(400, 'The report is empty.');
   return {
     ...sender(json),
     kind: json.kind,

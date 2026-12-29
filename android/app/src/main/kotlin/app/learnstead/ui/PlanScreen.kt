@@ -125,7 +125,7 @@ fun PlanScreen(
             PanelTitle(if (state.isPro) "Your personal plan" else "Your days")
             if (state.isPro) Hint("Weak topics come first and get more time.")
             else TextButton(onUpgrade) { Text("Get a plan built on your weak topics (Pro)") }
-            val titles = state.sets.associate { it.set.id to it.set.title }
+            val titles = state.topicTitles
             val days = state.plan.days
             (if (allDays) days else days.take(DAYS_SHOWN)).forEach { day ->
                 Stop(day.phase, today = day.date == state.today) {

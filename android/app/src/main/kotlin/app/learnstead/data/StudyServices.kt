@@ -33,13 +33,35 @@ data class TutorQuestion(
 /** [safety] is true when the student may be in danger, and then [text] is empty. */
 data class TutorReply(val text: String, val pages: List<Int>, val safety: Boolean = false)
 
-enum class ReportKind { QUESTION, TUTOR }
+enum class ReportKind { QUESTION, TUTOR, LESSON }
+
+/** What the AI writes a course for. */
+data class Course(val subject: String, val examBoard: String, val learner: Learner)
+
+data class TopicDraft(val title: String, val summary: String)
+
+/** One question of the test before the first lesson. [topic] is a position in the topic list. */
+data class StartQuestion(val topic: Int, val question: String, val choices: List<String>, val correctIndex: Int, val explanation: String)
+
+/** With [mistakes] it asks for a short extra lesson about just those. */
+data class LessonRequest(
+    val topic: TopicDraft,
+    val others: List<String>,
+    /** Parts of the student's own material about this topic. */
+    val pages: List<SourcePage> = emptyList(),
+    val mistakes: List<Mistake> = emptyList(),
+)
 
 /** Everything that needs the AI or our server. Practice itself works without it. */
 interface StudyServices {
     suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner): StudySetContent
     suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion>
     suspend fun askTutor(question: TutorQuestion): TutorReply
+    suspend fun makeTopics(course: Course, syllabus: String): List<TopicDraft>
+    suspend fun makeStartTest(course: Course, topics: List<String>): List<StartQuestion>
+
+    /** The pages of the result are the lesson itself. */
+    suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent
 
     /** Records that the student watched a rewarded ad. */
     suspend fun addBonusReplies()
@@ -76,13 +98,41 @@ class ServerServices(
                     JSONObject().put("role", if (it.fromStudent) "student" else "tutor").put("text", it.text)
                 }))
                 .put("passages", toJson(question.passages))
-                .put("mistakes", JSONArray(question.mistakes.map {
-                    JSONObject().put("question", it.question).put("rightAnswer", it.rightAnswer).put("chosen", it.chosen)
-                })),
+                .put("mistakes", mistakes(question.mistakes)),
         )
         val pages = answer.optJSONArray("pages") ?: JSONArray()
         return TutorReply(answer.optString("reply").trim(), List(pages.length()) { pages.getInt(it) }, answer.optBoolean("safety"))
     }
+
+    override suspend fun makeTopics(course: Course, syllabus: String): List<TopicDraft> =
+        post("study-path/topics", toJson(course).put("syllabus", syllabus)).objects("topics")
+            .map { TopicDraft(it.optString("title").trim(), it.optString("summary").trim()) }
+            .filter { it.title.isNotEmpty() }
+
+    override suspend fun makeStartTest(course: Course, topics: List<String>): List<StartQuestion> =
+        post("study-path/start-test", toJson(course).put("topics", JSONArray(topics))).objects("questions")
+            .map { StartQuestion(it.optInt("topic", -1), it.optString("question"), it.strings("choices"), it.optInt("correctIndex", -1), it.optString("explanation")) }
+            .filter { it.topic in topics.indices && it.choices.size == 4 && it.correctIndex in 0..3 }
+
+    override suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent {
+        val answer = post(
+            "study-path/lesson",
+            toJson(course)
+                .put("topic", request.topic.title)
+                .put("summary", request.topic.summary)
+                .put("others", JSONArray(request.others))
+                .put("pages", toJson(request.pages))
+                .put("mistakes", mistakes(request.mistakes)),
+        )
+        return StudySetContent.parse(answer, StudySetContent.parsePages(answer))
+    }
+
+    private fun toJson(course: Course) =
+        JSONObject().put("subject", course.subject).put("examBoard", course.examBoard).put("learner", toJson(course.learner))
+
+    private fun mistakes(all: List<Mistake>) = JSONArray(all.map {
+        JSONObject().put("question", it.question).put("rightAnswer", it.rightAnswer).put("chosen", it.chosen)
+    })
 
     override suspend fun addBonusReplies() {
         post("tutor/bonus", JSONObject())

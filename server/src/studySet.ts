@@ -31,6 +31,10 @@ export interface StudyMaterial {
   quizQuestions: QuizQuestion[];
 }
 
+export function hasValidChoices({ choices, correctIndex }: Pick<QuizQuestion, 'choices' | 'correctIndex'>): boolean {
+  return choices.length === 4 && new Set(choices.map((choice) => choice.trim().toLowerCase())).size === 4 && correctIndex >= 0 && correctIndex <= 3;
+}
+
 /** Drops everything that does not quote the page it names. The app checks the same rule again. */
 export function keepSupported(material: StudyMaterial, pages: Page[]): StudyMaterial {
   const pageWords = new Map(pages.map((page) => [page.pageNumber, words(page.text)]));
@@ -42,12 +46,7 @@ export function keepSupported(material: StudyMaterial, pages: Page[]): StudyMate
     notes: material.notes.filter((note) => note.bullets.length > 0 && pageWords.has(note.sourcePage)),
     flashcards: material.flashcards.filter((card) => card.front.trim() && card.back.trim() && supported(card)),
     quizQuestions: material.quizQuestions.filter(
-      (question) =>
-        question.choices.length === 4 &&
-        new Set(question.choices.map((choice) => choice.trim().toLowerCase())).size === 4 &&
-        question.correctIndex >= 0 &&
-        question.correctIndex <= 3 &&
-        supported(question),
+      (question) => hasValidChoices(question) && supported(question),
     ),
   };
 }

@@ -5,12 +5,15 @@ import app.learnstead.core.Skill
 import app.learnstead.core.SourcePage
 import app.learnstead.core.StudyAim
 import app.learnstead.core.StudyLevel
+import app.learnstead.data.Course
 import app.learnstead.data.Digests
+import app.learnstead.data.LessonRequest
 import app.learnstead.data.Message
 import app.learnstead.data.Mistake
 import app.learnstead.data.ReportKind
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyException
+import app.learnstead.data.TopicDraft
 import app.learnstead.data.TutorMode
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.deviceId
@@ -65,6 +68,17 @@ class ServerServicesTest {
 
     @Test
     fun asksTheTutorWithTheChatAndThePassages() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"topics":[{"title":"Cells","summary":"Parts"},{"title":" ","summary":""}]}"""))
+        val course = Course("Biology", "AQA", learner)
+        assertEquals(listOf(TopicDraft("Cells", "Parts")), api.makeTopics(course, "Unit 1"))
+        val asked = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals("AQA" to "Unit 1", asked.getString("examBoard") to asked.getString("syllabus"))
+
+        server.enqueue(MockResponse().setBody("""{"title":"Cells","pages":[{"pageNumber":1,"text":"Cells\nEvery cell has a thin membrane."}],"flashcards":[{"front":"What?","back":"It","sourcePage":1,"supportingQuote":"cell has a thin membrane"}]}"""))
+        val lesson = api.makeLesson(course, LessonRequest(TopicDraft("Cells", "Parts"), listOf("Energy")))
+        assertEquals(1 to 1, lesson.pages.size to lesson.cards.size)
+        assertEquals("/api/study-path/lesson", server.takeRequest().path)
+
         server.enqueue(MockResponse().setBody("""{"safety":false,"reply":" Look at page 4. ","pages":[4]}"""))
         val chat = listOf(Message(subjectId = "s", fromStudent = false, text = "Hello"), Message(subjectId = "s", fromStudent = true, text = "Why?"))
         val reply = api.askTutor(TutorQuestion("Biology", learner, TutorMode.SIMPLER, deep = true, chat, pages, listOf(Mistake("Where?", "Stroma", null))))

@@ -79,4 +79,10 @@ class TutorAndPlanTest {
         assertTrue(Material.examPages((1..50).map { page("a", it, "x".repeat(4000)) }).sumOf { it.page.text.length } <= 90_000)
         assertFalse(Material.hasEnoughForExam(listOf(page("a", 1, "short"))))
     }
+
+    @Test
+    fun hardTopicsComeFirstAndKnownOnesLast() {
+        val steps = listOf(PathStep("a", made = false, known = true), PathStep("b", made = false, known = null), PathStep("c", made = true, known = false), PathStep("d", made = false, known = false), PathStep("e", made = false, known = null))
+        assertEquals(listOf("d", "b", "e", "a"), StudyPath.order(steps).map { it.id })
+    }
 }

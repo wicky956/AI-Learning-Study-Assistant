@@ -46,6 +46,7 @@ fun TodayScreen(
     onStep: (FirstStep) -> Unit,
     onPlan: () -> Unit,
     onMistakes: (MistakeTopic) -> Unit,
+    onPath: () -> Unit,
     ads: Ads?,
 ) = TabPage(
     "Today",
@@ -78,12 +79,13 @@ fun TodayScreen(
     if (left != null && left <= 0) ExamPanel(state, onRecordExam)
 
     val guided = Guide.STEPS_CLOSED !in state.seen
-    if (guided) FirstSteps(state, onStep, onSample)
+    if (guided) FirstSteps(state, onStep, onSample, onPath)
     if (state.sets.isEmpty() && guided) return@TabPage
     if (state.sets.isEmpty()) {
         Panel {
             PanelHead("Add your first material", "Use a PDF, a photo of a page or your own notes.", Kind.CARDS, R.drawable.ic_pdf)
             MainButton("Add material", shine = true, onClick = onAdd)
+            SecondButton("Let the AI write it", onClick = onPath)
             SecondButton("Try a sample chapter", onClick = onSample)
         }
         return@TabPage
@@ -102,7 +104,7 @@ fun TodayScreen(
         }
     }
 
-    if (!guided) TodayTip(state, onPlan, onRewards, onPracticeExam)
+    if (!guided) TodayTip(state, onPlan, onRewards, onPracticeExam, onPath)
 
     Panel {
         val due = state.dueCards.size
@@ -129,6 +131,18 @@ fun TodayScreen(
             } else {
                 MainButton("Start quiz", shine = true, onClick = onQuiz)
             }
+        }
+    }
+
+    if (state.path.isNotEmpty()) {
+        Panel {
+            val next = state.nextTopic
+            PanelHead(
+                "AI Study Path",
+                pathProgress(state) + if (next != null && state.canStartTopic) " Next: ${next.title}." else "",
+                Kind.TUTOR, R.drawable.ic_spark, done = next == null && state.topicsDone == state.path.size,
+            )
+            SecondButton("Open my path", onClick = onPath)
         }
     }
 

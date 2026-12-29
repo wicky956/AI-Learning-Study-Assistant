@@ -1,7 +1,8 @@
 import { ConditionalCheckFailedException, type DynamoDBClient, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { UserError } from './errors.ts';
 
-export type Kind = 'sets' | 'replies' | 'exams' | 'reports';
+/** `paths` are topic lists, `topics` are lessons the AI writes, and `extras` are short lessons about mistakes. */
+export type Kind = 'sets' | 'replies' | 'exams' | 'reports' | 'paths' | 'tests' | 'topics' | 'extras';
 
 export interface User {
   /** The phone, or the purchase for Pro, so that Pro limits hold across the student's phones. */
@@ -22,9 +23,20 @@ export interface Limits {
 /** Most uses by all phones together in one day. They cap the AI bill. */
 export type DailyTotals = Record<Kind, number>;
 
-const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60 };
-const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60 };
-const NAMES: Record<Kind, string> = { sets: 'study sets', replies: 'tutor replies', exams: 'practice exams', reports: 'reports' };
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 1, tests: 0, topics: 1, extras: 0 };
+const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30 };
+const NAMES: Record<Kind, string> = {
+  sets: 'study sets',
+  replies: 'tutor replies',
+  exams: 'practice exams',
+  reports: 'reports',
+  paths: 'topic lists',
+  tests: 'start tests',
+  topics: 'AI lessons',
+  extras: 'extra lessons',
+};
+/** What free users get once and not each month, with the name of one. */
+const SAMPLES: Partial<Record<Kind, string>> = { exams: 'practice exam', paths: 'topic list', topics: 'AI lesson' };
 export const BONUS_REPLIES = 5;
 const DAY_SECONDS = 86_400;
 
@@ -55,8 +67,7 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
 
   function period(kind: Kind, user: User) {
     const today = now();
-    // The free practice exam is a sample, so it does not come back each month.
-    if (kind === 'exams' && !user.pro) return { name: 'sample', expiresAt: today.getTime() / 1000 + 400 * DAY_SECONDS };
+    if (SAMPLES[kind] && !user.pro) return { name: 'sample', expiresAt: today.getTime() / 1000 + 400 * DAY_SECONDS };
     const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));
     return { name: today.toISOString().slice(0, 7), expiresAt: nextMonth.getTime() / 1000 + 7 * DAY_SECONDS, nextMonth };
   }
@@ -68,8 +79,9 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
       const own = `${name}_${kind}_${user.id}`;
       const limit = (user.pro ? PRO : FREE)[kind];
 
+      if (limit === 0) throw new UserError(403, `Pro includes ${NAMES[kind]}.`);
       if (!(await add(own, 1, limit, seconds))) {
-        if (!nextMonth) throw new UserError(429, 'You have used your free practice exam. Pro includes 20 a month.');
+        if (!nextMonth) throw new UserError(429, `You have used your free ${SAMPLES[kind]}. Pro includes ${PRO[kind]} a month.`);
         const reset = nextMonth.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
         throw new UserError(429, `You have used all ${limit} ${NAMES[kind]} for this month. You get more on ${reset}.`);
       }

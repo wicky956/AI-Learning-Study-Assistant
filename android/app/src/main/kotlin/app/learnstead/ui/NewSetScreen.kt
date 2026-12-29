@@ -14,6 +14,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,7 +35,7 @@ import app.learnstead.data.PageReader
 import java.io.File
 
 @Composable
-fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit) = SubPage("Add material", onBack) {
+fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var notes by rememberSaveable { mutableStateOf("") }
@@ -130,6 +131,7 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
         }
     }
     form.error?.let { ErrorText(it) }
+    if (!hasText && !busy) TextButton(onPath) { Text("No material? Let the AI write it") }
 }
 
 private fun newPhotoFile(context: Context): Uri {

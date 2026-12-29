@@ -43,7 +43,7 @@ const message = (text: string) => ({ type: 'message', content: [{ type: 'output_
 const completed = (...output: object[]) => ({ status: 'completed', output });
 
 interface Scenario {
-  answer?: object;
+  answer?: object | object[];
   failures?: number;
   flag?: { category: string; onCheck: number };
 }
@@ -63,7 +63,8 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
       } else if (failures-- > 0) {
         response.writeHead(500).end('{}');
       } else {
-        response.end(JSON.stringify(answer));
+        // A list holds the answers of one request that asks the AI several times.
+        response.end(JSON.stringify(Array.isArray(answer) ? answer.shift() : answer));
       }
     }),
   );
@@ -246,6 +247,56 @@ test('the tutor learns which quiz questions the student missed', async () => {
   assert.doesNotMatch(plain, /wrong/);
 });
 
+const json = (value: object) => completed(message(JSON.stringify(value)));
+
+test('makes a topic list, with the stronger model for Pro', async () => {
+  const topics = [{ title: 'Cells', summary: 'Name the parts of a cell.' }];
+  const { ask, calls, kinds } = await start({ answer: json({ problem: 'none', topics }) });
+  const { body } = await ask('/api/study-path/topics', { subject: 'Biology', syllabus: 'Unit 1' });
+  assert.deepEqual(body, { topics });
+  await ask('/api/study-path/topics', { subject: 'Biology', purchaseToken: 'test-monthly' });
+  const sent = calls.filter((call) => call.path === '/responses').map((call) => call.body);
+  assert.deepEqual(sent.map((call) => call.model), ['model', 'deep']);
+  assert.match(sent[0].input, /Unit 1/);
+  assert.deepEqual(kinds, ['paths', 'paths']);
+  assert.equal((await ask('/api/study-path/topics', { subject: ' ' })).status, 400);
+
+  const news = await start({ answer: json({ problem: 'needs_own_material', topics: [] }) });
+  assert.equal((await news.ask('/api/study-path/topics', { subject: 'Current affairs' })).status, 422);
+  assert.equal(news.counts.givenBack, 1);
+});
+
+test('a start test keeps only questions about topics on the list', async () => {
+  const asked = { topic: 1, question: 'What?', choices: ['a', 'b', 'c', 'd'], correctIndex: 2, explanation: 'So.' };
+  const { ask } = await start({ answer: json({ questions: [asked, asked, asked, asked, { ...asked, topic: 7 }] }) });
+  const { body } = await ask('/api/study-path/start-test', { subject: 'Biology', topics: ['Cells', 'Energy'] });
+  assert.equal(body.questions.length, 4);
+});
+
+test('a lesson is corrected before the study set is made from it', async () => {
+  const lesson = { sections: [{ heading: 'Energy', text: 'Mitochondria release energy from starch.' }, { heading: 'Air', text: 'It needs oxygen.' }] };
+  const check = { sections: [{ number: 1, text: PAGE }, { number: 9, text: 'x' }] };
+  const items = { notes: [], flashcards: [], quizQuestions: [{ ...question, sourcePage: 1 }, { ...question, supportingQuote: 'energy from starch always', sourcePage: 1 }] };
+  const first = await start({ answer: [json(lesson), json(check), json(items)] });
+  const { status, body } = await first.ask('/api/study-path/lesson', { subject: 'Biology', topic: 'Respiration', others: ['Cells'] });
+  assert.equal(status, 200);
+  assert.deepEqual(body.pages, [{ pageNumber: 1, text: `Energy\n${PAGE}` }, { pageNumber: 2, text: 'Air\nIt needs oxygen.' }]);
+  assert.equal(body.quizQuestions.length, 1);
+  // The free lesson is also one of the free sets.
+  assert.deepEqual(first.kinds, ['topics', 'sets']);
+
+  const missed = [{ question: 'Where?', rightAnswer: 'Here' }];
+  const pro = await start({ answer: [json(lesson), json(check), json(items), json(lesson), json(check), json(items)] });
+  await pro.ask('/api/study-path/lesson', { subject: 'Biology', topic: 'Respiration', purchaseToken: 'test-monthly' });
+  await pro.ask('/api/study-path/lesson', { subject: 'Biology', topic: 'Respiration', mistakes: missed, purchaseToken: 'test-monthly' });
+  assert.deepEqual(pro.kinds, ['topics', 'extras']);
+  assert.match(pro.calls.filter((call) => call.path === '/responses')[3].body.instructions, /short extra lesson/);
+
+  const bad = await start({ answer: [json(lesson), json({ sections: [] }), json({ ...items, quizQuestions: [] })] });
+  assert.equal((await bad.ask('/api/study-path/lesson', { subject: 'Biology', topic: 'Respiration' })).status, 503);
+  assert.equal(bad.counts.givenBack, 2);
+});
+
 test('only Pro reaches the deeper tutor', async () => {
   const { ask, calls } = await start({ answer: reply });
   await ask('/api/tutor/reply', { ...chat, deep: true });
@@ -302,7 +353,7 @@ test('counts uses for each student and in total', { skip: !process.env.AWS_ENDPO
     }),
   );
   let today = new Date('2026-12-28T10:00:00Z');
-  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0 }, () => today);
+  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5 }, () => today);
   const free = (id: string) => ({ id, pro: false });
   const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('sets', free('one'))));
   const made = results.filter((result) => result.status === 'fulfilled');

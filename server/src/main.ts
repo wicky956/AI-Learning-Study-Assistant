@@ -69,6 +69,10 @@ async function start(): Promise<App> {
     exams: count('EXAMS_PER_DAY'),
     replies: count('REPLIES_PER_DAY'),
     reports: 1000,
+    paths: count('PATHS_PER_DAY'),
+    tests: count('PATHS_PER_DAY'),
+    topics: count('TOPICS_PER_DAY'),
+    extras: count('TOPICS_PER_DAY'),
   };
   return createApp({
     ai: openAi({

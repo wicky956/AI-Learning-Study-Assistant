@@ -128,6 +128,7 @@ fun TutorScreen(
     onAdd: () -> Unit,
     onUpgrade: (UpgradeReason) -> Unit,
     onRetry: (MistakeTopic) -> Unit,
+    onExtra: (MistakeTopic) -> Unit,
     /** Set when the chat was opened from a question and not from its tab. */
     onBack: (() -> Unit)? = null,
 ) {
@@ -203,6 +204,8 @@ fun TutorScreen(
                         canExplain = state.repliesLeft > 0,
                         onExplain = { session.explain(topic) },
                         onRetry = { onRetry(topic) },
+                        onExtra = if (state.sets.any { it.set.id == topic.setId && it.set.aiWritten }) ({ onExtra(topic) }) else null,
+                        isPro = state.isPro,
                         onPick = session::showMistakes,
                     )
                 }
@@ -268,6 +271,9 @@ private fun MistakePanel(
     canExplain: Boolean,
     onExplain: () -> Unit,
     onRetry: () -> Unit,
+    /** Writes a short extra lesson. Null for the student's own material, which the AI must not add to. */
+    onExtra: (() -> Unit)?,
+    isPro: Boolean,
     onPick: (MistakeTopic) -> Unit,
 ) = Panel(Modifier.padding(bottom = 8.dp)) {
     if (explained) {
@@ -286,6 +292,7 @@ private fun MistakePanel(
             MainButton("Try these questions again", onClick = onRetry)
         }
     }
+    if (onExtra != null) TextButton(onExtra) { Text(if (isPro) "Write me an extra lesson on this" else "Extra lesson on this (Pro)") }
     if (others.isNotEmpty()) {
         Hint("Other topics to fix")
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {

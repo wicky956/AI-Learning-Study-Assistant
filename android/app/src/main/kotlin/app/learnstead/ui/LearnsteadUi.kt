@@ -141,7 +141,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     val onToday = page?.destination?.route == MainTab.TODAY.name
     LaunchedEffect(suggested, onToday) {
         suggested?.takeIf { onToday }?.let {
-            openUpgrade(it)
+            // The student may have bought Pro since then.
+            if (!state.isPro) openUpgrade(it)
             model.upgrade.value = null
         }
     }
@@ -176,12 +177,27 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
         }
     }
 
-    val addFirst by model.addFirst.collectAsStateWithLifecycle()
-    LaunchedEffect(addFirst, onToday) {
-        if (addFirst && onToday) {
-            model.addFirst.value = false
-            addMaterial()
+    fun openPath() = nav.navigate("path") { launchSingleTop = true }
+
+    fun openLesson(lesson: OpenLesson) = nav.navigate("lesson/${lesson.setId}?page=${lesson.page}") {
+        popUpTo("making") { inclusive = true }
+    }
+
+    fun extraLesson(topic: MistakeTopic) {
+        if (!state.isPro) return openUpgrade(UpgradeReason.PATH)
+        model.path.extra(topic)
+        nav.navigate("making")
+    }
+
+    val first by model.firstPage.collectAsStateWithLifecycle()
+    LaunchedEffect(first, onToday) {
+        if (first == null || !onToday) return@LaunchedEffect
+        when (first) {
+            FirstMaterial.OWN -> addMaterial()
+            FirstMaterial.AI -> openPath()
+            else -> Unit
         }
+        model.firstPage.value = null
     }
 
     fun openRecord(subjectId: String) = nav.navigate("record/$subjectId")
@@ -223,14 +239,15 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onStep = ::openStep,
                     onPlan = { openTab(MainTab.PLAN) },
                     onMistakes = ::openMistakes,
+                    onPath = ::openPath,
                     ads = ads,
                 )
             }
             composable(MainTab.LIBRARY.name) {
-                LibraryScreen(state, { nav.navigate("set/$it") }, ::addMaterial)
+                LibraryScreen(state, { nav.navigate("set/$it") }, ::addMaterial, ::openPath)
             }
             composable(MainTab.TUTOR.name) {
-                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry)
+                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry, ::extraLesson)
             }
             composable(MainTab.PLAN.name) {
                 PlanScreen(
@@ -264,7 +281,35 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
             composable("ask") {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry, onBack = back)
+                    TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry, ::extraLesson, onBack = back)
+                }
+            }
+            composable("path") {
+                PathScreen(
+                    state,
+                    model.path,
+                    onLearner = model::setLearner,
+                    onOpen = ::openLesson,
+                    onStart = { model.path.start(it); nav.navigate("making") },
+                    onTest = { model.path.makeTest(); nav.navigate("starttest") },
+                    onUpgrade = { openUpgrade(UpgradeReason.PATH) },
+                    onBack = { model.path.opened(); back() },
+                )
+            }
+            composable("making") { MakingLessonScreen(model.path, ::openLesson, onBack = { model.path.opened(); back() }) }
+            composable("starttest") { StartTestScreen(state, model.path, back) }
+            composable("lesson/{id}?page={page}", listOf(navArgument("page") { type = NavType.IntType; defaultValue = 1 })) { entry ->
+                state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
+                    val due = full.cards.filter { !it.due.isAfter(state.now) }
+                    LessonScreen(
+                        full,
+                        entry.arguments?.getInt("page") ?: 1,
+                        onReport = { model.reportLesson(full, it) },
+                        onDone = { model.markSeen(Guide.NOTES_READ) },
+                        onCards = if (due.isEmpty()) null else ({ nav.popBackStack(); model.startCards(due); nav.navigate("cards") }),
+                        onQuiz = { nav.popBackStack(); openQuiz(full) },
+                        onBack = back,
+                    )
                 }
             }
             composable("help") { HelpScreen({ model.showGuideAgain(); goHome() }, back) }
@@ -282,6 +327,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         isNew = entry.arguments?.getBoolean("new") == true,
                         model,
                         onLearn = { nav.navigate("learn/${full.set.id}") },
+                        onLesson = { openLesson(OpenLesson(full.set.id)) },
                         onQuiz = { openQuiz(full) },
                         onBack = back,
                     )
@@ -305,7 +351,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         model.resetNewSet()
                     }
                 }
-                NewSetScreen(newSet, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() })
+                NewSetScreen(newSet, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() }, onPath = { model.resetNewSet(); nav.popBackStack(); openPath() })
             }
             composable("cards") {
                 CardsScreen(

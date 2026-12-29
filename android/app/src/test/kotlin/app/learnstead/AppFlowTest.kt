@@ -335,6 +335,82 @@ class AppFlowTest {
         ui.waitUntil(10_000) { shadowOf(ui.activity.application).nextStartedActivity?.action == Intent.ACTION_CHOOSER }
     }
 
+    @Test
+    fun theAiTeachesTheWholeCourse() {
+        onboard("20", "Let the AI write my material")
+        waitFor("No material? No problem")
+        ui.onNodeWithText("Paste your syllabus (optional)").performScrollTo().performTextInput("Cells\nEnergy\nGenes\nPlants")
+        shot("20-path-form")
+        tap("Make my topic list")
+        waitFor("0 of 4 topics done")
+        shot("21-path")
+        tap("Start this topic")
+        waitFor("Page 1 of 4. Written by AI")
+        shot("22-lesson")
+        repeat(3) { tap("Next page") }
+        tap("Finish")
+        waitFor("You finished the lesson")
+        tap("Take a short quiz")
+        val questions = model.quiz.value!!.questions.size
+        repeat(questions) { i ->
+            val question = model.quiz.value!!.question!!
+            tap(question.choices[(question.correctIndex + if (i == 0) 1 else 0) % 4])
+            tap(if (i == questions - 1) "Finish" else "Next question")
+        }
+        tap("Explain my mistakes")
+        tap("Extra lesson on this (Pro)")
+        waitFor("Let the AI teach you the whole course")
+        back()
+        back()
+        waitFor("Keep going with Pro")
+        shot("23-path-locked")
+        tap("See Pro")
+        tap("Start free trial")
+        waitFor("You have Pro")
+        back()
+        waitFor("Energy")
+        tap("Start this topic")
+        waitFor("Page 1 of 4. Written by AI")
+        back()
+        tap("Change topics")
+        ui.onNodeWithText("New topic").performScrollTo().performTextInput("Evolution")
+        tap("Add topic")
+        waitFor("Evolution")
+        tap("Done")
+        assertEquals(5, model.study.path.size)
+        back()
+        tap("Open my path")
+        waitFor("1 of 5 topics done")
+    }
+
+    @Test
+    fun proFindsOutFirstWhatTheStudentKnows() {
+        store.pro.value = app.learnstead.store.ProPlan("token")
+        onboard("20", "Let the AI write my material")
+        tap("Make my topic list")
+        tap("Take the start test")
+        repeat(8) { i ->
+            waitFor("Question ${i + 1} of 8")
+            tap(if (i == 3) "I don't know" else "Right")
+        }
+        waitFor("7 of 8 correct")
+        shot("24-start-test")
+        tap("See my path")
+        waitFor("The start test showed that this one needs work")
+        assertEquals("Causes and effects", model.study.nextTopic!!.title)
+        tap("Start this topic")
+        waitFor("Page 1 of 4. Written by AI")
+        val topic = model.study.sets.single()
+        back()
+        back()
+        model.startQuiz(topic)
+        model.answer((model.quiz.value!!.question!!.correctIndex + 1) % 4)
+        ui.waitUntil(10_000) { ui.waitForIdle(); model.study.mistakes.isNotEmpty() }
+        tap("Tutor")
+        tap("Write me an extra lesson on this")
+        waitFor("Page 5 of 5. Written by AI")
+    }
+
     private val StudyViewModel.study get() = (screen.value as Screen.Ready).study
 
     private companion object {

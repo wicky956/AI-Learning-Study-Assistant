@@ -55,6 +55,12 @@ data class Profile(
     val examsUsed: Int = 0,
     val sampleExamUsed: Boolean = false,
     val bonusDay: LocalDate? = null,
+    @ColumnInfo(defaultValue = "0") val pathsUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val startTestsUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val topicsUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val extrasUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val freePathUsed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
     /** What the student has seen once: tips, first steps, and reasons for which the upgrade screen opened by itself. */
     val promptsSeen: List<String> = emptyList(),
 )
@@ -77,6 +83,8 @@ data class Subject(
     @ColumnInfo(defaultValue = "0") val skillChecked: Boolean = false,
     /** All different questions answered in this subject, without the sample chapter. */
     @ColumnInfo(defaultValue = "0") val questionsAnswered: Int = 0,
+    @ColumnInfo(defaultValue = "") val examBoard: String = "",
+    @ColumnInfo(defaultValue = "0") val startTestDone: Boolean = false,
 ) {
     val learner get() = Learner(level, skill, aim)
     val skillCheck get() = SkillCheck(skill, skillAnswers, skillRight, skillChecked)
@@ -99,6 +107,25 @@ data class StudySet(
     val createdAt: Instant,
     val covered: Boolean = false,
     val sample: Boolean = false,
+    /** The pages are a lesson written by the AI and not the student's own material. */
+    @ColumnInfo(defaultValue = "0") val aiWritten: Boolean = false,
+)
+
+/** One topic of the AI Study Path. Its lesson is written when the student starts it. */
+@Entity(
+    tableName = "path_topics",
+    foreignKeys = [ForeignKey(Subject::class, ["id"], ["subjectId"], onDelete = ForeignKey.CASCADE)],
+)
+data class PathTopic(
+    @PrimaryKey val id: String,
+    @ColumnInfo(index = true) val subjectId: String,
+    val position: Int,
+    val title: String,
+    val summary: String,
+    /** The study set with the lesson. A deleted set leaves its id here, and the topic is open again. */
+    val setId: String? = null,
+    /** From the start test. Null when it asked nothing about this topic. */
+    val known: Boolean? = null,
 )
 
 @Entity(
@@ -397,6 +424,21 @@ interface StudyDao {
     @Query("UPDATE exam_questions SET reported = 1 WHERE id = :id")
     suspend fun reportExamQuestion(id: String)
 
+    @Query("SELECT * FROM path_topics ORDER BY position")
+    fun watchPathTopics(): Flow<List<PathTopic>>
+
+    @Query("SELECT * FROM path_topics WHERE subjectId = :subjectId ORDER BY position")
+    suspend fun pathTopics(subjectId: String): List<PathTopic>
+
+    @Upsert
+    suspend fun savePathTopics(topics: List<PathTopic>)
+
+    @Query("DELETE FROM path_topics WHERE id = :id")
+    suspend fun deletePathTopic(id: String)
+
+    @Query("DELETE FROM path_topics WHERE subjectId = :subjectId")
+    suspend fun deletePath(subjectId: String)
+
     @Query("SELECT * FROM messages ORDER BY id")
     fun watchMessages(): Flow<List<Message>>
 
@@ -486,10 +528,10 @@ class Converters {
     entities = [
         Profile::class, StudySet::class, Page::class, Note::class, Card::class, Question::class,
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
-        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class,
+        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class,
     ],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

@@ -19,6 +19,7 @@ import app.learnstead.data.TutorMode
 import app.learnstead.data.TutorReply
 import app.learnstead.data.mistakeTopics
 import app.learnstead.data.ratingOf
+import app.learnstead.data.withoutLesson
 import app.learnstead.reminders.reminderText
 import app.learnstead.store.ProPlan
 import java.time.Duration
@@ -247,7 +248,7 @@ class StudyRepositoryTest {
         val topics = mistakeTopics(data().sets)
         assertEquals(missed.map { it.id }.toSet(), topics.flatMap { it.questions }.map { it.id }.toSet())
         val topic = topics.first()
-        assertTrue(data().sets.single().notes.any { it.heading == topic.title })
+        assertTrue(topic.title in data().sets.single().let { set -> set.notes.map { it.heading } + set.set.title })
 
         repository.askTutor("Help me with my mistakes in ${topic.title}.", TutorMode.MISTAKES, deep = false, topic)
         val sent = services.asked.last()
@@ -269,6 +270,70 @@ class StudyRepositoryTest {
         assertEquals(points + 4, data().profile!!.points)
         assertTrue(data().quizResults.isEmpty())
         assertEquals(0, today().quizzesFinished)
+    }
+
+    @Test
+    fun theFreePathHasOneTopicThatIsAlsoOneOfTheFreeSets() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("My notes", "Typed notes", pages)
+        repository.makePath("AQA", "Glycolysis\nEnzymes\nGenetics")
+        val path = data().pathOf("biology")
+        assertEquals(listOf("Glycolysis", "Enzymes", "Genetics"), path.map { it.title })
+        assertEquals(0, left(Use.PATHS))
+        assertThrows(StudyException::class.java) { runBlocking { repository.makePath("", "Other") } }
+        assertThrows(StudyException::class.java) { runBlocking { repository.makeStartTest() } }
+        val id = repository.startTopic(path[0].id)
+        // The student's own material about the topic goes along, and the other topics are named.
+        val sent = services.lessons.single()
+        assertEquals(listOf("Enzymes", "Genetics"), sent.others)
+        assertTrue(sent.pages.isNotEmpty())
+        val made = data().sets.first { it.set.id == id }
+        assertTrue(made.set.aiWritten)
+        assertEquals(3, made.pages.size)
+        assertEquals(id, data().pathOf("biology")[0].setId)
+        assertEquals(1, left(Use.SETS))
+        // Starting it again only opens it, and the next one needs Pro.
+        assertEquals(id, repository.startTopic(path[0].id))
+        assertThrows(StudyException::class.java) { runBlocking { repository.startTopic(path[1].id) } }
+        clock.advance(Duration.ofDays(40))
+        assertEquals(0, left(Use.TOPICS))
+        assertEquals(1, services.lessons.size)
+    }
+
+    @Test
+    fun proTestsFirstAndGetsExtraLessonsOnMistakes() = runBlocking {
+        store.pro.value = ProPlan("token")
+        repository.createProfile(profile(), subject())
+        repository.makePath("", (1..8).joinToString("\n") { "Topic $it" })
+        val questions = repository.makeStartTest()
+        val path = data().pathOf("biology")
+        assertEquals(8, questions.size)
+        repository.finishStartTest(path.associate { it.id to (it.position != 4) }, right = 7, total = 8)
+        assertEquals(Skill.ADVANCED, data().subjects.single().skill)
+        assertEquals(0, data().subjects.single().questionsAnswered)
+        assertEquals(false, data().pathOf("biology")[4].known)
+
+        val id = repository.startTopic(path[4].id)
+        assertEquals(29, left(Use.TOPICS))
+        assertEquals(20, left(Use.SETS))
+        val missed = data().sets.single().questions.first()
+        repository.answerQuestion(missed.id, wrong(missed))
+        val page = repository.addExtraLesson(mistakeTopics(data().sets).single())
+        assertEquals(4, page)
+        val set = data().sets.single()
+        assertEquals(id, set.set.id)
+        assertEquals(4, set.pages.size)
+        assertEquals(missed.question, services.lessons.last().mistakes.single().question)
+        assertTrue(set.questions.any { it.sourcePage == 4 })
+        assertEquals(29, left(Use.EXTRAS))
+
+        // A deleted lesson opens its topic again.
+        repository.deleteSet(id)
+        assertEquals(8, data().pathOf("biology").withoutLesson(data().sets).size)
+        repository.addPathTopic("My own")
+        repository.deletePathTopic(path[0].id)
+        assertEquals("My own", data().pathOf("biology").last().title)
+        assertEquals(8, data().pathOf("biology").size)
     }
 
     private val chapter = (1..6).map { page -> SourcePage(page, "Page $page explains how cells release energy from glucose. ".repeat(20).trim()) }

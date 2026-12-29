@@ -6,7 +6,7 @@ import type { Kind, Limits, User } from './limits.ts';
 import { privacyPage } from './privacy.ts';
 import type { FindUser } from './pro.ts';
 import type { SaveReport } from './reports.ts';
-import { parseExam, parseReport, parseSender, parseStudySet, parseTutor, type Sender } from './requests.ts';
+import { parseExam, parseLesson, parsePath, parseReport, parseSender, parseStartTest, parseStudySet, parseTutor, type Sender } from './requests.ts';
 import { keepSupported } from './studySet.ts';
 
 const MAX_BODY_BYTES = 500_000;
@@ -68,6 +68,26 @@ export function createApp({ ai, limits, checkIntegrity, findUser, saveReport, co
         return { title: request.title, quizQuestions };
       }),
     ),
+
+    'POST /api/study-path/topics': route(parsePath, (request, user) =>
+      counted('paths', user, async () => ({ topics: await ai.makeTopics(request, user.pro) })),
+    ),
+
+    'POST /api/study-path/start-test': route(parseStartTest, (request, user) =>
+      counted('tests', user, async () => ({ questions: await ai.makeStartTest(request) })),
+    ),
+
+    'POST /api/study-path/lesson': route(parseLesson, (request, user) => {
+      const write = async () => {
+        const { pages, material } = await ai.makeLesson(request);
+        const kept = keepSupported(material, pages);
+        if (kept.quizQuestions.length === 0) throw new UserError(503, "The lesson didn't turn out well. Please try again.");
+        return { title: request.topic, pages, ...kept };
+      };
+      if (request.mistakes.length > 0) return counted('extras', user, write);
+      // The free lesson is also one of the free sets, so it adds little to the cost of a free user.
+      return counted('topics', user, () => (user.pro ? write() : counted('sets', user, write)));
+    }),
 
     'POST /api/tutor/reply': route(parseTutor, (request, user) =>
       counted('replies', user, () => ai.tutor({ ...request, deep: request.deep && user.pro })),
