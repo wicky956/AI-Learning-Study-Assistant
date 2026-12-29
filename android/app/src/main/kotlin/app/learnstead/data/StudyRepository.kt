@@ -220,7 +220,7 @@ class StudyRepository(
             Use.SETS -> if (sameMonth) profile.setsUsed else 0
             Use.REPLIES -> if (sameMonth) profile.repliesUsed else 0
             Use.EXAMS -> if (!pro) (if (profile.sampleExamUsed) 1 else 0) else if (sameMonth) profile.examsUsed else 0
-            Use.PATHS -> if (!pro) (if (profile.freePathUsed) 1 else 0) else if (sameMonth) profile.pathsUsed else 0
+            Use.PATHS -> if (!pro) listOf(profile.freePathUsed, profile.secondFreePathUsed).count { it } else if (sameMonth) profile.pathsUsed else 0
             Use.TOPICS -> if (!pro) (if (profile.freeTopicUsed) 1 else 0) else if (sameMonth) profile.topicsUsed else 0
             Use.START_TESTS -> if (sameMonth) profile.startTestsUsed else 0
             Use.EXTRAS -> if (sameMonth) profile.extrasUsed else 0
@@ -247,7 +247,7 @@ class StudyRepository(
                 Use.SETS -> p.copy(setsUsed = p.setsUsed + amount)
                 Use.REPLIES -> p.copy(repliesUsed = p.repliesUsed + amount)
                 Use.EXAMS -> if (pro) p.copy(examsUsed = p.examsUsed + amount) else p.copy(sampleExamUsed = true)
-                Use.PATHS -> if (pro) p.copy(pathsUsed = p.pathsUsed + amount) else p.copy(freePathUsed = true)
+                Use.PATHS -> if (pro) p.copy(pathsUsed = p.pathsUsed + amount) else p.copy(freePathUsed = true, secondFreePathUsed = p.freePathUsed)
                 Use.TOPICS -> if (pro) p.copy(topicsUsed = p.topicsUsed + amount) else p.copy(freeTopicUsed = true)
                 Use.START_TESTS -> p.copy(startTestsUsed = p.startTestsUsed + amount)
                 Use.EXTRAS -> p.copy(extrasUsed = p.extrasUsed + amount)
@@ -304,7 +304,10 @@ class StudyRepository(
 
     private fun course(subject: Subject) = Course(subject.name, subject.examBoard, subject.learner)
 
-    /** Makes the list of topics for the open subject. An older list goes, but its finished lessons stay in the Library. */
+    /**
+     * Makes the list of topics for the open subject. An older list goes, but every lesson
+     * stays: it moves to the new topic with the same name, or keeps its own place at the start.
+     */
     suspend fun makePath(examBoard: String, syllabus: String) {
         checkLeft(Use.PATHS, "You have used all your topic lists. You can still change the list you have.")
         updateSubject { it.copy(examBoard = examBoard) }
@@ -312,9 +315,15 @@ class StudyRepository(
         val topics = services.makeTopics(course(subject), syllabus)
         if (topics.isEmpty()) throw StudyException("The AI couldn't make topics for this subject. Check its name and try again.")
         db.withTransaction {
+            val sets = dao.sets().map { it.set.id }.toSet()
+            val begun = dao.pathTopics(subject.id).filter { it.setId in sets }.toMutableList()
+            val new = topics.map { topic ->
+                val same = begun.firstOrNull { PassageSearch.sameTopic(it.title, topic.title) }?.also { begun -= it }
+                PathTopic(UUID.randomUUID().toString(), subject.id, 0, topic.title, topic.summary, same?.setId)
+            }
             dao.deletePath(subject.id)
-            dao.savePathTopics(topics.mapIndexed { i, topic -> PathTopic(UUID.randomUUID().toString(), subject.id, i, topic.title, topic.summary) })
-            dao.saveSubject((dao.subject(subject.id) ?: subject).copy(startTestDone = false))
+            dao.savePathTopics((begun + new).mapIndexed { i, topic -> topic.copy(position = i) })
+            dao.saveSubject((dao.subject(subject.id) ?: subject).copy(startTestDone = false, topicsMatched = syllabus.isNotBlank()))
             countUse(Use.PATHS)
         }
         startDay()
@@ -351,6 +360,7 @@ class StudyRepository(
         checkSkill()
     }
 
+    suspend fun confirmTopics() = updateSubject { it.copy(topicsMatched = true) }
     suspend fun skipStartTest() = updateSubject { it.copy(startTestDone = true) }
 
     /** Lets the AI write the lesson of a topic. Returns the id of its new set. */

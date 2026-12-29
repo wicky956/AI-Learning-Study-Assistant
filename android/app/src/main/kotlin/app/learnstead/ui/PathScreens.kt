@@ -1,5 +1,9 @@
 package app.learnstead.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -36,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -125,11 +130,15 @@ class PathSession(private val repository: StudyRepository, private val scope: Co
 }
 
 private const val MAX_SYLLABUS = 12_000
+private const val MAX_CONTENTS_PHOTOS = 5
 
 @Composable
 fun PathScreen(
     state: StudyState,
     session: PathSession,
+    contents: Contents,
+    onPhotos: (List<Uri>) -> Unit,
+    onContentsUsed: () -> Unit,
     onLearner: (Learner) -> Unit,
     onOpen: (OpenLesson) -> Unit,
     onStart: (PathTopic) -> Unit,
@@ -138,28 +147,39 @@ fun PathScreen(
     onBack: () -> Unit,
 ) = SubPage("AI Study Path", onBack) {
     val now by session.state.collectAsStateWithLifecycle()
-    var renew by rememberSaveable { mutableStateOf(false) }
+    var form by rememberSaveable { mutableStateOf<PathForm?>(null) }
     when {
         now.work == PathWork.TOPICS -> {
             PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.ic_spark)
             MakingScene(Kind.TUTOR)
             Waiting("The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
         }
-        state.path.isEmpty() || renew -> PathForm(state, now.error, onLearner, onUpgrade, onCancel = if (renew) ({ renew = false }) else null) { board, syllabus ->
-            renew = false
+        state.path.isEmpty() || form != null -> PathForm(
+            state, now.error, form == PathForm.MATCH, contents, onPhotos, onContentsUsed, onLearner, onUpgrade,
+            onCancel = if (form != null) ({ form = null }) else null,
+        ) { board, syllabus ->
+            form = null
             session.makeTopics(board, syllabus)
         }
         else -> {
             now.error?.let { ErrorText(it) }
-            PathList(state, session, onOpen, onStart, onTest, onUpgrade) { renew = true }
+            PathList(state, session, onOpen, onStart, onTest, onUpgrade) { form = it }
         }
     }
 }
+
+/** Why the form is open while there is a list already. */
+enum class PathForm { NEW, MATCH }
 
 @Composable
 private fun PathForm(
     state: StudyState,
     error: String?,
+    /** Makes the list again from the student's own syllabus or book. */
+    match: Boolean,
+    contents: Contents,
+    onPhotos: (List<Uri>) -> Unit,
+    onContentsUsed: () -> Unit,
     onLearner: (Learner) -> Unit,
     onUpgrade: () -> Unit,
     onCancel: (() -> Unit)?,
@@ -167,17 +187,27 @@ private fun PathForm(
 ) {
     var board by rememberSaveable { mutableStateOf(state.subject.examBoard) }
     var syllabus by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(contents.text) {
+        if (contents.text.isNotBlank()) {
+            syllabus = "$syllabus\n${contents.text}".trim().take(MAX_SYLLABUS)
+            onContentsUsed()
+        }
+    }
     if (state.pathsLeft == 0) {
         Panel {
-            PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "The free version has one topic list.", Kind.TUTOR, R.drawable.ic_lock)
+            PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "You can still add and remove topics yourself.", Kind.TUTOR, R.drawable.ic_lock)
         }
         if (!state.isPro) MainButton("See Pro", onClick = onUpgrade)
         if (onCancel != null) SecondButton("Keep my topics", onClick = onCancel)
         return
     }
-    PanelHead("No material? No problem", "The AI plans your whole course and writes a lesson for each topic.", Kind.TUTOR, R.drawable.ic_spark)
-    if (onCancel != null) Hint("The new list takes the place of the old one. Lessons you already have stay in your Library.")
-    Panel {
+    if (match) {
+        PanelHead("Match your own course", "Take a photo of the contents page of your book, or paste your syllabus.", Kind.TUTOR, R.drawable.ic_library)
+    } else {
+        PanelHead("No material? No problem", "The AI plans your whole course and writes a lesson for each topic.", Kind.TUTOR, R.drawable.ic_spark)
+    }
+    if (onCancel != null) Hint("The new list takes the place of the old one. Lessons you already have stay.")
+    if (!match) Panel {
         PanelTitle(state.subject.name)
         LearnerForm(state.subject.learner, "A good guess is enough. The app adjusts it with your answers.", onLearner)
         Hint(
@@ -185,16 +215,39 @@ private fun PathForm(
             else "For a top grade: the whole course, with the finer details and harder questions.",
         )
     }
-    OutlinedTextField(board, { board = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("Exam or exam board (optional)") }, singleLine = true)
+    if (!match) OutlinedTextField(board, { board = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("Exam or exam board (optional)") }, singleLine = true)
     OutlinedTextField(
         syllabus, { syllabus = it.take(MAX_SYLLABUS) }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
-        label = { Text("Paste your syllabus (optional)") }, maxLines = 8,
+        label = { Text(if (match) "Your topics or syllabus" else "Paste your syllabus (optional)") }, maxLines = 8,
     )
-    Hint("With a syllabus, the list follows it exactly. Without one, the AI lists what such a course usually covers.")
+    ContentsPhoto(contents.reading, onPhotos)
+    contents.error?.let { ErrorText(it) }
+    Hint(
+        if (syllabus.isNotBlank()) "Check the text and correct it where needed. The list will follow it."
+        else "With a syllabus or your book's contents page, the list follows your own course. Without one, the AI lists what such a course usually covers.",
+    )
     error?.let { ErrorText(it) }
-    MainButton("Make my topic list", shine = true) { onMake(board, syllabus) }
+    MainButton(if (match) "Match my topics" else "Make my topic list", enabled = !contents.reading && (!match || syllabus.isNotBlank()), shine = true) { onMake(board, syllabus) }
     if (onCancel != null) TextButton(onCancel) { Text("Keep my topics") }
     AiNote()
+}
+
+/** Reads the contents page of the student's book. The photo stays on the phone. */
+@Composable
+private fun ContentsPhoto(reading: Boolean, onPhotos: (List<Uri>) -> Unit) {
+    val context = LocalContext.current
+    var file by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val uri = file
+        if (taken && uri != null) onPhotos(listOf(uri))
+    }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_CONTENTS_PHOTOS)) { if (it.isNotEmpty()) onPhotos(it) }
+    SecondButton(if (reading) "Reading the photo" else "Take a photo of the contents page", !reading) {
+        val uri = newPhotoFile(context)
+        file = uri
+        camera.launch(uri)
+    }
+    TextButton({ photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !reading) { Text("Choose photos") }
 }
 
 @Composable
@@ -205,7 +258,7 @@ private fun PathList(
     onStart: (PathTopic) -> Unit,
     onTest: () -> Unit,
     onUpgrade: () -> Unit,
-    onRenew: () -> Unit,
+    onForm: (PathForm) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var added by rememberSaveable { mutableStateOf("") }
@@ -220,6 +273,13 @@ private fun PathList(
     }
     TipCard(Tip.PATH)
 
+    if (!state.subject.topicsMatched) {
+        Panel {
+            PanelHead("Do these topics match your book?", "The AI listed what such a course usually covers. Your own course can differ.", Kind.TUTOR, R.drawable.ic_library)
+            MainButton("Match them with my book") { onForm(PathForm.MATCH) }
+            TextButton({ session.edit { confirmTopics() } }) { Text("Yes, they match") }
+        }
+    }
     if (state.isPro && fresh && !state.subject.startTestDone && state.startTestsLeft > 0) {
         Panel {
             PanelHead("What do you know already?", "8 quick questions. Topics you find hard then come first.", Kind.QUIZ, R.drawable.ic_target)
@@ -280,7 +340,7 @@ private fun PathList(
                 added = ""
             }
         }
-        TextButton(onRenew) { Text("Make a new list") }
+        TextButton({ onForm(PathForm.NEW) }) { Text("Make a new list") }
         MainButton("Done") { editing = false }
     } else {
         SecondButton("Change topics") { editing = true }

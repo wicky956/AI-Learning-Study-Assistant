@@ -388,6 +388,15 @@ class AppFlowTest {
         store.pro.value = app.learnstead.store.ProPlan("token")
         onboard("20", "Let the AI write my material")
         tap("Make my topic list")
+        tap("Match them with my book")
+        waitFor("Match your own course")
+        // A photographed contents page arrives as text that the student can correct.
+        model.contents.value = app.learnstead.ui.Contents(text = "The basics\nImportant terms\nHow it works\nCauses and effects\nReview")
+        waitFor("Check the text and correct it")
+        shot("25-match")
+        tap("Match my topics")
+        waitFor("0 of 5 topics done")
+        assertTrue(model.study.subject.topicsMatched)
         tap("Take the start test")
         repeat(8) { i ->
             waitFor("Question ${i + 1} of 8")

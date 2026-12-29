@@ -285,9 +285,13 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                 }
             }
             composable("path") {
+                val contents by model.contents.collectAsStateWithLifecycle()
                 PathScreen(
                     state,
                     model.path,
+                    contents,
+                    onPhotos = { model.readContents(it) },
+                    onContentsUsed = { model.contents.value = Contents() },
                     onLearner = model::setLearner,
                     onOpen = ::openLesson,
                     onStart = { model.path.start(it); nav.navigate("making") },

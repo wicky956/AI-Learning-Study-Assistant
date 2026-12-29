@@ -134,7 +134,7 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
     if (!hasText && !busy) TextButton(onPath) { Text("No material? Let the AI write it") }
 }
 
-private fun newPhotoFile(context: Context): Uri {
+internal fun newPhotoFile(context: Context): Uri {
     val folder = File(context.cacheDir, "photos").apply { mkdirs() }
     // Older photos have been read already.
     folder.listFiles()?.forEach { it.delete() }

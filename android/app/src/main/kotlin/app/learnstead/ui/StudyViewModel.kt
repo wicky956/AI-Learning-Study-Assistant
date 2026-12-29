@@ -202,6 +202,9 @@ data class NewSet(
     val createdId: String? = null,
 )
 
+/** The text of a photographed contents page. The student checks it before it is used. */
+data class Contents(val reading: Boolean = false, val text: String = "", val error: String? = null)
+
 class StudyViewModel(
     private val repository: StudyRepository,
     private val pageReader: PageReader,
@@ -438,6 +441,17 @@ class StudyViewModel(
             } catch (e: StudyException) {
                 newSet.update { it.copy(creating = false, error = e.message) }
             }
+        }
+    }
+
+    val contents = MutableStateFlow(Contents())
+
+    fun readContents(uris: List<Uri>) = viewModelScope.launch {
+        contents.value = Contents(reading = true)
+        contents.value = try {
+            Contents(text = pageReader.readPhotos(uris).joinToString("\n") { it.text })
+        } catch (e: StudyException) {
+            Contents(error = e.message)
         }
     }
 

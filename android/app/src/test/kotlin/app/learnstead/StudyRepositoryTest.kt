@@ -279,8 +279,8 @@ class StudyRepositoryTest {
         repository.makePath("AQA", "Glycolysis\nEnzymes\nGenetics")
         val path = data().pathOf("biology")
         assertEquals(listOf("Glycolysis", "Enzymes", "Genetics"), path.map { it.title })
-        assertEquals(0, left(Use.PATHS))
-        assertThrows(StudyException::class.java) { runBlocking { repository.makePath("", "Other") } }
+        assertEquals(1, left(Use.PATHS))
+        assertTrue(data().subjects.single().topicsMatched)
         assertThrows(StudyException::class.java) { runBlocking { repository.makeStartTest() } }
         val id = repository.startTopic(path[0].id)
         // The student's own material about the topic goes along, and the other topics are named.
@@ -295,7 +295,13 @@ class StudyRepositoryTest {
         // Starting it again only opens it, and the next one needs Pro.
         assertEquals(id, repository.startTopic(path[0].id))
         assertThrows(StudyException::class.java) { runBlocking { repository.startTopic(path[1].id) } }
+
+        // The second free list is for the student's own book, and the lesson moves along.
+        repository.makePath("", "Cells\nEnzymes\nThe steps of glycolysis")
+        assertEquals(listOf("Cells" to null, "Enzymes" to null, "The steps of glycolysis" to id), data().pathOf("biology").map { it.title to it.setId })
         clock.advance(Duration.ofDays(40))
+        assertEquals(0, left(Use.PATHS))
+        assertThrows(StudyException::class.java) { runBlocking { repository.makePath("", "Other") } }
         assertEquals(0, left(Use.TOPICS))
         assertEquals(1, services.lessons.size)
     }
@@ -330,8 +336,13 @@ class StudyRepositoryTest {
         // A deleted lesson opens its topic again.
         repository.deleteSet(id)
         assertEquals(8, data().pathOf("biology").withoutLesson(data().sets).size)
+        repository.startTopic(path[1].id)
+        repository.makePath("", "Plants\nAnimals")
+        assertEquals(listOf("Topic 2", "Plants", "Animals"), data().pathOf("biology").map { it.title })
+        repository.makePath("", (1..8).joinToString("\n") { "Topic $it" })
+        assertEquals(8, data().pathOf("biology").size)
         repository.addPathTopic("My own")
-        repository.deletePathTopic(path[0].id)
+        repository.deletePathTopic(data().pathOf("biology")[0].id)
         assertEquals("My own", data().pathOf("biology").last().title)
         assertEquals(8, data().pathOf("biology").size)
     }

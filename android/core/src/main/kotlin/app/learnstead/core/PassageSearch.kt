@@ -40,6 +40,13 @@ object PassageSearch {
     fun cut(question: String, page: SetPage): SetPage =
         page.copy(page = page.page.copy(text = excerpt(page.page.text, terms(question).toSet())))
 
+    /** True when one title has all the words of the other, such as "Enzymes" and "How enzymes work". */
+    fun sameTopic(one: String, other: String): Boolean {
+        val a = terms(one).toSet()
+        val b = terms(other).toSet()
+        return a.isNotEmpty() && b.isNotEmpty() && (a.containsAll(b) || b.containsAll(a))
+    }
+
     /** The position of the text that shares most words with the question, or null when none does. */
     fun closest(question: String, texts: List<String>): Int? {
         val wanted = terms(question).toSet()

@@ -60,6 +60,7 @@ data class Profile(
     @ColumnInfo(defaultValue = "0") val topicsUsed: Int = 0,
     @ColumnInfo(defaultValue = "0") val extrasUsed: Int = 0,
     @ColumnInfo(defaultValue = "0") val freePathUsed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val secondFreePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
     /** What the student has seen once: tips, first steps, and reasons for which the upgrade screen opened by itself. */
     val promptsSeen: List<String> = emptyList(),
@@ -85,6 +86,8 @@ data class Subject(
     @ColumnInfo(defaultValue = "0") val questionsAnswered: Int = 0,
     @ColumnInfo(defaultValue = "") val examBoard: String = "",
     @ColumnInfo(defaultValue = "0") val startTestDone: Boolean = false,
+    /** The topic list follows a syllabus, or the student said that it fits their course. */
+    @ColumnInfo(defaultValue = "0") val topicsMatched: Boolean = false,
 ) {
     val learner get() = Learner(level, skill, aim)
     val skillCheck get() = SkillCheck(skill, skillAnswers, skillRight, skillChecked)
@@ -530,8 +533,8 @@ class Converters {
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
         PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class,
     ],
-    version = 5,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
+    version = 6,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

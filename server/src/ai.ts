@@ -146,7 +146,7 @@ const topicInstructions = (learner: Learner) => `You plan courses for students a
 ${COURSE_DATA}
 The list is for ${LEVEL_RULES[learner.level]}
 ${TOPIC_AIMS[learner.aim]}
-With a syllabus, use only its topics, in its order. Without one, list what such a course usually covers. Do not claim to know the official syllabus of an exam board.
+With a syllabus, use only its topics, in its order. It can be the text of a photographed contents page: ignore page numbers, exercises and other parts that are not topics, correct misread words, and join short sections that belong together. Without one, list what such a course usually covers. Do not claim to know the official syllabus of an exam board.
 Each topic fits one lesson of about 15 minutes. Put topics that others build on first.
 title has at most 8 words and no number. summary says in one sentence what the student will be able to do.
 problem is "none" in most cases. It is "needs_own_material" when a correct lesson would depend on recent news, current law, prices or texts that only the student's class has.

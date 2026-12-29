@@ -169,7 +169,7 @@ private class HelpTopic(val title: String, val text: String, val kind: Kind, @pa
 private val HelpTopics = listOf(
     "Study every day" to listOf(
         HelpTopic("Material", "Add a PDF, photos of pages or typed notes. The app writes short notes, flashcards and questions from it. Every item names its page, so you can check it.", Kind.STREAK, R.drawable.ic_pdf),
-        HelpTopic("AI Study Path", "No material? The AI lists the topics of your course for your level and aim, and writes a lesson for each topic you start. Cards, quizzes, exams and the tutor then use it. The lessons are checked by AI, but they can still be wrong.", Kind.TUTOR, R.drawable.ic_spark),
+        HelpTopic("AI Study Path", "No material? The AI lists the topics of your course for your level and aim, and writes a lesson for each topic you start. A photo of your book's contents page makes the list follow your own course. Cards, quizzes, exams and the tutor then use it. The lessons are checked by AI, but they can still be wrong.", Kind.TUTOR, R.drawable.ic_spark),
         HelpTopic("Step by step notes", "Open a set in Library and read one point at a time. Say each note in your own words before you go on.", Kind.TUTOR, R.drawable.ic_notes),
         HelpTopic("Flashcards", "Say the answer first, then turn the card. Each card comes back shortly before you would forget it.", Kind.CARDS),
         HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. The ones you missed come back in the next quiz.", Kind.QUIZ),

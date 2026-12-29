@@ -23,7 +23,7 @@ export interface Limits {
 /** Most uses by all phones together in one day. They cap the AI bill. */
 export type DailyTotals = Record<Kind, number>;
 
-const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 1, tests: 0, topics: 1, extras: 0 };
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0 };
 const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30 };
 const NAMES: Record<Kind, string> = {
   sets: 'study sets',
@@ -81,7 +81,7 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
 
       if (limit === 0) throw new UserError(403, `Pro includes ${NAMES[kind]}.`);
       if (!(await add(own, 1, limit, seconds))) {
-        if (!nextMonth) throw new UserError(429, `You have used your free ${SAMPLES[kind]}. Pro includes ${PRO[kind]} a month.`);
+        if (!nextMonth) throw new UserError(429, `You have used your free ${SAMPLES[kind]}${limit > 1 ? 's' : ''}. Pro includes ${PRO[kind]} a month.`);
         const reset = nextMonth.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
         throw new UserError(429, `You have used all ${limit} ${NAMES[kind]} for this month. You get more on ${reset}.`);
       }
