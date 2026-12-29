@@ -62,6 +62,8 @@ data class Profile(
     @ColumnInfo(defaultValue = "0") val freePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val secondFreePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
+    @ColumnInfo(defaultValue = "1") val soundOn: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val vibrationOn: Boolean = true,
     /** What the student has seen once: tips, first steps, and reasons for which the upgrade screen opened by itself. */
     val promptsSeen: List<String> = emptyList(),
 )
@@ -533,8 +535,8 @@ class Converters {
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
         PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class,
     ],
-    version = 6,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+    version = 7,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

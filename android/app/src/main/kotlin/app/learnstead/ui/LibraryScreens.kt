@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.learnstead.data.FullSet
 import app.learnstead.data.Question
+import app.learnstead.sound.Sound
 import kotlin.math.roundToInt
 
 @Composable
@@ -74,6 +75,7 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
         Celebration(confetti = true) {
             Pace(Mood.CHEER, 104.dp)
             Text("Your study set is ready", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Applause(Sound.READY)
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

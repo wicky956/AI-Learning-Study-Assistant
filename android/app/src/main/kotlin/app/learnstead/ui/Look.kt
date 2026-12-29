@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.learnstead.R
+import app.learnstead.sound.Sound
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -205,7 +206,7 @@ fun Celebration(confetti: Boolean, content: @Composable ColumnScope.() -> Unit) 
 
 /** The end of a session: the score, what it earned, and confetti when it went well. */
 @Composable
-fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrate: Boolean) = Celebration(celebrate) {
+fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrate: Boolean, sound: Sound = if (celebrate) Sound.FINISH else Sound.READY) = Celebration(celebrate) {
     if (percent != null) {
         Row(verticalAlignment = Alignment.Bottom) {
             Ring(percent, Kind.CARDS.bright, 132.dp, track = onHero.copy(alpha = 0.18f))
@@ -225,6 +226,7 @@ fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrat
             }
         }
     }
+    Applause(sound)
 }
 
 /** Three dots while the tutor writes. */

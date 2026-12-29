@@ -23,6 +23,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.learnstead.data.PageReader
+import app.learnstead.sound.Sound
 import app.learnstead.ui.AppParts
 import app.learnstead.ui.LearnsteadUi
 import app.learnstead.ui.Screen
@@ -56,8 +57,10 @@ class AppFlowTest {
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
         model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store), PageReader(ui.activity), store)
-        ui.setContent { LearnsteadUi(model, AppParts(store)) }
+        ui.setContent { LearnsteadUi(model, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
     }
+
+    private val heard = mutableListOf<Pair<Sound, Int>>()
 
     private fun waitFor(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun tap(text: String) {
@@ -187,6 +190,9 @@ class AppFlowTest {
             tap(if (i == 9) "Finish" else "Next question")
         }
         waitFor("9 of 10 correct")
+        // One wrong answer first. After that, every right one in a row is a step higher.
+        assertEquals(listOf(Sound.WRONG to 0) + (0..8).map { Sound.RIGHT to it }, heard.filter { it.first == Sound.WRONG || it.first == Sound.RIGHT })
+        ui.waitUntil(5_000) { heard.last().first in setOf(Sound.FINISH, Sound.BADGE) }
         shot("4-quiz-result")
         tap("Explain my mistakes")
         waitFor("You missed 1 question here")
@@ -228,6 +234,19 @@ class AppFlowTest {
         tap("Settings")
         waitFor("Daily reminder")
         shot("8-settings")
+        tap("Listen to one")
+        assertEquals(Sound.FINISH, heard.last().first)
+        tap("Sounds")
+        waitUntilGone("Listen to one")
+        tap("Vibration")
+        ui.waitUntil(5_000) { ui.waitForIdle(); !model.study.profile.vibrationOn }
+        heard.clear()
+        tap("Today")
+        tap("Take another quiz")
+        waitFor("Question 1 of 10")
+        tap(model.quiz.value!!.question!!.rightAnswer)
+        waitFor("Correct")
+        assertTrue(heard.isEmpty())
     }
 
     private fun swipeCard(right: Boolean) {
@@ -298,7 +317,10 @@ class AppFlowTest {
         tap("Make practice exam")
         waitFor("Question 1 of")
         val exam = model.study.exams.single()
+        heard.clear()
         tap(exam.questions.first().let { it.choices[it.correctIndex] })
+        // The real exam is quiet too.
+        assertTrue(heard.isEmpty())
         shot("13-exam")
         tap("Submit exam")
         tap("Submit")

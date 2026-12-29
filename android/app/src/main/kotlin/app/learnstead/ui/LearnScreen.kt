@@ -43,6 +43,7 @@ import androidx.compose.ui.zIndex
 import app.learnstead.core.KeyTerms
 import app.learnstead.data.FullSet
 import app.learnstead.data.Note
+import app.learnstead.sound.Sound
 
 /** The notes, one point at a time, with a moment to repeat each note from memory. */
 @Composable
@@ -60,6 +61,7 @@ fun LearnScreen(full: FullSet, onDone: () -> Unit, onCards: (() -> Unit)?, onQui
             percent = null,
             points = 0,
             celebrate = notes.isNotEmpty(),
+            sound = Sound.READY,
         )
         if (onCards != null) MainButton("Review the flashcards", shine = true, onClick = onCards)
         if (full.usableQuestions.isNotEmpty()) {

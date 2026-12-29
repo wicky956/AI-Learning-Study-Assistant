@@ -11,6 +11,7 @@ import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyDatabase
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.deviceId
+import app.learnstead.sound.SoundPlayer
 import app.learnstead.ui.AppParts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,9 +49,12 @@ class LearnsteadApp : Application() {
         )
     }
 
+    private val sounds by lazy { SoundPlayer(this) }
+
     fun parts(onTimeChanged: () -> Unit) = AppParts(
         store,
         ads,
+        sounds,
         privacyUrl = BuildConfig.SERVER_URL.let { if (it.isEmpty()) "" else "$it/privacy" },
         testPanel = { build.TestPanel(repository, onTimeChanged) },
     )

@@ -183,6 +183,7 @@ private val HelpTopics = listOf(
     ),
     "See your progress" to listOf(
         HelpTopic("Rating and badges", "Each subject has a rating out of 5 from your last 10 results, and badges from Bronze to Diamond. You can share them as a picture without your name.", Kind.CARDS, R.drawable.ic_trophy),
+        HelpTopic("Sounds", "Short sounds mark answers, finished steps and new badges. Practice exams stay quiet. You can turn sounds and vibration off in Settings.", Kind.TUTOR, R.drawable.ic_settings),
         HelpTopic("Streak and points", "Finish your plan every day to keep your streak. One rest day a week is fine. Points open new app colors.", Kind.STREAK),
     ),
     "Free and Pro" to listOf(

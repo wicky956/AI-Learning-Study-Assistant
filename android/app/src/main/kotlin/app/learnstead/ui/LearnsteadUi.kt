@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
@@ -53,6 +57,7 @@ import app.learnstead.ads.Ads
 import app.learnstead.data.FullSet
 import app.learnstead.data.MistakeTopic
 import app.learnstead.reminders.Reminders
+import app.learnstead.sound.Sounds
 import app.learnstead.store.Store
 
 private enum class MainTab(val label: String, @DrawableRes val icon: Int) {
@@ -68,6 +73,7 @@ class AppParts(
     val store: Store,
     /** Null when the app has no ads. */
     val ads: Ads? = null,
+    val sounds: Sounds = Sounds { _, _ -> },
     val privacyUrl: String = "",
     /** Tools for testers at the end of Settings. */
     val testPanel: @Composable () -> Unit = {},
@@ -96,7 +102,20 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
                 LaunchedEffect(ads) { if (activity != null) ads?.prepare(activity, p.age) }
                 LaunchedEffect(p.reminderOn, p.reminderHour, p.reminderMinute) { Reminders.update(context, p) }
                 val tips = remember(p.promptsSeen) { Tips(p.promptsSeen) { model.markSeen(it) } }
-                CompositionLocalProvider(LocalTips provides tips) { Study(screen.study, model, parts, ads) }
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                val sounds = remember(p.soundOn, parts, lifecycle) {
+                    // A set can get ready while the student is in another app.
+                    Sounds { sound, step -> if (p.soundOn && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) parts.sounds.play(sound, step) }
+                }
+                val touch = LocalHapticFeedback.current
+                val wins = remember { Wins() }
+                SideEffect { wins.update(screen.study.data) }
+                CompositionLocalProvider(
+                    LocalTips provides tips,
+                    LocalSounds provides sounds,
+                    LocalWins provides wins,
+                    LocalHapticFeedback provides if (p.vibrationOn) touch else NoVibration,
+                ) { Study(screen.study, model, parts, ads) }
             }
         }
     }
@@ -269,7 +288,10 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     parts.privacyUrl,
                     onChange = { new ->
                         model.updateProfile {
-                            it.copy(reminderOn = new.reminderOn, reminderHour = new.reminderHour, reminderMinute = new.reminderMinute)
+                            it.copy(
+                                reminderOn = new.reminderOn, reminderHour = new.reminderHour, reminderMinute = new.reminderMinute,
+                                soundOn = new.soundOn, vibrationOn = new.vibrationOn,
+                            )
                         }
                     },
                     onHelp = { nav.navigate("help") },

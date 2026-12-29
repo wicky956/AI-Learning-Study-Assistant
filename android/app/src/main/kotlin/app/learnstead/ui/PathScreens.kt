@@ -61,6 +61,7 @@ import app.learnstead.data.PathTopic
 import app.learnstead.data.StartQuestion
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
+import app.learnstead.sound.Sound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -395,9 +396,11 @@ fun AiNote() = Hint("Lessons are written by AI and checked by AI a second time. 
 @Composable
 fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBack: () -> Unit) = SubPage("AI Study Path", onBack) {
     val now by session.state.collectAsStateWithLifecycle()
+    val sounds = LocalSounds.current
     LaunchedEffect(now.ready) {
         now.ready?.let {
             session.opened()
+            sounds.play(Sound.READY, 0)
             onReady(it)
         }
     }
@@ -482,7 +485,7 @@ fun LessonScreen(
         LaunchedEffect(Unit) { onDone() }
         ResultHero(
             "You finished the lesson", "Now make it stay. Practise it while it is fresh.",
-            percent = null, points = 0, celebrate = pages.isNotEmpty(),
+            percent = null, points = 0, celebrate = pages.isNotEmpty(), sound = Sound.READY,
         )
         if (onCards != null) MainButton("Review the flashcards", shine = true, onClick = onCards)
         if (full.usableQuestions.isNotEmpty()) {

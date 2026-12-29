@@ -28,7 +28,7 @@ import app.learnstead.R
 import app.learnstead.core.StudyRules
 import app.learnstead.data.BadgeKind
 
-private val BadgeKind.title
+val BadgeKind.title
     get() = when (this) {
         BadgeKind.FIRST_SET -> "First set"
         BadgeKind.WEEK_STREAK -> "7-day streak"

@@ -66,6 +66,7 @@ import app.learnstead.data.Card
 import app.learnstead.data.FullSet
 import app.learnstead.data.Question
 import app.learnstead.data.StudyRepository
+import app.learnstead.sound.Sound
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -99,6 +100,8 @@ fun CardsScreen(
     var last by remember { mutableStateOf(Rating.GOOD) }
     RunBar(session.remembered.toFloat() / session.total, Kind.CARDS.bright)
     Hint("${session.total - session.remembered} left")
+    val sounds = LocalSounds.current
+    val flip = { sounds.play(Sound.FLIP, 0); onFlip() }
     val rate = { rating: Rating -> last = rating; onRate(rating) }
     AnimatedContent(
         CardFace(card, session.flipped),
@@ -111,10 +114,10 @@ fun CardsScreen(
         contentKey = { it.card.id },
         label = "card",
     ) { face ->
-        FlipCard(face, more = session.queue.size > 1, onFlip, onKnown = { known -> rate(if (known) Rating.GOOD else Rating.AGAIN) })
+        FlipCard(face, more = session.queue.size > 1, flip, onKnown = { known -> rate(if (known) Rating.GOOD else Rating.AGAIN) })
     }
     if (!session.flipped) {
-        MainButton("Show answer", onClick = onFlip)
+        MainButton("Show answer", onClick = flip)
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val size = Modifier.weight(1f).heightIn(min = 52.dp)
@@ -288,6 +291,7 @@ private fun QuizQuestionView(
     onAskTutor: (Question) -> Unit,
 ) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     val touch = LocalHapticFeedback.current
+    val sounds = LocalSounds.current
     Text("Question ${session.index + 1} of ${session.questions.size}", style = MaterialTheme.typography.labelLarge, color = Kind.QUIZ.text)
     Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     question.choices.forEachIndexed { i, choice ->
@@ -298,7 +302,10 @@ private fun QuizQuestionView(
             else -> ChoiceLook.PASSED
         }
         Choice(i, choice, look, Modifier.arrive(80 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
-            touch.performHapticFeedback(if (i == question.correctIndex) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+            val right = i == question.correctIndex
+            touch.performHapticFeedback(if (right) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+            // Each right answer in a row sounds a little higher.
+            sounds.play(if (right) Sound.RIGHT else Sound.WRONG, if (right) session.inARow else 0)
             onAnswer(i)
         }
     }
