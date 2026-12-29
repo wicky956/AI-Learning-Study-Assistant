@@ -38,18 +38,17 @@ object StudyRules {
     }
 
     /**
-     * Unseen questions first, then wrong ones, then the least practised. Reported ones never return.
+     * Up to half are missed questions, so that a mistake comes back in the very next quiz. Unseen ones
+     * follow, then the other missed ones, then the least practised. Reported ones never return.
      * Equal ones come in a random order, so two students with the same set get different quizzes.
      */
-    fun pickQuiz(questions: List<QuizQuestion>, random: Random = Random.Default): List<QuizQuestion> =
-        questions.filterNot { it.reported }
-            .shuffled(random)
-            .sortedWith(
-                compareBy<QuizQuestion> { it.timesAnswered > 0 }
-                    .thenBy { it.lastAnswerCorrect != false }
-                    .thenBy { it.timesAnswered },
-            )
-            .take(QUIZ_LENGTH)
+    fun pickQuiz(questions: List<QuizQuestion>, random: Random = Random.Default): List<QuizQuestion> {
+        val usable = questions.filterNot { it.reported }.shuffled(random)
+        val missed = usable.filter { it.lastAnswerCorrect == false }
+        val others = (usable - missed.toSet()).sortedBy { it.timesAnswered }
+        val (unseen, known) = others.partition { it.timesAnswered == 0 }
+        return (missed.take(QUIZ_LENGTH / 2) + unseen + missed.drop(QUIZ_LENGTH / 2) + known).take(QUIZ_LENGTH)
+    }
 
     /** Half from remembered cards, 30% from recent quizzes, 20% from topics covered. */
     fun readiness(cards: List<CardMemory>, quizzes: List<QuizResult>, topics: List<Topic>, now: Instant, fsrs: Fsrs = Fsrs()): Readiness {

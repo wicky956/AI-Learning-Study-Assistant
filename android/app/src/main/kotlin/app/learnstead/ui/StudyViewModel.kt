@@ -18,6 +18,7 @@ import app.learnstead.data.Card
 import app.learnstead.data.FullExam
 import app.learnstead.data.FullSet
 import app.learnstead.data.Message
+import app.learnstead.data.MistakeTopic
 import app.learnstead.data.Outcome
 import app.learnstead.data.PageReader
 import app.learnstead.data.Profile
@@ -28,6 +29,7 @@ import app.learnstead.data.StudyDay
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.Subject
+import app.learnstead.data.mistakeTopics
 import app.learnstead.store.Store
 import java.time.Instant
 import java.time.LocalDate
@@ -113,6 +115,8 @@ data class StudyState(
         .minByOrNull { mastery.getValue(it.set.id) }
         ?.takeIf { mastery.getValue(it.set.id) < StudyRules.MASTERED }
 
+    val mistakes: List<MistakeTopic> by lazy { mistakeTopics(sets) }
+
     fun accuracy(setId: String): Double? {
         val results = quizResults.filter { it.setId == setId }
         val total = results.sumOf { it.total }
@@ -147,6 +151,8 @@ data class QuizSession(
     /** Right answers since the last mistake. */
     val inARow: Int = 0,
     val outcome: Outcome = Outcome(),
+    /** Only questions the student missed before. */
+    val retry: Boolean = false,
     val finished: Boolean = false,
 ) {
     val question get() = questions.getOrNull(index)
@@ -290,6 +296,11 @@ class StudyViewModel(
         quiz.value = QuizSession(set.set.id, set.set.title, picked.map { byId.getValue(it.id) })
     }
 
+    /** Only the missed questions of one topic. */
+    fun startRetry(topic: MistakeTopic) {
+        quiz.value = QuizSession(topic.setId, topic.title, topic.questions.shuffled().take(StudyRules.QUIZ_LENGTH), retry = true)
+    }
+
     fun answer(choice: Int) {
         val session = quiz.value ?: return
         val question = session.question ?: return
@@ -301,7 +312,7 @@ class StudyViewModel(
             correct = session.correct + if (right) 1 else 0,
             inARow = if (right) session.inARow + 1 else 0,
         )
-        viewModelScope.launch { repository.answerQuestion(question.id, right) }
+        viewModelScope.launch { repository.answerQuestion(question.id, choice) }
     }
 
     fun nextQuestion() {
@@ -333,6 +344,10 @@ class StudyViewModel(
         quiz.value = session.copy(finished = finished)
         if (finished && session.answered > 0) {
             viewModelScope.launch {
+                if (session.retry) {
+                    repository.finishRetry(session.correct)
+                    return@launch
+                }
                 val outcome = repository.finishQuiz(session.setId, session.correct, session.answered)
                 quiz.update { if (it?.finished == true) it.copy(outcome = outcome) else it }
             }

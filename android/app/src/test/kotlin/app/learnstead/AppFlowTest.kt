@@ -140,6 +140,7 @@ class AppFlowTest {
         waitFor("You know the basics")
         shot("1-steps-done")
         tap("Got it")
+        waitFor("Fix your mistakes")
 
         // Later tips come one at a time.
         waitFor("Plan shows what comes next")
@@ -186,6 +187,20 @@ class AppFlowTest {
             tap(if (i == 9) "Finish" else "Next question")
         }
         waitFor("9 of 10 correct")
+        shot("4-quiz-result")
+        tap("Explain my mistakes")
+        waitFor("You missed 1 question here")
+        shot("4-mistakes")
+        tap("Explain my mistakes")
+        waitFor("You picked")
+        waitFor("Got it now?")
+        shot("4-explained")
+        tap("Try these questions again")
+        tap(model.quiz.value!!.question!!.rightAnswer)
+        tap("Finish")
+        waitFor("off your list")
+        shot("4-fixed")
+        assertTrue(model.study.mistakes.isEmpty())
         tap("Back to Today")
         waitFor("Today's plan is done")
         shot("5-done")

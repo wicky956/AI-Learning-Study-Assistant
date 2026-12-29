@@ -5,6 +5,7 @@ const MAX_SET_PAGES = 20;
 const MAX_EXAM_PAGES = 60;
 const MAX_CHARACTERS = 90_000;
 const MAX_MESSAGES = 8;
+const MAX_MISTAKES = 4;
 const EXAM_QUESTIONS = 40;
 
 /** Sent with every request: which phone it is and, for Pro, the Google Play purchase. */
@@ -30,12 +31,20 @@ export interface MaterialRequest extends Sender {
   pages: Page[];
 }
 
-export const TUTOR_MODES = ['guide', 'simpler', 'example', 'quiz'] as const;
+export const TUTOR_MODES = ['guide', 'simpler', 'example', 'quiz', 'mistakes'] as const;
 export type TutorMode = (typeof TUTOR_MODES)[number];
 
 export interface TutorMessage {
   role: 'student' | 'tutor';
   text: string;
+}
+
+/** A quiz question that the student answered wrong. */
+export interface Mistake {
+  question: string;
+  rightAnswer: string;
+  /** What the student picked instead. */
+  chosen?: string;
 }
 
 export interface TutorRequest extends Sender {
@@ -46,6 +55,7 @@ export interface TutorRequest extends Sender {
   deep: boolean;
   messages: TutorMessage[];
   passages: Page[];
+  mistakes: Mistake[];
 }
 
 export interface Report extends Sender {
@@ -83,6 +93,18 @@ function learner(value: any): Learner {
     skill: pick(SKILLS, value?.skill, 'intermediate'),
     aim: pick(AIMS, value?.aim, 'pass'),
   };
+}
+
+/** App versions before 0.8.0 send none. */
+function mistakes(value: unknown): Mistake[] {
+  return (Array.isArray(value) ? value : [])
+    .slice(0, MAX_MISTAKES)
+    .map((one: any) => ({
+      question: shortText(one?.question, 400),
+      rightAnswer: shortText(one?.rightAnswer, 300),
+      chosen: shortText(one?.chosen, 300) || undefined,
+    }))
+    .filter((one: Mistake) => one.question && one.rightAnswer);
 }
 
 function pages(value: unknown, most: number): Page[] {
@@ -136,6 +158,7 @@ export function parseTutor(body: string): TutorRequest {
     deep: json.deep === true,
     messages,
     passages: pages(json.passages, 4).map((page) => ({ ...page, text: page.text.slice(0, 1600) })),
+    mistakes: mistakes(json.mistakes),
   };
 }
 

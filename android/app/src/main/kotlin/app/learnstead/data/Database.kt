@@ -166,7 +166,10 @@ data class Question(
     val reported: Boolean = false,
     val timesAnswered: Int = 0,
     val lastAnswerCorrect: Boolean? = null,
+    val lastChoice: Int? = null,
 ) {
+    val rightAnswer get() = choices[correctIndex]
+
     fun toCore() = QuizQuestion(
         id, setId, question, choices, correctIndex, explanation, sourcePage, supportingQuote,
         reported, timesAnswered, lastAnswerCorrect,
@@ -485,8 +488,8 @@ class Converters {
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
         PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

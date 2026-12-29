@@ -52,6 +52,7 @@ enum class Tip(val text: String) {
     QUIZ("Pick one answer. You see at once if it is right, and why. Wrong ones come back in your next quiz."),
     WRONG_ANSWER("Still not clear? \"Ask the tutor\" explains this question from your own page."),
     TUTOR("Ask in your own words. Under a reply you can ask for a simpler one, an example or a small test."),
+    MISTAKES("The tutor knows which quiz questions you missed. It explains them, and then you try them again. A right answer takes a question off the list."),
     PLAN("Your first day is done. Plan shows what comes next, day by day, and how ready you are."),
     READINESS("Readiness combines your cards, quizzes and topics. It grows when you study a little every day."),
     REWARDS("Each day with a finished plan makes your streak longer. Points open new colors, and every subject has its own badges."),
@@ -164,8 +165,9 @@ private val HelpTopics = listOf(
         HelpTopic("Material", "Add a PDF, photos of pages or typed notes. The app writes short notes, flashcards and questions from it. Every item names its page, so you can check it.", Kind.STREAK, R.drawable.ic_pdf),
         HelpTopic("Step by step notes", "Open a set in Library and read one point at a time. Say each note in your own words before you go on.", Kind.TUTOR, R.drawable.ic_notes),
         HelpTopic("Flashcards", "Say the answer first, then turn the card. Each card comes back shortly before you would forget it.", Kind.CARDS),
-        HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. New questions come first, then the ones you missed.", Kind.QUIZ),
+        HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. The ones you missed come back in the next quiz.", Kind.QUIZ),
         HelpTopic("Tutor", "Ask about anything in your own material. The tutor is an AI and can be wrong, so check the page it names.", Kind.TUTOR, R.drawable.ic_tutor),
+        HelpTopic("Fix your mistakes", "The tutor sees which quiz and practice exam questions you missed, sorted by topic. Let it explain them, then try them again. A right answer takes a question off the list.", Kind.TUTOR, R.drawable.ic_target),
     ),
     "Get ready for the exam" to listOf(
         HelpTopic("Plan and readiness", "Plan shows your days up to the exam. Readiness is made of remembered cards (50%), quizzes (30%) and covered topics (20%).", Kind.QUIZ, R.drawable.ic_calendar),

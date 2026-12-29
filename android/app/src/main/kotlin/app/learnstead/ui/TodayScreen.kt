@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.ads.Ads
 import app.learnstead.core.StudyRules
+import app.learnstead.data.MistakeTopic
 import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
 import kotlin.math.roundToInt
@@ -44,6 +45,7 @@ fun TodayScreen(
     onPracticeExam: () -> Unit,
     onStep: (FirstStep) -> Unit,
     onPlan: () -> Unit,
+    onMistakes: (MistakeTopic) -> Unit,
     ads: Ads?,
 ) = TabPage(
     "Today",
@@ -127,6 +129,13 @@ fun TodayScreen(
             } else {
                 MainButton("Start quiz", shine = true, onClick = onQuiz)
             }
+        }
+    }
+
+    state.mistakes.firstOrNull()?.takeIf { !guided }?.let { topic ->
+        Panel {
+            PanelHead("Fix your mistakes", missedText(topic), Kind.TUTOR, R.drawable.ic_target)
+            SecondButton("Open with the tutor") { onMistakes(topic) }
         }
     }
 

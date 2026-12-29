@@ -308,9 +308,10 @@ class StudyRepository(
         if (rating != Rating.AGAIN) progress(points = POINTS_PER_CARD) { it.copy(cardsReviewed = it.cardsReviewed + 1) }
     }
 
-    suspend fun answerQuestion(questionId: String, correct: Boolean) = db.withTransaction {
+    suspend fun answerQuestion(questionId: String, choice: Int) = db.withTransaction {
         val q = dao.question(questionId) ?: return@withTransaction
-        dao.updateQuestion(q.copy(timesAnswered = q.timesAnswered + 1, lastAnswerCorrect = correct))
+        val correct = choice == q.correctIndex
+        dao.updateQuestion(q.copy(timesAnswered = q.timesAnswered + 1, lastAnswerCorrect = correct, lastChoice = choice))
         // The sample chapter has the same questions for everyone, so it says little about the student's own course.
         val sample = dao.sets().any { it.set.id == q.setId && it.set.sample }
         if (q.timesAnswered == 0 && !sample) countForSkill(answers = 1, right = if (correct) 1 else 0)
@@ -342,6 +343,9 @@ class StudyRepository(
         progress(points = correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
         Outcome(checkSkill(), awardSubjectBadge())
     }
+
+    /** Trying missed questions again gives points only. It must not raise the rating or finish the daily quiz. */
+    suspend fun finishRetry(correct: Int) = db.withTransaction { progress(points = correct * POINTS_PER_CORRECT_ANSWER) { it } }
 
     private suspend fun addResult(setId: String, correct: Int, total: Int, sample: Boolean = false) {
         val subject = openSubject() ?: return
@@ -416,14 +420,32 @@ class StudyRepository(
         if (full.exam.finishedAt != null) return@withTransaction Outcome()
         dao.updateExam(full.exam.copy(finishedAt = clock.instant()))
         val correct = full.questions.count { it.right }
+        keepMistakes(full)
         addResult(setId = "", correct, full.questions.size)
         progress(points = POINTS_PER_EXAM + correct * POINTS_PER_CORRECT_ANSWER) { it.copy(quizzesFinished = it.quizzesFinished + 1) }
         countForSkill(answers = full.questions.count { it.answer != null }, right = correct)
         Outcome(checkSkill(), awardSubjectBadge())
     }
 
+    /** Missed exam questions join the quizzes of their set, so that the student can learn and fix them. */
+    private suspend fun keepMistakes(exam: FullExam) {
+        val sets = dao.sets().associateBy { it.set.id }
+        exam.questions.filter { it.answer != null && !it.right }.groupBy { it.setId }.forEach { (setId, missed) ->
+            val next = (sets[setId] ?: return@forEach).questions.maxOfOrNull { it.position + 1 } ?: 0
+            dao.insertQuestions(
+                missed.mapIndexed { i, q ->
+                    Question(
+                        q.id, setId, next + i, q.question, q.choices, q.correctIndex, q.explanation, q.sourcePage, q.supportingQuote,
+                        timesAnswered = 1, lastAnswerCorrect = false, lastChoice = q.answer,
+                    )
+                },
+            )
+        }
+    }
+
     suspend fun reportExamQuestion(question: ExamQuestion) {
         dao.reportExamQuestion(question.id)
+        dao.deleteQuestion(question.id)
         report(ReportKind.QUESTION, describe(question.question, question.choices, question.correctIndex), question.sourcePage)
     }
 
@@ -431,13 +453,15 @@ class StudyRepository(
 
     /**
      * Sends a question and saves the reply. For [TutorMode.GUIDE] the text is the student's own.
+     * For [TutorMode.MISTAKES] a button writes it and [topic] says which mistakes to explain.
      * The other modes ask about the last answer, so the search also uses the last real question.
      */
-    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean) {
+    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean, topic: MistakeTopic? = null) {
         val subject = openSubject() ?: return
         val before = dao.messages().filter { it.subjectId == subject.id && !it.safety && !it.reported }
         val question = Message(subjectId = subject.id, fromStudent = true, text = text)
-        if (Safety.mentionsDanger(text)) {
+        // The words of a button come from the notes, for example from a psychology chapter, and not from the student.
+        if (topic == null && Safety.mentionsDanger(text)) {
             // Both stay out of later questions to the AI.
             dao.addMessage(question.copy(safety = true))
             dao.addMessage(Message(subjectId = subject.id, fromStudent = false, text = "", safety = true))
@@ -445,18 +469,34 @@ class StudyRepository(
         }
         checkLeft(Use.REPLIES, "You have used all your tutor replies for this month.")
         val pages = pagesOf(subject.id)
-        val topic = if (mode == TutorMode.GUIDE) text else before.lastOrNull { it.fromStudent && it.text !in FOLLOW_UPS.values }?.text ?: text
-        val passages = PassageSearch.find(topic, pages).ifEmpty {
-            // A short follow-up such as "why?" has no words to search for, so it stays with the pages of the last reply.
+        val asked = if (mode == TutorMode.GUIDE || mode == TutorMode.MISTAKES) text else before.lastOrNull { it.fromStudent && it.text !in FOLLOW_UPS.values }?.text ?: text
+        val passages = if (topic != null) {
+            val words = topic.questions.joinToString(" ") { "${it.question} ${it.supportingQuote}" }
+            pages.filter { it.setId == topic.setId && it.page.pageNumber == topic.page }.map { PassageSearch.cut(words, it) }
+        } else {
+            // An answer to the tutor's own question, or a short "why?", is about the page of the last reply.
             val last = before.lastOrNull { !it.fromStudent && it.sources.isNotEmpty() }?.sources.orEmpty()
-            pages.filter { "${it.page.pageNumber}:${it.setId}" in last }
+            val current = pages.filter { "${it.page.pageNumber}:${it.setId}" in last }.take(1)
+                .map { PassageSearch.cut("$asked ${before.last { m -> !m.fromStudent }.text}", it) }
+            val found = PassageSearch.find(asked, pages)
+            (found.take(PassageSearch.MAX_PASSAGES - 1) + current + found.drop(PassageSearch.MAX_PASSAGES - 1))
+                .distinctBy { it.page.pageNumber }.take(PassageSearch.MAX_PASSAGES)
         }.ifEmpty { pages.distinctBy { it.page.pageNumber }.take(1) }
         if (passages.isEmpty()) throw StudyException("Add some study material first. The tutor explains your own pages.")
+
+        val sets = dao.sets().associateBy { it.set.id }
+        val mistakes = topic?.questions ?: passages.flatMap { passage ->
+            sets.getValue(passage.setId).usableQuestions
+                .filter { it.lastAnswerCorrect == false && it.sourcePage == passage.page.pageNumber }
+        }
 
         val questionId = dao.addMessage(question)
         try {
             val reply = services.askTutor(
-                TutorQuestion(subject.name, subject.learner, mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES), passages.map { it.page }),
+                TutorQuestion(
+                    subject.name, subject.learner, mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES),
+                    passages.map { it.page }, mistakes.take(MAX_TUTOR_MISTAKES).map { it.toMistake() },
+                ),
             )
             if (reply.safety) {
                 dao.deleteMessage(questionId)
@@ -533,6 +573,7 @@ class StudyRepository(
         const val SECONDS_PER_EXAM_QUESTION = 90
         const val MIN_EXAM_QUESTIONS = 10
         private const val MAX_TUTOR_MESSAGES = 8
+        private const val MAX_TUTOR_MISTAKES = 4
 
         /** What the buttons under a reply write in the chat. */
         val FOLLOW_UPS = mapOf(

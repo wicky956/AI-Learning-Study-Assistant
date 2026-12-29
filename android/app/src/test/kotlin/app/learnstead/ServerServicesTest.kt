@@ -7,6 +7,7 @@ import app.learnstead.core.StudyAim
 import app.learnstead.core.StudyLevel
 import app.learnstead.data.Digests
 import app.learnstead.data.Message
+import app.learnstead.data.Mistake
 import app.learnstead.data.ReportKind
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyException
@@ -66,7 +67,7 @@ class ServerServicesTest {
     fun asksTheTutorWithTheChatAndThePassages() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"safety":false,"reply":" Look at page 4. ","pages":[4]}"""))
         val chat = listOf(Message(subjectId = "s", fromStudent = false, text = "Hello"), Message(subjectId = "s", fromStudent = true, text = "Why?"))
-        val reply = api.askTutor(TutorQuestion("Biology", learner, TutorMode.SIMPLER, deep = true, chat, pages))
+        val reply = api.askTutor(TutorQuestion("Biology", learner, TutorMode.SIMPLER, deep = true, chat, pages, listOf(Mistake("Where?", "Stroma", null))))
         assertEquals("Look at page 4.", reply.text)
         assertEquals(listOf(4), reply.pages)
         val request = server.takeRequest()
@@ -74,6 +75,7 @@ class ServerServicesTest {
         val json = JSONObject(request.body.readUtf8())
         assertEquals("simpler", json.getString("mode"))
         assertTrue(json.getBoolean("deep"))
+        assertEquals("""[{"question":"Where?","rightAnswer":"Stroma"}]""", json.getJSONArray("mistakes").toString())
         assertEquals("""[{"role":"tutor","text":"Hello"},{"role":"student","text":"Why?"}]""", json.getJSONArray("messages").toString())
         assertEquals(1, json.getJSONArray("passages").length())
     }

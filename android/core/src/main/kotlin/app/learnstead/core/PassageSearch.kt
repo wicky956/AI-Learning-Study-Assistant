@@ -36,6 +36,17 @@ object PassageSearch {
             .map { it.copy(page = it.page.copy(text = excerpt(it.page.text, wanted))) }
     }
 
+    /** The page cut to the part that fits the question. */
+    fun cut(question: String, page: SetPage): SetPage =
+        page.copy(page = page.page.copy(text = excerpt(page.page.text, terms(question).toSet())))
+
+    /** The position of the text that shares most words with the question, or null when none does. */
+    fun closest(question: String, texts: List<String>): Int? {
+        val wanted = terms(question).toSet()
+        val shared = texts.map { text -> terms(text).toSet().count { it in wanted } }
+        return shared.indices.maxByOrNull { shared[it] }?.takeIf { shared[it] > 0 }
+    }
+
     /** The part of a long page that holds most of the wanted words. */
     private fun excerpt(text: String, wanted: Set<String>): String {
         if (text.length <= PASSAGE_LENGTH) return text

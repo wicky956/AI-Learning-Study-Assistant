@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.data.ExamQuestion
 import app.learnstead.data.FullExam
 import app.learnstead.data.FullSet
+import app.learnstead.data.MistakeTopic
 import app.learnstead.data.Outcome
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
@@ -101,7 +102,7 @@ class ExamSession(private val repository: StudyRepository, private val scope: Co
 }
 
 @Composable
-fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, onBack: () -> Unit) = SubPage("Practice exam", onBack) {
+fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, onMistakes: (MistakeTopic) -> Unit, onBack: () -> Unit) = SubPage("Practice exam", onBack) {
     val current by session.state.collectAsStateWithLifecycle()
     val exam = state.exams.firstOrNull { it.exam.id == current.examId }
     when {
@@ -123,7 +124,11 @@ fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, on
         }
         exam == null -> Unit // It was just saved and shows up in a moment.
         exam.exam.finishedAt == null -> RunningExam(exam, current.secondsLeft, session, onBack)
-        else -> ExamResultView(exam, state.sets, session, current.outcome, onRecord)
+        else -> {
+            val asked = exam.questions.map { it.id }.toSet()
+            val topic = state.mistakes.firstOrNull { topic -> topic.questions.any { it.id in asked } }
+            ExamResultView(exam, state.sets, session, current.outcome, onRecord, topic?.let { { onMistakes(it) } })
+        }
     }
 }
 
@@ -166,7 +171,15 @@ private fun RunningExam(exam: FullExam, secondsLeft: Int, session: ExamSession, 
 }
 
 @Composable
-private fun ExamResultView(exam: FullExam, sets: List<FullSet>, session: ExamSession, outcome: Outcome, onRecord: () -> Unit) {
+private fun ExamResultView(
+    exam: FullExam,
+    sets: List<FullSet>,
+    session: ExamSession,
+    outcome: Outcome,
+    onRecord: () -> Unit,
+    /** Opens the tutor with the missed questions. Null when there are none to fix. */
+    onMistakes: (() -> Unit)?,
+) {
     val questions = exam.questions
     val correct = questions.count { it.right }
     var onlyWrong by rememberSaveable { mutableStateOf(true) }
@@ -179,6 +192,7 @@ private fun ExamResultView(exam: FullExam, sets: List<FullSet>, session: ExamSes
         celebrate = percent >= CELEBRATE_FROM,
     )
     OutcomeNews(outcome, onRecord)
+    if (onMistakes != null) MainButton("Explain my mistakes", onClick = onMistakes)
     val byTopic = questions.groupBy { it.setId }.mapNotNull { (id, list) -> sets.firstOrNull { it.set.id == id }?.let { it.set.title to list } }
     if (byTopic.size > 1) {
         Panel {

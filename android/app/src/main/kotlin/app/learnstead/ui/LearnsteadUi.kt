@@ -51,6 +51,7 @@ import androidx.navigation.navArgument
 import app.learnstead.R
 import app.learnstead.ads.Ads
 import app.learnstead.data.FullSet
+import app.learnstead.data.MistakeTopic
 import app.learnstead.reminders.Reminders
 import app.learnstead.store.Store
 
@@ -116,6 +117,16 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     fun openQuiz(set: FullSet) {
         model.startQuiz(set)
         nav.navigate("quiz")
+    }
+
+    fun retry(topic: MistakeTopic) {
+        model.startRetry(topic)
+        nav.navigate("quiz")
+    }
+
+    fun openMistakes(topic: MistakeTopic) {
+        model.tutor.showMistakes(topic)
+        nav.navigate("ask") { launchSingleTop = true }
     }
 
     val suggested by model.upgrade.collectAsStateWithLifecycle()
@@ -211,6 +222,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onPracticeExam = ::newExam,
                     onStep = ::openStep,
                     onPlan = { openTab(MainTab.PLAN) },
+                    onMistakes = ::openMistakes,
                     ads = ads,
                 )
             }
@@ -218,7 +230,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                 LibraryScreen(state, { nav.navigate("set/$it") }, ::addMaterial)
             }
             composable(MainTab.TUTOR.name) {
-                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade)
+                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry)
             }
             composable(MainTab.PLAN.name) {
                 PlanScreen(
@@ -252,7 +264,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
             composable("ask") {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, onBack = back)
+                    TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry, onBack = back)
                 }
             }
             composable("help") { HelpScreen({ model.showGuideAgain(); goHome() }, back) }
@@ -262,7 +274,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             composable("record/{id}") { entry ->
                 state.data.subjects.firstOrNull { it.id == entry.arguments?.getString("id") }?.let { RecordScreen(state.data.recordOf(it), back) }
             }
-            composable("exam") { ExamScreen(state, model.exam, { openRecord(state.subject.id) }, back) }
+            composable("exam") { ExamScreen(state, model.exam, { openRecord(state.subject.id) }, ::openMistakes, back) }
             composable("set/{id}?new={new}", listOf(navArgument("new") { type = NavType.BoolType; defaultValue = false })) { entry ->
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
                     SetScreen(
@@ -315,10 +327,18 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onNext = model::nextQuestion,
                     onReport = model::reportQuestion,
                     onAskTutor = {
+                        model.tutor.hideMistakes()
                         model.tutor.write("Explain this question: ${it.question}")
                         nav.navigate("ask")
                     },
                     onRecord = { openRecord(state.subject.id) },
+                    onMistakes = state.mistakes.filter { it.setId == quiz?.setId }.let { topics ->
+                        // The topic of a question that was just missed, before older ones.
+                        topics.firstOrNull { topic -> topic.questions.any { missed -> quiz?.questions.orEmpty().any { it.id == missed.id } } }
+                            ?: topics.firstOrNull()
+                    }?.let { topic ->
+                        { model.leaveQuiz(set); nav.popBackStack(); openMistakes(topic) }
+                    },
                     ads = ads,
                     onBack = { model.leaveQuiz(set); goHome() },
                 )

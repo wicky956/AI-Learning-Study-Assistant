@@ -51,6 +51,9 @@ class StudyRulesTest {
         val quiz = StudyRules.pickQuiz(all)
         assertEquals("q7", quiz.first().id)
         assertFalse(quiz.any { it.id == "q1" })
+        // Mistakes come back at once, and still leave room for new questions.
+        val fresh = (1..20).map { question(it, if (it <= 8) 1 else 0, correct = if (it <= 8) false else null) }
+        assertEquals(5, StudyRules.pickQuiz(fresh).count { it.lastAnswerCorrect == false })
     }
 
     @Test

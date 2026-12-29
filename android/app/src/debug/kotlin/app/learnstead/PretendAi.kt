@@ -47,6 +47,10 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
             TutorMode.GUIDE -> "Test reply. Page ${page.pageNumber} says: ${sentences.first()} What do you think that means for your question?"
             TutorMode.SIMPLER -> "Test reply. In short: ${sentences.minBy { it.length }}"
             TutorMode.EXAMPLE -> "Test reply. Look at this part of page ${page.pageNumber}: ${sentences.last()}"
+            TutorMode.MISTAKES -> question.mistakes.first().let { missed ->
+                "Test reply. You were asked: ${missed.question} " + (missed.chosen?.let { "You picked \"$it\". " } ?: "") +
+                    "The right answer is \"${missed.rightAnswer}\". Page ${page.pageNumber} says: ${sentences.first()} Can you say it in your own words?"
+            }
             TutorMode.QUIZ -> "Test reply. " + (gaps(listOf(page)).firstOrNull()?.let { "Which word is missing? ${it.text}" } ?: "What is this page about?")
         }
         return TutorReply(text, listOf(page.pageNumber))

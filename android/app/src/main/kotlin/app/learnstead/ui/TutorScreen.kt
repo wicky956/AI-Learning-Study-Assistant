@@ -46,6 +46,7 @@ import app.learnstead.R
 import app.learnstead.ads.Ads
 import app.learnstead.core.BONUS_REPLIES
 import app.learnstead.data.Message
+import app.learnstead.data.MistakeTopic
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.TutorMode
@@ -54,7 +55,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class TutorState(val draft: String = "", val deep: Boolean = false, val waiting: Boolean = false, val error: String? = null)
+data class TutorState(
+    val draft: String = "",
+    val deep: Boolean = false,
+    val waiting: Boolean = false,
+    val error: String? = null,
+    /** The panel with missed questions is open below the chat. */
+    val mistakesOpen: Boolean = false,
+    /** Key of the chosen [MistakeTopic]. */
+    val topic: String? = null,
+    /** Key of the topic that the tutor has just explained. */
+    val explained: String? = null,
+)
 
 /** The chat with the tutor. The messages themselves are saved with the subject. */
 class TutorSession(private val repository: StudyRepository, private val scope: CoroutineScope) {
@@ -66,14 +78,22 @@ class TutorSession(private val repository: StudyRepository, private val scope: C
     fun send() = ask(state.value.draft.trim(), TutorMode.GUIDE)
     fun followUp(mode: TutorMode) = ask(StudyRepository.FOLLOW_UPS.getValue(mode), mode)
 
-    private fun ask(text: String, mode: TutorMode) {
+    fun showMistakes(topic: MistakeTopic?) = state.update { it.copy(mistakesOpen = true, topic = topic?.key, explained = null) }
+    fun hideMistakes() = state.update { it.copy(mistakesOpen = false) }
+
+    fun explain(topic: MistakeTopic) = ask("Help me with my mistakes in ${topic.title}.", TutorMode.MISTAKES, topic)
+
+    private fun ask(text: String, mode: TutorMode, topic: MistakeTopic? = null) {
         if (text.isEmpty() || state.value.waiting) return
         val draft = state.value.draft
         state.update { it.copy(draft = if (mode == TutorMode.GUIDE) "" else draft, waiting = true, error = null) }
         scope.launch {
             try {
-                repository.askTutor(text, mode, state.value.deep)
-                state.update { it.copy(waiting = false) }
+                repository.askTutor(text, mode, state.value.deep, topic)
+                state.update {
+                    if (topic == null) it.copy(waiting = false)
+                    else it.copy(waiting = false, mistakesOpen = true, topic = topic.key, explained = topic.key)
+                }
             } catch (e: StudyException) {
                 state.update { it.copy(draft = draft, waiting = false, error = e.message) }
             }
@@ -107,6 +127,7 @@ fun TutorScreen(
     ads: Ads?,
     onAdd: () -> Unit,
     onUpgrade: (UpgradeReason) -> Unit,
+    onRetry: (MistakeTopic) -> Unit,
     /** Set when the chat was opened from a question and not from its tab. */
     onBack: (() -> Unit)? = null,
 ) {
@@ -116,9 +137,12 @@ fun TutorScreen(
     val list = rememberLazyListState()
     // Only replies that arrive while the chat is open are spoken.
     val oldest = rememberSaveable { state.messages.maxOfOrNull { it.id } ?: 0L }
-    LaunchedEffect(state.messages.size, chat.waiting) {
+    val showMistakes = state.mistakes.isNotEmpty() && !chat.waiting && (state.messages.isEmpty() || chat.mistakesOpen)
+    LaunchedEffect(state.messages.size, chat.waiting, showMistakes) {
         val last = list.layoutInfo.totalItemsCount - 1
-        if (state.messages.isNotEmpty() && last >= 0) list.animateScrollToItem(last)
+        // After an explanation the student reads from its start, with the button below it.
+        val target = if (chat.explained != null && showMistakes) last - 1 else last
+        if (state.messages.isNotEmpty() && target >= 0) list.animateScrollToItem(target)
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 20.dp)) {
@@ -143,7 +167,7 @@ fun TutorScreen(
                     Modifier.padding(vertical = 8.dp),
                 )
             }
-            if (state.sets.isNotEmpty()) item { TipCard(Tip.TUTOR) }
+            if (state.sets.isNotEmpty()) item { TipCard(if (state.mistakes.isEmpty() || LocalTips.current.isNew(Tip.TUTOR)) Tip.TUTOR else Tip.MISTAKES) }
             items(state.messages, key = { it.id }) { message ->
                 Bubble(message, state, speak = message.id > oldest, Modifier.animateItem()) { session.report(message) }
             }
@@ -160,13 +184,27 @@ fun TutorScreen(
             if (state.messages.isEmpty() && state.sets.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                        Pace(Mood.CALM, 132.dp, Modifier.pop())
-                        PanelTitle("What should we look at?")
+                        Pace(Mood.CALM, if (state.mistakes.isEmpty()) 132.dp else 88.dp, Modifier.pop())
+                        PanelTitle(if (state.mistakes.isEmpty()) "What should we look at?" else "Let's start with what you missed")
                         val topic = (state.weakestSet ?: state.sets.first()).set.title
-                        listOf("Explain the main idea of $topic", "What should I remember about $topic?", "Compare the key terms in $topic").forEachIndexed { i, idea ->
+                        if (state.mistakes.isEmpty()) listOf("Explain the main idea of $topic", "What should I remember about $topic?", "Compare the key terms in $topic").forEachIndexed { i, idea ->
                             SuggestionChip({ session.write(idea) }, { Text(idea, Modifier.padding(vertical = 8.dp)) }, Modifier.arrive(200 + i * 110))
                         }
                     }
+                }
+            }
+            if (showMistakes) {
+                item(key = "mistakes") {
+                    val topic = state.mistakes.firstOrNull { it.key == chat.topic } ?: state.mistakes.first()
+                    MistakePanel(
+                        topic,
+                        others = state.mistakes - topic,
+                        explained = chat.explained == topic.key,
+                        canExplain = state.repliesLeft > 0,
+                        onExplain = { session.explain(topic) },
+                        onRetry = { onRetry(topic) },
+                        onPick = session::showMistakes,
+                    )
                 }
             }
             chat.error?.let { item { ErrorText(it) } }
@@ -189,6 +227,14 @@ fun TutorScreen(
             return@Column
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.mistakes.isNotEmpty() && state.messages.isNotEmpty()) {
+                FilterChip(
+                    chat.mistakesOpen,
+                    { if (chat.mistakesOpen) session.hideMistakes() else session.showMistakes(null) },
+                    { Text("My mistakes (${state.mistakes.sumOf { it.questions.size }})") },
+                    enabled = !chat.waiting,
+                )
+            }
             if (state.messages.any { !it.fromStudent && !it.safety }) {
                 AssistChip({ session.followUp(TutorMode.SIMPLER) }, { Text("Simpler") }, enabled = !chat.waiting)
                 AssistChip({ session.followUp(TutorMode.EXAMPLE) }, { Text("Example") }, enabled = !chat.waiting)
@@ -209,6 +255,43 @@ fun TutorScreen(
         Hint(count(state.repliesLeft, "reply", "replies") + " left this month", Modifier.padding(vertical = 8.dp))
     }
     if (clear) ConfirmDialog("Clear this chat?", "All messages in this subject will be removed.", "Clear", { session.clear() }) { clear = false }
+}
+
+fun missedText(topic: MistakeTopic) = "You missed ${count(topic.questions.size, "question")} on ${topic.title}."
+
+/** The missed questions of one topic: first the tutor explains them, then the student tries them again. */
+@Composable
+private fun MistakePanel(
+    topic: MistakeTopic,
+    others: List<MistakeTopic>,
+    explained: Boolean,
+    canExplain: Boolean,
+    onExplain: () -> Unit,
+    onRetry: () -> Unit,
+    onPick: (MistakeTopic) -> Unit,
+) = Panel(Modifier.padding(bottom = 8.dp)) {
+    if (explained) {
+        PanelHead("Got it now?", "A right answer takes a question off your list.", Kind.TUTOR, R.drawable.ic_target)
+        MainButton("Try these questions again", onClick = onRetry)
+    } else {
+        PanelHead(topic.title, "You missed ${count(topic.questions.size, "question")} here.", Kind.QUIZ, R.drawable.ic_target)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            topic.questions.take(2).forEach { Hint("• ${it.question}") }
+            if (topic.questions.size > 2) Hint("and ${topic.questions.size - 2} more")
+        }
+        if (canExplain) {
+            MainButton("Explain my mistakes", onClick = onExplain)
+            SecondButton("Try these questions again", onClick = onRetry)
+        } else {
+            MainButton("Try these questions again", onClick = onRetry)
+        }
+    }
+    if (others.isNotEmpty()) {
+        Hint("Other topics to fix")
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            others.take(6).forEach { other -> SuggestionChip({ onPick(other) }, { Text("${other.title} (${other.questions.size})") }) }
+        }
+    }
 }
 
 @Composable

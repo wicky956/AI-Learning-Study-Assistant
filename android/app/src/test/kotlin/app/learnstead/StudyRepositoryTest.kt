@@ -9,12 +9,15 @@ import app.learnstead.core.StudyLevel
 import app.learnstead.core.Tier
 import app.learnstead.core.Use
 import app.learnstead.data.BadgeKind
+import app.learnstead.data.Mistake
 import app.learnstead.data.Outcome
+import app.learnstead.data.Question
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudySetContent
 import app.learnstead.data.TutorMode
 import app.learnstead.data.TutorReply
+import app.learnstead.data.mistakeTopics
 import app.learnstead.data.ratingOf
 import app.learnstead.reminders.reminderText
 import app.learnstead.store.ProPlan
@@ -121,13 +124,13 @@ class StudyRepositoryTest {
         val id = repository.createSet("Cells", "Typed notes", pages)
         assertEquals(Learner(StudyLevel.UNIVERSITY, Skill.INTERMEDIATE, StudyAim.PASS), services.learners.last())
         val questions = data().sets.single().questions
-        questions.take(10).forEach { repository.answerQuestion(it.id, true) }
+        questions.take(10).forEach { repository.answerQuestion(it.id, it.correctIndex) }
         assertEquals(Outcome(Skill.ADVANCED, Tier.BRONZE), repository.finishQuiz(id, 10, 10))
         repository.createSet("More", "Typed notes", pages)
         assertEquals(Skill.ADVANCED, services.learners.last().skill)
 
         // The same questions again show memory, so they change nothing.
-        repeat(3) { questions.take(10).forEach { repository.answerQuestion(it.id, false) } }
+        repeat(3) { questions.take(10).forEach { repository.answerQuestion(it.id, wrong(it)) } }
         assertEquals(Outcome(), repository.finishQuiz(id, 0, 10))
         assertEquals(0, data().subjects.single().skillAnswers)
 
@@ -151,7 +154,7 @@ class StudyRepositoryTest {
     fun theSampleChapterSaysNothingAboutTheSkill() = runBlocking {
         repository.createProfile(profile(), subject())
         val id = repository.addSample()
-        data().sets.single().questions.forEach { repository.answerQuestion(it.id, true) }
+        data().sets.single().questions.forEach { repository.answerQuestion(it.id, it.correctIndex) }
         assertEquals(Outcome(), repository.finishQuiz(id, 10, 10))
         assertEquals(Skill.INTERMEDIATE, data().subjects.single().skill)
         assertNull(ratingOf(data().quizResults))
@@ -232,6 +235,42 @@ class StudyRepositoryTest {
         assertTrue(repository.canGetBonus(data().profile!!))
     }
 
+    private fun wrong(question: Question) = (question.correctIndex + 1) % 4
+
+    @Test
+    fun theTutorExplainsMissedQuestionsUntilTheyAreRight() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.addSample()
+        assertTrue(mistakeTopics(data().sets).isEmpty())
+        val missed = data().sets.single().questions.groupBy { it.sourcePage }.values.first { it.size > 1 }.take(2)
+        missed.forEach { repository.answerQuestion(it.id, wrong(it)) }
+        val topics = mistakeTopics(data().sets)
+        assertEquals(missed.map { it.id }.toSet(), topics.flatMap { it.questions }.map { it.id }.toSet())
+        val topic = topics.first()
+        assertTrue(data().sets.single().notes.any { it.heading == topic.title })
+
+        repository.askTutor("Help me with my mistakes in ${topic.title}.", TutorMode.MISTAKES, deep = false, topic)
+        val sent = services.asked.last()
+        assertEquals(listOf(topic.page), sent.passages.map { it.pageNumber })
+        val first = topic.questions.first()
+        assertEquals(Mistake(first.question, first.rightAnswer, first.choices[wrong(first)]), sent.mistakes.first())
+        assertEquals(9, left(Use.REPLIES))
+
+        // The answer to the tutor's own question stays with the same page and mistakes.
+        repository.askTutor("ok, because of that", TutorMode.GUIDE, deep = false)
+        assertTrue(topic.page in services.asked.last().passages.map { it.pageNumber })
+        assertTrue(sent.mistakes.first() in services.asked.last().mistakes)
+
+        // One right answer takes a question off the list, without a new result in the rating.
+        val points = data().profile!!.points
+        missed.forEach { repository.answerQuestion(it.id, it.correctIndex) }
+        repository.finishRetry(correct = 2)
+        assertTrue(mistakeTopics(data().sets).isEmpty())
+        assertEquals(points + 4, data().profile!!.points)
+        assertTrue(data().quizResults.isEmpty())
+        assertEquals(0, today().quizzesFinished)
+    }
+
     private val chapter = (1..6).map { page -> SourcePage(page, "Page $page explains how cells release energy from glucose. ".repeat(20).trim()) }
 
     @Test
@@ -255,6 +294,11 @@ class StudyRepositoryTest {
         val result = data().quizResults.single()
         assertEquals(30 to 40, result.correct to result.total)
         assertEquals(50 + 60, data().profile!!.points)
+        // Only the question with a wrong answer can be practised, not the nine left open.
+        val missed = mistakeTopics(data().sets).single().questions.single()
+        assertEquals(exam.questions[30].question, missed.question)
+        repository.reportExamQuestion(exam.questions[30])
+        assertTrue(mistakeTopics(data().sets).isEmpty())
 
         assertThrows(StudyException::class.java) { runBlocking { repository.createExam() } }
         store.pro.value = ProPlan("token")

@@ -235,6 +235,17 @@ test('the tutor gets the last 8 messages and names only pages it was given', asy
   assert.equal((await ask('/api/tutor/reply', { ...chat, messages: [] })).status, 400);
 });
 
+test('the tutor learns which quiz questions the student missed', async () => {
+  const { ask, calls } = await start({ answer: reply });
+  const missed = { question: 'Where is sugar made?', rightAnswer: 'In the stroma', chosen: 'In the thylakoid' };
+  await ask('/api/tutor/reply', { ...chat, mode: 'mistakes', mistakes: [missed, { question: 5 }, missed, missed, missed, missed] });
+  await ask('/api/tutor/reply', chat);
+  const [asked, plain] = calls.filter((call) => call.path === '/responses').map((call) => call.body.instructions as string);
+  assert.equal(asked.split(JSON.stringify(missed)).length - 1, 3);
+  assert.match(asked, /help with the wrong answers/);
+  assert.doesNotMatch(plain, /wrong/);
+});
+
 test('only Pro reaches the deeper tutor', async () => {
   const { ask, calls } = await start({ answer: reply });
   await ask('/api/tutor/reply', { ...chat, deep: true });

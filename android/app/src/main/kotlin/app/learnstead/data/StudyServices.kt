@@ -15,7 +15,7 @@ import org.json.JSONObject
 /** A message that can be shown to the student as it is. */
 class StudyException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-enum class TutorMode { GUIDE, SIMPLER, EXAMPLE, QUIZ }
+enum class TutorMode { GUIDE, SIMPLER, EXAMPLE, QUIZ, MISTAKES }
 
 data class TutorQuestion(
     val subject: String,
@@ -26,6 +26,8 @@ data class TutorQuestion(
     /** The chat so far, oldest first. The last message is the student's question. */
     val messages: List<Message>,
     val passages: List<SourcePage>,
+    /** Wrong quiz answers about these passages. */
+    val mistakes: List<Mistake> = emptyList(),
 )
 
 /** [safety] is true when the student may be in danger, and then [text] is empty. */
@@ -73,7 +75,10 @@ class ServerServices(
                 .put("messages", JSONArray(question.messages.map {
                     JSONObject().put("role", if (it.fromStudent) "student" else "tutor").put("text", it.text)
                 }))
-                .put("passages", toJson(question.passages)),
+                .put("passages", toJson(question.passages))
+                .put("mistakes", JSONArray(question.mistakes.map {
+                    JSONObject().put("question", it.question).put("rightAnswer", it.rightAnswer).put("chosen", it.chosen)
+                })),
         )
         val pages = answer.optJSONArray("pages") ?: JSONArray()
         return TutorReply(answer.optString("reply").trim(), List(pages.length()) { pages.getInt(it) }, answer.optBoolean("safety"))

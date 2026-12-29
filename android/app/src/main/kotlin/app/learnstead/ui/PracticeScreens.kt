@@ -227,6 +227,8 @@ fun QuizScreen(
     onReport: () -> Unit,
     onAskTutor: (Question) -> Unit,
     onRecord: () -> Unit,
+    /** Opens the tutor with the missed questions. Null when there are none in this set. */
+    onMistakes: (() -> Unit)?,
     ads: Ads?,
     onBack: () -> Unit,
 ) = SubPage(session?.title ?: "Quiz", onBack) {
@@ -236,7 +238,11 @@ fun QuizScreen(
             val percent = session.correct * 100 / session.answered
             ResultHero(
                 "${session.correct} of ${session.answered} correct",
-                "Questions you missed come first in the next quiz.",
+                when {
+                    !session.retry -> "Questions you missed come back in the next quiz."
+                    session.correct == session.answered -> "Fixed! These questions are off your list."
+                    else -> "The right ones are off your list. The others stay until you get them."
+                },
                 percent,
                 points = session.correct * StudyRepository.POINTS_PER_CORRECT_ANSWER,
                 celebrate = percent >= CELEBRATE_FROM,
@@ -246,7 +252,13 @@ fun QuizScreen(
             Panel { PanelTitle("No questions left in this set") }
         }
         ads?.Panel()
-        MainButton("Back to Today", onClick = onBack)
+        val missed = session != null && session.correct < session.answered
+        if (onMistakes != null && (missed || session?.retry == true)) {
+            MainButton(if (missed) "Explain my mistakes" else "Fix the next topic", onClick = onMistakes)
+            SecondButton("Back to Today", onClick = onBack)
+        } else {
+            MainButton("Back to Today", onClick = onBack)
+        }
         return@SubPage
     }
     if (session.index == 0 && session.chosen == null) TipCard(Tip.QUIZ)
