@@ -157,7 +157,7 @@ class FakeRecorder(private val clock: TestClock) : Recorder {
     override fun resume() { state.value = Recording(Tape.RUNNING, state.value.millis, now()) }
     override fun stop() { state.value = Recording(Tape.FULL, state.value.length(now())) }
     override fun discard() { state.value = Recording() }
-    override fun loudness() = 0.6f
+    override fun loudness() = (now() / 120 % 97).let { 0.35f + 0.3f * kotlin.math.sin(it * 1.9f) * kotlin.math.cos(it * 0.7f) }
 }
 
 class FakeTranscriber(private val text: String, var length: Long = 60_000) : Transcriber {
