@@ -237,9 +237,9 @@ private fun DrawScope.eye(at: Offset, r: Float, side: Int, pose: Pose) {
     }
     val w = r * 0.175f
     val h = r * 0.225f * open
-    val spot = at + Offset(pose.gaze.x * r * 0.045f, pose.gaze.y * r * 0.05f + r * 0.02f)
+    val spot = at + Offset(pose.gaze.x * r * 0.07f, pose.gaze.y * r * 0.055f + r * 0.02f)
     drawOval(Brush.verticalGradient(0f to Eye, 0.5f to Eye, 1f to EyeWarm, startY = spot.y - h, endY = spot.y + h), spot - Offset(w, h), Size(w * 2, h * 2))
-    drawOval(Color.White, spot + Offset(-r * 0.095f + pose.gaze.x * r * 0.02f, -h * 0.72f), Size(r * 0.125f, r * 0.14f * open))
+    drawOval(Color.White, spot + Offset(-r * 0.095f + pose.gaze.x * r * 0.035f, -h * 0.72f), Size(r * 0.125f, r * 0.14f * open))
     drawCircle(Color.White, r * 0.034f * open, spot + Offset(r * 0.07f, h * 0.42f), alpha = 0.9f)
     // One lash gives the eye its shape.
     drawArc(Eye, if (side == 1) 262f else 188f, 90f, false, spot - Offset(w * 1.04f, h * 1.05f), Size(w * 2.08f, h * 2.1f), style = Stroke(r * 0.045f, cap = StrokeCap.Round))

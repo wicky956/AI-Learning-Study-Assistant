@@ -94,7 +94,7 @@ private fun reading(t: Float, mood: Mood, lids: Float): Pose {
     }
     val glad = part(t, 6.1f, 6.5f)
     return Pose(
-        mood, lids, reads = true, page = part(t, 3.4f, 4.3f),
+        mood, maxOf(lids, 0.2f * down), reads = true, page = part(t, 3.4f, 4.3f),
         gaze = Offset((line * 1.9f - 0.95f) * down, 1.5f * down),
         smile = 0.75f - 0.75f * down,
         ears = sin((t - 6.2f) * 14f) * glad * (1 - part(t, 6.9f, 7.5f)) + 0.25f * sin(t * 1.65f) * down,
