@@ -469,7 +469,7 @@ class AppFlowTest {
         waitFor("Reported. Thank you.")
         tap("Solve another question")
         waitFor("Solved before")
-        waitFor("2 questions left this month")
+        waitFor("4 questions left this month")
         back()
 
         tap("Library")
@@ -541,7 +541,7 @@ class AppFlowTest {
         shot("44-lecture")
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         tap("Record now")
-        waitFor("Stops by itself after 10 minutes")
+        waitFor("Stops by itself after 20 minutes")
         clock.advance(Duration.ofSeconds(95))
         waitForLabel("2 minutes recorded")
         shot("44-running")
@@ -555,7 +555,7 @@ class AppFlowTest {
         shot("44-ready")
         transcriber.length = 30 * 60_000
         tap("Write it down")
-        waitFor("It can have up to 10 minutes")
+        waitFor("It can have up to 20 minutes")
         transcriber.length = 95_000
         tap("Write it down")
         waitFor("words written down")

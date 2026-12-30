@@ -475,7 +475,7 @@ class StudyRepositoryTest {
     fun freeStudentsTryEachNewToolAndTheLimitsStartAgain() = runBlocking {
         repository.createProfile(profile(), subject())
         val id = repository.createSet("Cells", "Typed notes", pages)
-        repeat(3) { repository.solve("Why is the sky blue?", null) }
+        repeat(5) { repository.solve("Why is the sky blue?", null) }
         assertThrows(StudyException::class.java) { runBlocking { repository.solve("One more?", null) } }
         assertEquals("42", data().works.first().solution.answer)
 
@@ -499,7 +499,7 @@ class StudyRepositoryTest {
         clock.advance(Duration.ofDays(40))
         repository.startDay()
         val later = data().profile!!
-        assertEquals(listOf(3, 2, 0), listOf(Use.SOLVES, Use.PAPERS, Use.PODCASTS).map { repository.left(it, later) })
+        assertEquals(listOf(5, 2, 0), listOf(Use.SOLVES, Use.PAPERS, Use.PODCASTS).map { repository.left(it, later) })
         assertThrows(StudyException::class.java) { runBlocking { repository.makePodcast(id) } }
 
         // What was made from a set goes with it.

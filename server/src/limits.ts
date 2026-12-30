@@ -30,7 +30,7 @@ export interface Limits {
 /** Most uses by all phones together in one day. They cap the AI bill. */
 export type DailyTotals = Record<Kind, number>;
 
-const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0, solves: 3, papers: 2, gradings: 4, podcasts: 1, saves: 1500 };
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0, solves: 5, papers: 2, gradings: 4, podcasts: 1, saves: 1500 };
 const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30, solves: 100, papers: 40, gradings: 80, podcasts: 20, saves: 1500 };
 const NAMES: Record<Kind, string> = {
   sets: 'study sets',

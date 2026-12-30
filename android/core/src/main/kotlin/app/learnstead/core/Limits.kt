@@ -15,7 +15,7 @@ enum class Use(val free: Int, val pro: Int) {
     TOPICS(free = 1, pro = 30),
     EXTRAS(free = 0, pro = 30),
 
-    SOLVES(free = 3, pro = 100),
+    SOLVES(free = 5, pro = 100),
 
     /** Written tests and the student's own papers together. */
     PAPERS(free = 2, pro = 40),
@@ -34,5 +34,5 @@ enum class Use(val free: Int, val pro: Int) {
 const val BONUS_REPLIES = 5
 
 /** The longest recording of a lecture, in minutes. */
-const val FREE_LECTURE_MINUTES = 10
+const val FREE_LECTURE_MINUTES = 20
 const val PRO_LECTURE_MINUTES = 90
