@@ -40,6 +40,8 @@ class Pose(
     val step: Float = 0f,
     /** Raises the body from the ground. */
     val lift: Float = 0f,
+    /** Presses the body flat when above 0, on landing, and long when below 0, in the air. */
+    val squash: Float = 0f,
     /** Sits on the ground and holds an open book. */
     val reads: Boolean = false,
     /** Turns a page, from 0 to 1. */
@@ -108,7 +110,7 @@ fun DrawScope.drawPace(center: Offset, r: Float, pose: Pose) {
     val rise = pose.lift * 222f
     withTransform({
         translate(center.x, ground)
-        scale(unit, unit, Offset.Zero)
+        scale(unit * (1 + pose.squash), unit * (1 - pose.squash), Offset.Zero)
         translate(0f, if (pose.reads) -382f else -396f)
     }) { hare(pose, rise, unit) }
 }

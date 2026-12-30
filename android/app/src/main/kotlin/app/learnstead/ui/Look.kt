@@ -28,8 +28,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +57,7 @@ import app.learnstead.sound.Sound
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** Each activity has one color and one icon, the same on every screen. White is readable on all of them. */
 enum class Kind(@param:DrawableRes val icon: Int, @param:DrawableRes val art: Int, val bright: Color, val strong: Color, private val pale: Color) {
@@ -216,7 +221,15 @@ fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrat
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Text(hint, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     if (points > 0) {
-        val earned by grow(points.toFloat(), wait = 500)
+        val earned by grow(points.toFloat(), wait = 1_250)
+        val sounds = LocalSounds.current
+        var counted by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (counted) return@LaunchedEffect
+            delay(1_300) // After the melody.
+            counted = true
+            sounds.play(Sound.COUNT, 0)
+        }
         Surface(shape = CircleShape, color = onHero.copy(alpha = 0.16f), contentColor = onHero) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_star), contentDescription = null, Modifier.size(18.dp), tint = Gold)

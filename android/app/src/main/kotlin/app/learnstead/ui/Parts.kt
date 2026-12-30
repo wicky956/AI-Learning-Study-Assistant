@@ -57,6 +57,7 @@ import app.learnstead.R
 import app.learnstead.core.CardLevel
 import app.learnstead.core.StudyRules
 import app.learnstead.data.Card
+import app.learnstead.sound.Sound
 import kotlin.math.roundToInt
 
 // The building blocks of every page: things with an edge that can be pressed down, and pictures in color.
@@ -98,6 +99,8 @@ fun Push(
     align: Alignment = Alignment.Center,
     role: Role = Role.Button,
     face: Modifier = Modifier,
+    /** Null for a button whose work has a sound of its own. */
+    sound: Sound? = Sound.TAP,
     source: MutableInteractionSource = remember { MutableInteractionSource() },
     inside: @Composable BoxScope.() -> Unit,
 ) {
@@ -105,10 +108,12 @@ fun Push(
     val pressed by source.collectIsPressedAsState()
     val down by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(0.5f, 1_800f), label = "push")
     val alive = enabled || !fades
+    val sounds = LocalSounds.current
+    val click = { if (sound != null) sounds.play(sound, 0); onClick() }
     val body = if (alive) color else colors.surfaceVariant
     val shape = RoundedCornerShape(radius)
     Box(
-        modifier.clip(shape).clickable(source, LocalIndication.current, enabled, role = role, onClick = onClick)
+        modifier.clip(shape).clickable(source, LocalIndication.current, enabled, role = role, onClick = click)
             .drawBehind {
                 val r = CornerRadius(minOf(radius.toPx(), size.minDimension / 2))
                 drawRoundRect(if (alive) edge else body, Offset(0f, lip.toPx()), Size(size.width, size.height - lip.toPx()), r)
@@ -146,7 +151,7 @@ fun PickRow(
     Push(
         onClick, modifier.fillMaxWidth().semantics { if (chosen) selected = true },
         edge = if (chosen) accent else colors.outlineVariant.darker(0.06f), line = if (chosen) accent else colors.outlineVariant,
-        enabled = enabled, align = Alignment.CenterStart,
+        enabled = enabled, align = Alignment.CenterStart, sound = Sound.POP,
     ) {
         Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             if (art != null) Art(art, 36.dp)
@@ -175,7 +180,7 @@ fun RowScope.PickTile(
     Push(
         onClick, modifier.weight(1f).fillMaxHeight().semantics { if (chosen) selected = true },
         edge = if (chosen) accent else colors.outlineVariant.darker(0.06f), line = if (chosen) accent else colors.outlineVariant,
-        enabled = enabled,
+        enabled = enabled, sound = Sound.POP,
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(12.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Art(art, 42.dp)

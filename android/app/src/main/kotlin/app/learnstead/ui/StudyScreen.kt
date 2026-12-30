@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -63,11 +64,14 @@ import app.learnstead.ads.Ads
 import app.learnstead.core.DayPhase
 import app.learnstead.core.StudyRules
 import app.learnstead.data.MistakeTopic
+import app.learnstead.sound.Sound
 import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val DAYS_AHEAD = 3
 
@@ -307,9 +311,20 @@ private fun Road(today: List<Stop>, tag: String, title: String, ahead: List<Stop
     val middles = remember { mutableStateMapOf<Int, Float>() }
     var last by rememberSaveable { mutableIntStateOf(place) }
     val run = remember { Animatable(last.toFloat()) }
+    val land = remember { Animatable(0f) }
+    val sounds = LocalSounds.current
     LaunchedEffect(place) {
-        if (place < last) run.snapTo(place.toFloat()) else run.animateTo(place.toFloat(), tween(500 + 700 * (place - last), 500, FastOutSlowInEasing))
-        last = place
+        if (place > last) {
+            launch { delay(480); sounds.play(Sound.JUMP, 0) }
+            run.animateTo(place.toFloat(), tween(500 + 700 * (place - last), 500, FastOutSlowInEasing))
+            last = place
+            sounds.play(Sound.POP, 0)
+            land.snapTo(1f)
+            land.animateTo(0f, spring(0.28f, 420f))
+        } else {
+            run.snapTo(place.toFloat())
+            last = place
+        }
     }
     // A few waves show where to go on. After that the page rests, which saves the battery.
     val glow = remember { Animatable(1f) }
@@ -362,7 +377,7 @@ private fun Road(today: List<Stop>, tag: String, title: String, ahead: List<Stop
                 // On top of a button when standing, on the road when running.
                 val up = (1 - sin(part * PI.toFloat())) * 44.dp.toPx() + 10.dp.toPx()
                 val step = if (part > 0f) sin(part * measure.length / 9.dp.toPx()) else 0f
-                drawPace(at - Offset(0f, up), 17.dp.toPx(), if (next < 0) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.2f)
+                drawPace(at - Offset(0f, up), 17.dp.toPx(), if (next < 0) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.2f, land.value * 0.16f)
             }
         }
     }
@@ -402,10 +417,11 @@ private fun StopRow(stop: Stop, onLeft: Boolean, now: Boolean, tag: String, modi
             }
         }
     }
+    val sounds = LocalSounds.current
     Row(modifier.fillMaxWidth().heightIn(min = if (now) 146.dp else if (later) 96.dp else 122.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onLeft) button()
         Column(
-            Modifier.weight(1f).clickable(source, null, role = Role.Button, onClick = stop.onClick)
+            Modifier.weight(1f).clickable(source, null, role = Role.Button) { sounds.play(Sound.TAP, 0); stop.onClick() }
                 .semantics { if (now) stateDescription = "Next step" else if (stop.done) stateDescription = "Done" }
                 // Large words need room above and below, where the road crosses.
                 .padding(vertical = if (LocalDensity.current.fontScale > 1.15f) 34.dp else 6.dp),

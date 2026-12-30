@@ -1,10 +1,10 @@
 package app.learnstead.ui
 
-import app.learnstead.core.StudyRules
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -55,6 +55,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.learnstead.R
 import app.learnstead.ads.Ads
+import app.learnstead.core.StudyRules
 import app.learnstead.data.FullSet
 import app.learnstead.data.MistakeTopic
 import app.learnstead.reminders.Reminders
@@ -87,7 +88,7 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
             Screen.Loading -> Box(Modifier.fillMaxSize())
             Screen.Welcome -> {
                 LaunchedEffect(Unit) { Reminders.update(context, null) }
-                WelcomeScreen(model)
+                CompositionLocalProvider(LocalSounds provides parts.sounds) { WelcomeScreen(model) }
             }
             is Screen.Ready -> {
                 val p = screen.study.profile
@@ -255,10 +256,10 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             startDestination = MainTab.STUDY.name,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             // Tabs fade into each other. Pages above them slide in from the right and leave the same way.
-            enterTransition = { fadeIn(tween(220, 60)) + if (toTab()) scaleIn(tween(280), 0.97f) else slideInHorizontally(tween(320)) { it / 4 } },
+            enterTransition = { fadeIn(tween(220, 60)) + if (toTab()) scaleIn(arrival(), 0.96f) else slideInHorizontally(arrival()) { it / 3 } },
             exitTransition = { fadeOut(tween(120)) },
-            popEnterTransition = { fadeIn(tween(220, 60)) },
-            popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { it / 4 } },
+            popEnterTransition = { fadeIn(tween(200, 40)) + scaleIn(arrival(), 0.97f) },
+            popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(200, easing = EaseInCubic)) { it / 3 } },
         ) {
             composable(MainTab.STUDY.name) {
                 StudyScreen(

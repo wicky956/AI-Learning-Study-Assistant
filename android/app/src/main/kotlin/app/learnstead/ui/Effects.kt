@@ -1,13 +1,13 @@
 package app.learnstead.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -60,8 +61,8 @@ fun Modifier.pop(wait: Int = 0): Modifier {
 @Composable
 fun Modifier.arrive(wait: Int): Modifier {
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, tween(320, wait, EaseOutCubic)) }
-    return graphicsLayer { alpha = shown.value; translationX = (1 - shown.value) * 36.dp.toPx() }
+    LaunchedEffect(Unit) { shown.animateTo(1f, arrival(wait)) }
+    return graphicsLayer { alpha = (shown.value * 1.5f).coerceAtMost(1f); translationX = (1 - shown.value) * 48.dp.toPx() }
 }
 
 /** Light runs over the button twice, to show where to go next. */
@@ -172,6 +173,29 @@ fun MarkedText(text: String, places: List<IntRange>, color: Color, modifier: Mod
         },
         style = style,
         onTextLayout = { layout = it },
+    )
+}
+
+/** A title that comes in word by word. The words do not move, so it can be read from the first moment. */
+@Composable
+fun WordsIn(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, fontWeight: FontWeight? = null, color: Color = LocalContentColor.current, textAlign: TextAlign? = null) {
+    var seen by rememberSaveable(text) { mutableStateOf(false) }
+    val words = remember(text) { Regex("\\S+").findAll(text).map { it.range }.toList() }
+    val shown = remember(text) { Animatable(if (seen) words.size + 1f else 0f) }
+    LaunchedEffect(text) {
+        shown.animateTo(words.size + 1f, tween(70 * (words.size + 2), 120, LinearEasing))
+        seen = true
+    }
+    val part = shown.value
+    Text(
+        buildAnnotatedString {
+            append(text)
+            words.forEachIndexed { i, word ->
+                val alpha = ((part - i) / 2f).coerceIn(0f, 1f)
+                if (alpha < 1f) addStyle(SpanStyle(color = color.copy(alpha = color.alpha * alpha)), word.first, word.last + 1)
+            }
+        },
+        modifier, color, style = style, fontWeight = fontWeight, textAlign = textAlign,
     )
 }
 

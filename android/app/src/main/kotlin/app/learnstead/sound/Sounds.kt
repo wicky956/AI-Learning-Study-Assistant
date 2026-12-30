@@ -8,9 +8,18 @@ import androidx.annotation.RawRes
 import app.learnstead.R
 import kotlin.math.pow
 
-/** The few moments that have a sound. tools/make_sounds.py makes the files. */
+/** The moments that have a sound, from quiet and often to loud and rare. tools/make_sounds.py makes the files. */
 enum class Sound(@RawRes val file: Int) {
+    /** A button. */
+    TAP(R.raw.sound_tap),
+    /** Something was chosen or has landed. */
+    POP(R.raw.sound_pop),
     FLIP(R.raw.sound_flip),
+    SWIPE(R.raw.sound_swipe),
+    /** Pace hops. */
+    JUMP(R.raw.sound_jump),
+    /** Points are counted. */
+    COUNT(R.raw.sound_count),
     RIGHT(R.raw.sound_right),
     WRONG(R.raw.sound_wrong),
     READY(R.raw.sound_ready),
@@ -34,7 +43,7 @@ fun interface Sounds {
 class SoundPlayer(context: Context) : Sounds {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val pool = SoundPool.Builder()
-        .setMaxStreams(2)
+        .setMaxStreams(4)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)

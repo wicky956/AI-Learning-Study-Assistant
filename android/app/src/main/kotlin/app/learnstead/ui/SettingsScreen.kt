@@ -100,7 +100,7 @@ fun SettingsScreen(
     }
     Panel {
         val sounds = LocalSounds.current
-        SwitchRow("Sounds", "Short sounds for answers, finished steps and badges. They are off when your phone is on silent.", profile.soundOn) {
+        SwitchRow("Sounds", "Short, quiet sounds for buttons, answers and finished steps. They are off when your phone is on silent.", profile.soundOn) {
             onChange(profile.copy(soundOn = it))
         }
         if (profile.soundOn) TextButton({ sounds.play(Sound.FINISH, 0) }) { Text("Listen to one") }

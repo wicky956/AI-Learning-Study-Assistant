@@ -7,13 +7,15 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.fadeIn
@@ -66,6 +68,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +94,7 @@ import app.learnstead.core.StudyLevel
 import app.learnstead.core.StudyRules
 import app.learnstead.data.Profile
 import app.learnstead.reminders.Reminders
+import app.learnstead.sound.Sound
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -184,8 +190,8 @@ fun WelcomeScreen(model: StudyViewModel) {
             Modifier.weight(1f),
             transitionSpec = {
                 val side = if (forward) 1 else -1
-                (slideInHorizontally(tween(320)) { side * it / 3 } + fadeIn(tween(260))) togetherWith
-                    (slideOutHorizontally(tween(240)) { -side * it / 3 } + fadeOut(tween(160)))
+                (slideInHorizontally(arrival()) { side * it / 3 } + fadeIn(tween(200, 60))) togetherWith
+                    (slideOutHorizontally(tween(180)) { -side * it / 4 } + fadeOut(tween(140)))
             },
             label = "welcome",
         ) { step ->
@@ -293,7 +299,7 @@ private fun <T> Tiles(all: List<T>, art: (T) -> Int, title: (T) -> String, hint:
 @Composable
 private fun SubjectChip(name: String, chosen: Boolean, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Push(onClick, modifier, edge = if (chosen) accent else colors.outlineVariant.darker(0.06f), line = if (chosen) accent else colors.outlineVariant, radius = 16.dp, lip = 3.dp) {
+    Push(onClick, modifier, edge = if (chosen) accent else colors.outlineVariant.darker(0.06f), line = if (chosen) accent else colors.outlineVariant, radius = 16.dp, lip = 3.dp, sound = Sound.POP) {
         Row(Modifier.heightIn(min = 46.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Art(subjectArt(name), 24.dp)
             Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -316,12 +322,24 @@ private fun LightStatusBar() {
 /** The colored block at the top of each question. */
 @Composable
 private fun QuestionHead(step: Welcome, onBack: () -> Unit) {
-    val color by animateColorAsState(Color(step.tint), tween(420), label = "head")
+    // The color of the new question opens as a circle behind Pace.
+    val color = Color(step.tint)
+    var under by remember { mutableStateOf(color) }
+    val flood = remember { Animatable(1f) }
+    LaunchedEffect(step) {
+        if (under == color) return@LaunchedEffect
+        flood.snapTo(0f)
+        flood.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        under = color
+    }
     val steps = Welcome.entries.size - 1
     LightStatusBar()
     val part by animateFloatAsState(step.ordinal / steps.toFloat(), tween(500, easing = FastOutSlowInEasing), label = "steps")
     Column(
-        Modifier.fillMaxWidth().background(color, RoundedCornerShape(0.dp, 0.dp, 32.dp, 32.dp)).statusBarsPadding().padding(start = 8.dp, end = 20.dp, bottom = 18.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 32.dp, 32.dp)).drawBehind {
+            drawRect(under)
+            if (under != color) drawCircle(color, size.width * 1.15f * flood.value, Offset(size.width - 72.dp.toPx(), size.height - 70.dp.toPx()))
+        }.statusBarsPadding().padding(start = 8.dp, end = 20.dp, bottom = 18.dp),
         Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -331,7 +349,7 @@ private fun QuestionHead(step: Welcome, onBack: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Text(step.question, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            WordsIn(step.question, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
             Box(Modifier.size(104.dp).background(Color(0xFFFFF7E8), CircleShape), Alignment.Center) { Pace(step.mood, 100.dp, doing = step.doing, prop = step.prop) }
         }
     }
@@ -405,7 +423,7 @@ private fun Showcase(onStart: () -> Unit) {
         Text("Learnstead", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = colors.primary)
         AnimatedContent(
             at, Modifier.weight(1f).widthIn(max = 520.dp),
-            transitionSpec = { (scaleIn(tween(360), 0.9f) + fadeIn(tween(300))) togetherWith (slideOutHorizontally(tween(320)) { -it } + fadeOut(tween(260))) },
+            transitionSpec = { (scaleIn(arrival(), 0.88f) + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(tween(260, easing = EaseInCubic)) { -it } + fadeOut(tween(240))) },
             label = "scene",
         ) { i ->
             val scene = SCENES[i]
@@ -421,7 +439,7 @@ private fun Showcase(onStart: () -> Unit) {
                         else -> RoadScene()
                     }
                 }
-                Text(scene.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                WordsIn(scene.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(scene.text, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
@@ -457,7 +475,7 @@ private fun PagesScene() = Column(horizontalAlignment = Alignment.CenterHorizont
 private fun CardScene() {
     var open by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(1_500); open = true }
-    val turn by animateFloatAsState(if (open) 180f else 0f, tween(600, easing = FastOutSlowInEasing), label = "turn")
+    val turn by animateFloatAsState(if (open) 180f else 0f, spring(0.7f, 120f), label = "turn")
     val back = turn > 90f
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Box(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(160.dp).graphicsLayer { rotationY = turn; cameraDistance = 14 * density }.background(Paper, RoundedCornerShape(26.dp)), Alignment.Center) {

@@ -441,7 +441,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
             AnimatedContent(
                 now.answers.size,
                 transitionSpec = {
-                    (slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(300))) togetherWith
+                    (slideInHorizontally(arrival()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith
                         (slideOutHorizontally(tween(200)) { -it / 3 } + fadeOut(tween(150))) using SizeTransform(clip = false)
                 },
                 label = "question",
@@ -493,8 +493,8 @@ fun LessonScreen(
         index,
         transitionSpec = {
             val side = if (targetState > initialState) 1 else -1
-            (slideInHorizontally(tween(320)) { side * it / 3 } + fadeIn(tween(260))) togetherWith
-                (slideOutHorizontally(tween(240)) { -side * it / 3 } + fadeOut(tween(160))) using SizeTransform(clip = false)
+            (slideInHorizontally(arrival()) { side * it / 3 } + fadeIn(tween(200, 60))) togetherWith
+                (slideOutHorizontally(tween(180)) { -side * it / 4 } + fadeOut(tween(140))) using SizeTransform(clip = false)
         },
         label = "page",
     ) { i ->

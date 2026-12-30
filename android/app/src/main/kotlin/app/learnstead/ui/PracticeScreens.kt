@@ -1,31 +1,23 @@
 package app.learnstead.ui
 
-import app.learnstead.core.StudyRules
-import app.learnstead.core.CardLevel
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.runtime.SideEffect
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
@@ -37,16 +29,21 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,15 +70,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.learnstead.ads.Ads
+import app.learnstead.core.CardLevel
 import app.learnstead.core.Rating
+import app.learnstead.core.StudyRules
 import app.learnstead.data.Card
 import app.learnstead.data.FullSet
 import app.learnstead.data.Question
 import app.learnstead.data.StudyRepository
 import app.learnstead.sound.Sound
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -128,8 +131,8 @@ fun CardsScreen(
         CardFace(card, session.flipped),
         transitionSpec = {
             val side = if (known) 1 else -1
-            (scaleIn(tween(260), 0.92f) + fadeIn(tween(200))) togetherWith
-                (slideOutHorizontally(tween(260)) { it * side } + fadeOut(tween(260))) using SizeTransform(clip = false)
+            (scaleIn(arrival(), 0.9f) + fadeIn(tween(140))) togetherWith
+                (slideOutHorizontally(tween(240, easing = EaseInCubic)) { it * side * 5 / 4 } + fadeOut(tween(240))) using SizeTransform(clip = false)
         },
         contentKey = { it.card.id },
         label = "card",
@@ -154,7 +157,7 @@ fun Counter(at: Int, of: Int) = Text(
 private fun CardButtons(flipped: Boolean, onFlip: () -> Unit, onRate: (Rating) -> Unit) = Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) {
     val sounds = LocalSounds.current
     if (!flipped) {
-        MainButton("Show answer") { sounds.play(Sound.FLIP, 0); onFlip() }
+        MainButton("Show answer", sound = null) { sounds.play(Sound.FLIP, 0); onFlip() }
         return@Column
     }
     Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
@@ -167,7 +170,7 @@ private fun CardButtons(flipped: Boolean, onFlip: () -> Unit, onRate: (Rating) -
 @Composable
 private fun Verdict(text: String, good: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val color = if (good) CardLevel.MASTERED.bright else CardLevel.NEW.bright
-    Push(onClick, modifier, color, content = Ink, lip = 5.dp) {
+    Push(onClick, modifier, color, content = Ink, lip = 5.dp, sound = Sound.SWIPE) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
             Mark(good, Ink, Modifier.size(30.dp))
             Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -182,6 +185,7 @@ private data class CardFace(val card: Card, val flipped: Boolean)
 private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val touch = LocalHapticFeedback.current
+    val sounds = LocalSounds.current
     val side = remember { Animatable(0f) }
     var decided by remember { mutableStateOf(false) }
     // The last card can come straight back, and then it returns to its place.
@@ -192,7 +196,7 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown:
         }
     }
     val far = with(LocalDensity.current) { SWIPE_FAR.toPx() }
-    val turn by animateFloatAsState(if (face.flipped) 180f else 0f, tween(420, easing = FastOutSlowInEasing), label = "flip")
+    val turn by animateFloatAsState(if (face.flipped) 180f else 0f, spring(0.78f, 260f), label = "flip")
     val back = turn > 90f
     Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         if (more) {
@@ -210,6 +214,7 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown:
                     if (abs(side.value) > far || abs(side.value) > far / 3 && abs(speed) > 1_200 && speed * side.value > 0) {
                         decided = true
                         touch.performHapticFeedback(HapticFeedbackType.Confirm)
+                        sounds.play(Sound.SWIPE, 0)
                         onKnown(side.value > 0)
                     } else {
                         side.animateTo(0f, spring(Spring.DampingRatioMediumBouncy))
@@ -217,6 +222,10 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown:
                 },
             ).heightIn(min = 320.dp).graphicsLayer {
                 rotationY = turn
+                // The card lifts from the deck while it turns.
+                val high = 1 + 0.05f * sin(turn.coerceIn(0f, 180f) * PI.toFloat() / 180f)
+                scaleX = high
+                scaleY = high
                 translationX = side.value
                 rotationZ = side.value / size.width * 9
                 cameraDistance = 14 * density
@@ -314,8 +323,8 @@ fun QuizScreen(
     AnimatedContent(
         session,
         transitionSpec = {
-            (slideInHorizontally(tween(300)) { it / 3 } + fadeIn(tween(300))) togetherWith
-                (slideOutHorizontally(tween(200)) { -it / 3 } + fadeOut(tween(150))) using SizeTransform(clip = false)
+            (slideInHorizontally(arrival()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith
+                (slideOutHorizontally(tween(180, easing = EaseInCubic)) { -it / 4 } + fadeOut(tween(150))) using SizeTransform(clip = false)
         },
         contentKey = { it.question?.id },
         label = "question",
@@ -416,7 +425,7 @@ fun Choice(index: Int, text: String, look: ChoiceLook, modifier: Modifier = Modi
     val letter by animateColorAsState(accent ?: colors.surfaceVariant, label = "letter")
     Push(
         onClick, modifier.fillMaxWidth().react(look), fill, if (accent == null) colors.outlineVariant.darker(0.06f) else border.darker(0.1f),
-        enabled = look == ChoiceLook.OPEN || look == ChoiceLook.SELECTED, fades = false, line = border, align = Alignment.CenterStart,
+        enabled = look == ChoiceLook.OPEN || look == ChoiceLook.SELECTED, fades = false, line = border, align = Alignment.CenterStart, sound = null, // Quizzes answer with right or wrong, exams stay quiet.
     ) {
         Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Box(Modifier.size(38.dp).background(letter, RoundedCornerShape(12.dp)), Alignment.Center) {

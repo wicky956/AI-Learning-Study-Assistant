@@ -1,7 +1,7 @@
 package app.learnstead.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -25,13 +25,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
@@ -47,7 +51,7 @@ private class Entrance(private val seen: Boolean) {
     fun delay(): Int? = when {
         settled -> 0
         seen -> null
-        else -> (next++).coerceAtMost(6) * 50
+        else -> (next++).coerceAtMost(6) * 60
     }
 }
 
@@ -65,16 +69,21 @@ fun PageEntrance(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalEntrance provides entrance, content = content)
 }
 
+/** Things arrive fast and take a long time to settle. They leave in about half of that time. */
+val Settle = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+fun <T> arrival(wait: Int = 0) = tween<T>(520, wait, Settle)
+
 /** Rises into place when it first appears. */
 @Composable
 fun Modifier.rise(): Modifier {
     val entrance = LocalEntrance.current
     val wait = remember { entrance?.delay() }
     val shown = remember { Animatable(if (wait == null) 1f else 0f) }
-    LaunchedEffect(Unit) { if (wait != null) shown.animateTo(1f, tween(360, wait, EaseOutCubic)) }
+    LaunchedEffect(Unit) { if (wait != null) shown.animateTo(1f, tween(560, wait, Settle)) }
     return graphicsLayer {
-        alpha = shown.value
-        translationY = (1 - shown.value) * 28.dp.toPx()
+        alpha = (shown.value * 1.6f).coerceAtMost(1f)
+        translationY = (1 - shown.value) * 32.dp.toPx()
     }
 }
 
@@ -119,34 +128,50 @@ fun Modifier.react(look: ChoiceLook): Modifier {
 }
 
 private class Piece(random: Random) {
-    val angle = random.nextDouble(-PI * 0.95, -PI * 0.05)
+    val angle = random.nextDouble(-PI * 0.47, -PI * 0.2)
     val speed = 0.45f + random.nextFloat() * 0.75f
     val spin = random.nextFloat() * 900 - 450
     val color = Kind.entries[random.nextInt(Kind.entries.size)].bright
-    val long = random.nextBoolean()
+    val shape = random.nextInt(3)
+    val fromLeft = random.nextBoolean()
+    /** How fast it turns over in the air, which shows its thin side. */
+    val flutter = 9 + random.nextFloat() * 10
+    val phase = random.nextFloat() * 6.28f
 }
 
-/** One burst of confetti from the top of the panel it is in. It takes no space and covers nothing for long. */
+/** Confetti from both lower corners of the panel. The air slows it down, then it flutters to the ground. */
 @Composable
 fun Confetti() {
     val time = remember { Animatable(0f) }
-    val pieces = remember { Random(7).let { random -> List(70) { Piece(random) } } }
+    val pieces = remember { Random(7).let { random -> List(90) { Piece(random) } } }
     var done by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!done) time.animateTo(1f, tween(2_200, 200, LinearEasing))
+        if (!done) time.animateTo(1f, tween(2_600, 200, LinearEasing))
         done = true
     }
     if (done) return
     Canvas(Modifier.fillMaxWidth().height(0.dp)) {
         val t = time.value
         if (t == 0f) return@Canvas
-        val reach = 330.dp.toPx()
+        val reach = 420.dp.toPx()
+        val seconds = t * 2.6f
+        // Fast at first, then the air has stopped it.
+        val thrown = 1 - exp(-3.4f * seconds)
         pieces.forEach { p ->
-            val x = center.x + (cos(p.angle) * p.speed * reach * (1 - (1 - t) * (1 - t))).toFloat()
-            val y = 60.dp.toPx() + (sin(p.angle) * p.speed * reach * t * 1.6).toFloat() + reach * 2.4f * t * t
-            val size = Size(9.dp.toPx(), (if (p.long) 15 else 7).dp.toPx())
-            rotate(p.spin * t, Offset(x, y)) {
-                drawRect(p.color, Offset(x - size.width / 2, y - size.height / 2), size, alpha = ((1 - t) * 3).coerceAtMost(1f))
+            val side = if (p.fromLeft) 1 else -1
+            val x = (if (p.fromLeft) 0f else size.width) + side * (cos(p.angle) * p.speed * reach * thrown).toFloat() + sin(p.phase + seconds * 3) * 9.dp.toPx() * thrown
+            val y = 230.dp.toPx() + (sin(p.angle) * p.speed * reach * thrown).toFloat() + 105.dp.toPx() * seconds * seconds
+            val turned = abs(cos(p.phase + seconds * p.flutter)).coerceAtLeast(0.15f)
+            val alpha = ((1 - t) * 4).coerceAtMost(1f)
+            rotate(p.spin * thrown, Offset(x, y)) {
+                scale(1f, turned, Offset(x, y)) {
+                    val w = 9.dp.toPx()
+                    when (p.shape) {
+                        0 -> drawCircle(p.color, w * 0.5f, Offset(x, y), alpha)
+                        1 -> drawRoundRect(p.color, Offset(x - w * 0.3f, y - w), Size(w * 0.6f, w * 2), CornerRadius(w * 0.3f), alpha = alpha)
+                        else -> drawRoundRect(p.color, Offset(x - w / 2, y - w / 2), Size(w, w), CornerRadius(w * 0.2f), alpha = alpha)
+                    }
+                }
             }
         }
     }

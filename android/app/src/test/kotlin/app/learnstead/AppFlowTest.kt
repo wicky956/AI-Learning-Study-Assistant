@@ -276,7 +276,7 @@ class AppFlowTest {
         waitFor("9 of 10 correct")
         // One wrong answer first. After that, every right one in a row is a step higher.
         assertEquals(listOf(Sound.WRONG to 0) + (0..8).map { Sound.RIGHT to it }, heard.filter { it.first == Sound.WRONG || it.first == Sound.RIGHT })
-        ui.waitUntil(5_000) { heard.last().first in setOf(Sound.FINISH, Sound.BADGE) }
+        ui.waitUntil(5_000) { heard.any { it.first == Sound.FINISH || it.first == Sound.BADGE } }
         shot("4-quiz-result")
         tap("Explain my mistakes")
         waitFor("You missed 1 question here")

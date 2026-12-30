@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
+import app.learnstead.sound.Sound
 
 // What stays around the main pages: the row at the top, the tabs with the add button, and the add menu.
 
@@ -119,6 +120,7 @@ fun BottomRow(route: String?, menu: Boolean, onOpen: (MainTab) -> Unit, onMenu: 
     Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
 ) {
     val colors = MaterialTheme.colorScheme
+    val sounds = LocalSounds.current
     Row(Modifier.weight(1f, fill = false).widthIn(max = 440.dp).card(34.dp).padding(5.dp)) {
         MainTab.entries.forEach { tab ->
             val selected = (route ?: MainTab.STUDY.name) == tab.name
@@ -126,7 +128,7 @@ fun BottomRow(route: String?, menu: Boolean, onOpen: (MainTab) -> Unit, onMenu: 
             val back by animateColorAsState(if (selected) colors.vivid.copy(alpha = 0.16f) else Color.Transparent, label = "tab color")
             val ink = if (selected) colors.primary else colors.onSurfaceVariant
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(back).selectable(selected, role = Role.Tab) { onOpen(tab) }.heightIn(min = 54.dp).padding(vertical = 6.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(back).selectable(selected, role = Role.Tab) { sounds.play(Sound.TAP, 0); onOpen(tab) }.heightIn(min = 54.dp).padding(vertical = 6.dp),
                 Arrangement.Center, Alignment.CenterHorizontally,
             ) {
                 Icon(painterResource(tab.icon), null, Modifier.size(24.dp).graphicsLayer { scaleX = scale; scaleY = scale }, tint = ink)
@@ -143,7 +145,7 @@ private fun AddButton(open: Boolean, onClick: () -> Unit) {
     val turn by animateFloatAsState(if (open) 45f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "add")
     Push(
         onClick, Modifier.size(62.dp, 67.dp).semantics { contentDescription = if (open) "Close the menu" else "Add material" },
-        color = colors.vivid, radius = 31.dp, lip = 5.dp,
+        color = colors.vivid, radius = 31.dp, lip = 5.dp, sound = Sound.POP,
     ) {
         androidx.compose.foundation.Canvas(Modifier.size(26.dp).graphicsLayer { rotationZ = turn }) {
             val thick = 4.dp.toPx()

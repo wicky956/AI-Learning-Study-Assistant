@@ -1,9 +1,7 @@
 package app.learnstead.ui
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -54,6 +54,7 @@ import app.learnstead.data.MistakeTopic
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.TutorMode
+import app.learnstead.sound.Sound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -257,7 +258,7 @@ fun TutorScreen(
                 chat.draft, session::write, Modifier.weight(1f), label = { Text("Your question") }, maxLines = 4, shape = MaterialTheme.shapes.medium,
             )
             Push(
-                { session.send() }, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.vivid, content = MaterialTheme.colorScheme.onTertiary,
+                { session.send() }, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.vivid, content = MaterialTheme.colorScheme.onTertiary, sound = Sound.SWIPE,
                 enabled = chat.draft.isNotBlank() && !chat.waiting,
             ) { Text("Send", Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontWeight = FontWeight.Bold) }
         }
@@ -310,6 +311,9 @@ private fun MistakePanel(
 @Composable
 private fun Bubble(message: Message, state: StudyState, speak: Boolean, modifier: Modifier, onReport: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val sounds = LocalSounds.current
+    var heard by rememberSaveable { mutableStateOf(!speak || message.fromStudent) }
+    LaunchedEffect(Unit) { if (!heard) { heard = true; sounds.play(Sound.POP, 0) } }
     Column(modifier.fillMaxWidth(), horizontalAlignment = if (message.fromStudent) Alignment.End else Alignment.Start) {
         Surface(
             Modifier.widthIn(max = 320.dp),

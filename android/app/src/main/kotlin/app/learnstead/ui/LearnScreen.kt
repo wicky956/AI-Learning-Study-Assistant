@@ -82,8 +82,8 @@ fun LearnScreen(full: FullSet, onDone: () -> Unit, onCards: (() -> Unit)?, onQui
     AnimatedContent(
         index,
         transitionSpec = {
-            (slideInHorizontally(tween(340)) { it / 2 } + fadeIn(tween(260))) togetherWith
-                (slideOutHorizontally(tween(260)) { -it / 2 } + fadeOut(tween(160))) using SizeTransform(clip = false)
+            (slideInHorizontally(arrival()) { it / 2 } + fadeIn(tween(200, 60))) togetherWith
+                (slideOutHorizontally(tween(180)) { -it / 3 } + fadeOut(tween(140))) using SizeTransform(clip = false)
         },
         label = "note",
     ) { i ->
@@ -119,7 +119,7 @@ private fun NotePage(note: Note, kind: Kind, points: Int, full: FullSet) = Surfa
             fontWeight = FontWeight.Bold,
         )
         note.bullets.forEachIndexed { i, bullet ->
-            AnimatedVisibility(i < points, enter = expandVertically(tween(300)) + fadeIn(tween(300, 100)) + slideInVertically(tween(300)) { it / 2 }) {
+            AnimatedVisibility(i < points, enter = expandVertically(arrival()) + fadeIn(tween(220, 80)) + slideInVertically(arrival()) { it / 2 }) {
                 Point(bullet, note, full, kind, number = i + 1, wait = 350, big = true)
             }
         }

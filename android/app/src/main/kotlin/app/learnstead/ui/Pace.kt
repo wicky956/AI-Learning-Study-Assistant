@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,10 +49,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.learnstead.sound.Sound
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
@@ -62,8 +67,8 @@ enum class Mood { CALM, CHEER, SORRY, THINK, SLEEP }
 enum class Doing { STAND, READ, WAVE }
 
 /** The small Pace that walks along roads and bars. [lids], [step] and [lift] are as in [Pose]. */
-fun DrawScope.drawPace(center: Offset, r: Float, mood: Mood, lids: Float = 0f, step: Float = 0f, lift: Float = 0f) =
-    drawPace(center, r, Pose(mood, lids, step, lift, ears = step * 0.8f, smile = 0.6f))
+fun DrawScope.drawPace(center: Offset, r: Float, mood: Mood, lids: Float = 0f, step: Float = 0f, lift: Float = 0f, squash: Float = 0f) =
+    drawPace(center, r, Pose(mood, lids, step, lift, squash, ears = step * 0.8f, smile = 0.6f))
 
 /** Closes the eyes for a moment every few seconds. Between two blinks nothing is drawn, which saves battery. */
 @Composable
@@ -79,12 +84,23 @@ fun blink(): State<Float> {
     return lids.asState()
 }
 
+/** One hop from 0 to 1: down to gather strength, up, and a soft landing. */
+private class Hop(t: Float) {
+    private val air = ((t - 0.18f) / 0.52f).coerceIn(0f, 1f)
+    val lift = 4 * air * (1 - air) * 0.6f
+    val squash = when {
+        t < 0.18f -> 0.16f * sin(t / 0.18f * PI.toFloat() / 2)
+        t < 0.7f -> 0.16f - 0.27f * sin(air * PI.toFloat())
+        else -> 0.16f * cos((t - 0.7f) / 0.3f * PI.toFloat() * 2.5f) * (1 - (t - 0.7f) / 0.3f)
+    }
+}
+
 /** One time through a book, in seconds: two lines, over with the page, one more line, then a smile at the student. */
 private const val READING = 7.6f
 
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
-private fun reading(t: Float, mood: Mood, lids: Float): Pose {
+private fun reading(t: Float, mood: Mood, lids: Float, hop: Float, squash: Float): Pose {
     val down = part(t, 0f, 0.5f) - part(t, 6f, 6.4f)
     val line = when {
         t < 1.9f -> part(t, 0.5f, 1.8f)
@@ -99,7 +115,8 @@ private fun reading(t: Float, mood: Mood, lids: Float): Pose {
         smile = 0.75f - 0.75f * down,
         ears = sin((t - 6.2f) * 14f) * glad * (1 - part(t, 6.9f, 7.5f)) + 0.25f * sin(t * 1.65f) * down,
         tilt = (line * 5f - 2.5f) * down + 4f * glad * (1 - part(t, 6.9f, 7.6f)),
-        lift = 0.05f * glad * (1 - part(t, 6.8f, 7.3f)),
+        squash = squash,
+        lift = hop + 0.05f * glad * (1 - part(t, 6.8f, 7.3f)),
     )
 }
 
@@ -122,6 +139,11 @@ fun Pace(
             else -> Unit
         }
     }
+    // A tap makes Pace hop. It is only for fun, so screen readers do not hear of it.
+    val sounds = LocalSounds.current
+    val hops = remember { mutableIntStateOf(0) }
+    val hop = remember { Animatable(0f) }
+    LaunchedEffect(hops.intValue) { if (hops.intValue > 0) { hop.snapTo(0f); hop.animateTo(1f, tween(620, easing = LinearEasing)); hop.snapTo(0f) } }
     val time = remember(doing) { Animatable(0f) }
     LaunchedEffect(doing) {
         if (doing == Doing.STAND) return@LaunchedEffect
@@ -139,20 +161,24 @@ fun Pace(
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    Canvas(modifier.size(size)) {
+    val tap = if (size < 60.dp) Modifier else Modifier.pointerInput(sounds) { detectTapGestures { sounds.play(Sound.JUMP, 0); hops.intValue++ } }
+    Canvas(modifier.size(size).then(tap)) {
         val r = this.size.minDimension * 0.3f
         val middle = center + Offset(0f, r * 0.14f)
-        val lift = if (mood == Mood.CHEER) move.value * 0.55f else 0f
+        val jump = Hop(if (hop.value > 0f) hop.value else 0f)
+        val lift = maxOf(if (mood == Mood.CHEER) move.value * 0.55f else 0f, jump.lift)
+        // Long in the air, flat on the ground between two jumps.
+        val squash = if (hop.value > 0f) jump.squash else if (mood == Mood.CHEER && move.isRunning) 0.07f - move.value * 0.13f else 0f
         val ground = Offset(middle.x, middle.y + r * 1.36f)
         drawOval(Color.Black.copy(alpha = 0.14f), ground - Offset(r * (0.8f - lift * 0.5f), 0f), Size(r * (1.6f - lift), r * 0.24f))
         val pose = when (doing) {
-            Doing.READ -> reading(time.value, mood, lids)
+            Doing.READ -> reading(time.value, mood, lids, lift, squash)
             Doing.WAVE -> {
                 val swing = sin(time.value / 1.8f * 18.85f)
-                Pose(mood, lids, smile = 1f, wave = swing, tilt = 4f + swing * 1.5f, ears = swing * 0.4f)
+                Pose(mood, lids, lift = lift, squash = squash, smile = 1f, wave = swing, tilt = 4f + swing * 1.5f, ears = swing * 0.4f)
             }
             Doing.STAND -> Pose(
-                mood, lids, step = if (mood == Mood.CHEER) move.value * 0.5f else 0f, lift = lift, smile = 0.7f,
+                mood, lids, step = if (mood == Mood.CHEER) move.value * 0.5f else 0f, lift = lift, squash = squash, smile = 0.7f,
                 ears = if (mood == Mood.SORRY) move.value else slow.value * 0.5f + move.value * 0.6f,
                 tilt = if (mood == Mood.SORRY) move.value * 6f else slow.value * 3f, prop = held,
             )
