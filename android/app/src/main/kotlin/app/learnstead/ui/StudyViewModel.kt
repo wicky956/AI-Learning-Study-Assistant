@@ -36,15 +36,23 @@ import app.learnstead.data.StudyDay
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.Subject
+import app.learnstead.data.Work
+import app.learnstead.data.WorkKind
 import app.learnstead.data.mistakeTopics
 import app.learnstead.data.toCore
 import app.learnstead.data.withoutLesson
 import app.learnstead.focus.FocusTimer
+import app.learnstead.lecture.Heard
+import app.learnstead.lecture.Lecture
+import app.learnstead.lecture.Recorder
+import app.learnstead.lecture.Spoken
+import app.learnstead.lecture.Transcriber
 import app.learnstead.store.Store
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -54,6 +62,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Loading : Screen
@@ -78,11 +87,17 @@ data class StudyState(
     val startTestsLeft: Int,
     val topicsLeft: Int,
     val extrasLeft: Int,
+    val solvesLeft: Int,
+    val papersLeft: Int,
+    val podcastsLeft: Int,
+    val lecturesLeft: Int,
 ) {
     val sets: List<FullSet> = data.setsOf(subject.id)
     val folders: List<String> = sets.map { it.set.folder }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
     val quizResults: List<QuizResultRow> = data.quizResults.filter { it.subjectId == subject.id }
     val exams: List<FullExam> = data.exams.filter { it.exam.subjectId == subject.id }
+    val works: List<Work> = data.works.filter { it.subjectId == subject.id }
+    fun worksOf(kind: WorkKind) = works.filter { it.kind == kind }
     val messages: List<Message> = data.messages.filter { it.subjectId == subject.id }
     val readiness: Readiness = data.readiness(subject.id, now)
     val mastery: Map<String, Double> = sets.associate { it.set.id to it.mastery(now) }
@@ -170,6 +185,10 @@ enum class UpgradeReason(val text: String) {
     REPLIES("You have used this month's free tutor replies."),
     EXAM("You have used your free practice exam."),
     SUBJECT("The free version has one subject."),
+    SOLVE("Get every homework question explained step by step."),
+    PAPER("Write more tests and get every answer graded."),
+    PODCAST("Listen to all your study sets."),
+    LECTURE("Turn whole lectures into study sets."),
     PATH("Let the AI teach you the whole course."),
     MONTH_BEFORE("Your exam is less than a month away."),
     TWO_WEEKS_BEFORE("Your exam is less than two weeks away."),
@@ -205,6 +224,10 @@ data class NewSet(
     val creating: Boolean = false,
     val error: String? = null,
     val createdId: String? = null,
+    /** While a lecture is written down: the last words, or the language is still coming. */
+    val heard: String = "",
+    val downloading: Boolean = false,
+    val lecture: Uri? = null,
 )
 
 /** The text of a photographed contents page. The student checks it before it is used. */
@@ -217,6 +240,9 @@ class StudyViewModel(
     /** Null when this build cannot sign in with Google. */
     private val accounts: Accounts? = null,
     val focusTimer: FocusTimer = FocusTimer(),
+    /** Null when nothing can be recorded. */
+    val recorder: Recorder? = null,
+    val transcriber: Transcriber? = null,
 ) : ViewModel() {
     val today: LocalDate get() = repository.today()
     private val now = MutableStateFlow(repository.clock.instant())
@@ -241,6 +267,10 @@ class StudyViewModel(
                 startTestsLeft = repository.left(Use.START_TESTS, profile),
                 topicsLeft = repository.left(Use.TOPICS, profile),
                 extrasLeft = repository.left(Use.EXTRAS, profile),
+                solvesLeft = repository.left(Use.SOLVES, profile),
+                papersLeft = repository.left(Use.PAPERS, profile),
+                podcastsLeft = repository.left(Use.PODCASTS, profile),
+                lecturesLeft = repository.left(Use.LECTURES, profile),
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Screen.Loading)
@@ -250,6 +280,10 @@ class StudyViewModel(
     val tutor = TutorSession(repository, viewModelScope)
     val exam = ExamSession(repository, viewModelScope)
     val path = PathSession(repository, viewModelScope)
+    val solve = Tool(viewModelScope)
+    val written = Tool(viewModelScope)
+    val paper = Tool(viewModelScope)
+    val podcast = Tool(viewModelScope)
     val cards = MutableStateFlow<CardSession?>(null)
     val quiz = MutableStateFlow<QuizSession?>(null)
     val blanks = MutableStateFlow<BlankSession?>(null)
@@ -458,6 +492,24 @@ class StudyViewModel(
     fun stopFocus() = countFocus(focusTimer.stop())
     private fun countFocus(minutes: Int) { if (minutes > 0) viewModelScope.launch { repository.addFocus(minutes) } }
 
+    // Solve, written tests, own papers and podcasts
+
+    fun solve(question: String, photo: Uri?) = solve.run { repository.solve(question, photo?.let { pageReader.small(it) }) }
+    fun makeWrittenTest(setId: String) = written.run { repository.makeWrittenTest(setId) }
+    fun saveAnswers(id: String, answers: List<String>) = viewModelScope.launch { repository.saveAnswers(id, answers) }
+
+    fun handIn(id: String, answers: List<String>) = written.run {
+        if (answers.all { it.isBlank() }) throw StudyException("Write at least one answer first.")
+        repository.saveAnswers(id, answers)
+        repository.gradeTest(id)
+        id
+    }
+
+    fun gradePaper(task: String, text: String, photos: List<Uri>) = paper.run { repository.gradePaper(task, text, photos.map { pageReader.small(it) }) }
+    fun makePodcast(setId: String) = podcast.run { repository.makePodcast(setId) }
+    fun deleteWork(id: String) = viewModelScope.launch { repository.deleteWork(id) }
+    fun reportWork(work: Work) { repository.reportWork(work) }
+
     // New study set
 
     fun resetNewSet() {
@@ -474,6 +526,36 @@ class StudyViewModel(
         NewSet("", if (uris.size == 1) "Photo" else "${uris.size} photographed pages", pageReader.readPhotos(uris))
     }
 
+    /** Writes a recording down, part by part. The words so far are on the screen. */
+    fun writeLecture(audio: Uri, language: Spoken, maxMinutes: Int) {
+        val transcriber = transcriber ?: return
+        newSetWork?.cancel()
+        newSetWork = viewModelScope.launch {
+            newSet.value = NewSet(reading = true)
+            newSet.value = try {
+                val millis = withContext(Dispatchers.IO) { transcriber.millis(audio) }
+                if (millis == 0L) throw StudyException("This recording couldn't be opened. Choose an MP3, M4A or WAV file.")
+                // The recorder stops a moment after the last minute.
+                if (millis > maxMinutes * 60_000L + 5_000) throw StudyException("This recording is too long. It can have up to $maxMinutes minutes.")
+                val parts = mutableListOf<String>()
+                transcriber.write(audio, language).collect { heard ->
+                    when (heard) {
+                        Heard.Downloading -> newSet.update { it.copy(downloading = true) }
+                        is Heard.Words -> {
+                            parts += heard.text
+                            newSet.update { it.copy(downloading = false, heard = (it.heard + " " + heard.text).takeLast(400)) }
+                        }
+                    }
+                }
+                val pages = Lecture.pages(parts)
+                if (pages.sumOf { it.text.length } < MIN_LECTURE_TEXT) throw StudyException("There was too little speech in this recording. Put the phone closer to the teacher, or choose another language.")
+                NewSet("", "Lecture", pages, lecture = audio)
+            } catch (e: StudyException) {
+                NewSet(error = e.message)
+            }
+        }
+    }
+
     private fun read(block: suspend () -> NewSet) {
         newSetWork?.cancel()
         newSetWork = viewModelScope.launch {
@@ -486,12 +568,13 @@ class StudyViewModel(
         }
     }
 
-    fun createSet(title: String, sourceName: String, pages: List<SourcePage>) {
+    fun createSet(title: String, sourceName: String, pages: List<SourcePage>, lecture: Boolean = false) {
         if (newSet.value.creating) return
         newSetWork = viewModelScope.launch {
             newSet.update { it.copy(creating = true, error = null) }
             try {
-                val id = repository.createSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT })
+                val id = repository.createSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT }, lecture)
+                if (lecture && newSet.value.lecture == recorder?.audio) recorder?.discard()
                 newSet.value = NewSet(createdId = id)
                 if ((screen.value as? Screen.Ready)?.study?.setsLeft == 0) suggestUpgrade(UpgradeReason.SETS)
             } catch (e: StudyException) {
@@ -530,4 +613,6 @@ class StudyViewModel(
     fun deleteEverything() = viewModelScope.launch { if (accounts?.delete() != false) repository.deleteEverything() }
     fun reportLesson(set: FullSet, page: Page) = repository.reportLesson(set.set.title, page)
     suspend fun exportJson() = repository.exportJson()
+
+    private companion object { const val MIN_LECTURE_TEXT = 200 }
 }

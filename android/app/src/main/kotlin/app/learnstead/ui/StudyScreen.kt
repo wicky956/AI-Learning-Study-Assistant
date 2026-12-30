@@ -14,9 +14,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -89,6 +91,8 @@ class StudyLinks(
     val plan: () -> Unit,
     val exam: () -> Unit,
     val focus: () -> Unit,
+    val solve: () -> Unit,
+    val paper: () -> Unit,
     val mistakes: (MistakeTopic) -> Unit,
     /** Null when the student is signed in already, or cannot sign in. */
     val save: (() -> Unit)?,
@@ -116,6 +120,7 @@ fun StudyScreen(
     onRecordExam: (result: String, next: LocalDate?) -> Unit,
     focus: Focus,
     millisLeft: () -> Long,
+    recording: Boolean,
     ads: Ads?,
 ) = TabPage(state, top) {
     val left = state.daysLeft
@@ -125,6 +130,7 @@ fun StudyScreen(
     val ahead = if (state.sets.isEmpty()) emptyList() else daysAhead(state, links)
 
     RoadCard(state, stops, links.plan)
+    if (recording) PickRow(R.drawable.art_lecture, "Recording your lecture", Modifier.rise(), "Open it to pause or finish", chosen = true) { links.add(AddWay.LECTURE) }
     if (focus.phase != Phase.READY) FocusRow(focus, millisLeft, links.focus)
     if (left != null && left <= 0) ExamPanel(state, onRecordExam)
 
@@ -165,6 +171,13 @@ fun StudyScreen(
     if (guided && !basicsDone && state.sets.isNotEmpty()) {
         val close = LocalTips.current.markSeen
         TextButton({ close(Guide.STEPS_CLOSED) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Hide these steps") }
+    }
+    if (state.sets.isNotEmpty()) {
+        PanelTitle("More help")
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
+            PickTile(R.drawable.art_solve, "Solve a question", "Step by step", onClick = links.solve)
+            PickTile(R.drawable.art_grade, "Grade my paper", "See what to improve", onClick = links.paper)
+        }
     }
     if (focus.phase == Phase.READY && state.sets.isNotEmpty()) FocusRow(focus, millisLeft, links.focus)
     ads?.Panel()

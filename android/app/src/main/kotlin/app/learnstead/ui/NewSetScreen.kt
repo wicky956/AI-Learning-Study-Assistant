@@ -22,7 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
+import app.learnstead.core.FREE_LECTURE_MINUTES
 import app.learnstead.core.MAX_PAGES_PER_SET
+import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Material
 import app.learnstead.data.PageReader
 
@@ -36,7 +38,7 @@ private val FILE_TYPES = arrayOf(
 
 /** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
-fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
+fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, lecturesLeft: Int, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
     var way by rememberSaveable { mutableStateOf(first) }
     var notes by rememberSaveable { mutableStateOf("") }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readFile) }
@@ -46,14 +48,14 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewMo
         AddWay.CAMERA -> photos.take()
         AddWay.PHOTOS -> photos.choose()
         AddWay.FILE -> file.launch(FILE_TYPES)
-        AddWay.NOTES -> Unit
+        AddWay.NOTES, AddWay.LECTURE -> Unit
     }
 
     if (setsLeft == 0) {
         Panel {
             PanelHead("No new sets left this month", "New sets start again on the 1st. You can still study all the sets you have.", Kind.CARDS, R.drawable.art_calendar)
         }
-        if (onUpgrade != null) MainButton("See Pro", onClick = onUpgrade)
+        if (onUpgrade != null) MainButton("See Pro", onClick = { onUpgrade(UpgradeReason.SETS) })
         return@SubPage
     }
     var opened by rememberSaveable { mutableStateOf(false) }
@@ -74,11 +76,12 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewMo
     val now = way
     if (now == null) {
         PaceSays("What do you have? I turn it into notes, flashcards and a quiz.")
-        AddWay.entries.chunked(2).forEach { pair ->
+        AddWay.entries.filter { it != AddWay.LECTURE }.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
                 pair.forEach { PickTile(it.art, it.title, it.hint) { way = it; open(it) } }
             }
         }
+        AddWay.LECTURE.let { PickRow(it.art, it.title, Modifier.rise(), it.hint) { way = it } }
         PickRow(R.drawable.art_spark, "Let the AI write it", Modifier.rise(), "No material? The AI plans your course.", onClick = onPath)
         Hint("${count(setsLeft, "new set")} left this month")
         return@SubPage
@@ -109,12 +112,13 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewMo
             }
         }
         AddWay.FILE -> SecondButton(if (form.pages.isEmpty()) "Choose a file" else "Choose another file", !busy) { open(now) }
+        AddWay.LECTURE -> LecturePart(form, model, lecturesLeft, if (onUpgrade == null) PRO_LECTURE_MINUTES else FREE_LECTURE_MINUTES, onUpgrade == null) { onUpgrade?.invoke(UpgradeReason.LECTURE) }
         AddWay.NOTES -> OutlinedTextField(
             notes, { notes = it }, Modifier.fillMaxWidth().heightIn(min = 180.dp),
             enabled = !busy, label = { Text("Paste or type your notes") }, shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         )
     }
-    if (busy) {
+    if (busy && now != AddWay.LECTURE) {
         MakingScene(Kind.TUTOR)
         Hint("Reading the pages on your phone")
     }
@@ -141,9 +145,10 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewMo
                 title,
                 if (now == AddWay.NOTES) "Typed notes" else form.sourceName,
                 pages.filter { it.pageNumber in chosen.firstPage..chosen.lastPage },
+                lecture = now == AddWay.LECTURE,
             )
         }
-        Hint("Only the text of these pages is sent to make your set. The file stays on your phone.")
+        Hint("Only the text ${if (now == AddWay.LECTURE) "of the lecture" else "of these pages"} is sent to make your set. The ${if (now == AddWay.LECTURE) "recording" else "file"} stays on your phone.")
     }
     form.error?.let { ErrorText(it) }
     Hint("${count(setsLeft, "new set")} left this month")

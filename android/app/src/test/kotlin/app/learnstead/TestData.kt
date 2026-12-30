@@ -2,12 +2,21 @@ package app.learnstead
 
 import android.app.Activity
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import app.learnstead.core.Learner
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
 import app.learnstead.data.Course
+import app.learnstead.data.GradedAnswer
+import app.learnstead.data.Grading
 import app.learnstead.data.LessonRequest
+import app.learnstead.data.Podcast
+import app.learnstead.data.PodcastLine
+import app.learnstead.data.Solution
+import app.learnstead.data.SolutionStep
+import app.learnstead.data.WrittenQuestion
+import app.learnstead.data.WrittenTest
 import app.learnstead.data.Profile
 import app.learnstead.data.ReportKind
 import app.learnstead.data.StartQuestion
@@ -19,6 +28,12 @@ import app.learnstead.data.Subject
 import app.learnstead.data.TopicDraft
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
+import app.learnstead.lecture.Heard
+import app.learnstead.lecture.Recorder
+import app.learnstead.lecture.Recording
+import app.learnstead.lecture.Spoken
+import app.learnstead.lecture.Tape
+import app.learnstead.lecture.Transcriber
 import app.learnstead.store.Offer
 import app.learnstead.store.Offers
 import app.learnstead.store.PlanKind
@@ -33,6 +48,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -78,6 +94,19 @@ class FakeServices : StudyServices {
         return StudySetContent.parse(content(request.topic.title, pages, 6), pages)
     }
 
+    var solved = 0
+    override suspend fun solve(subject: String, learner: Learner, question: String, photo: String?): Solution {
+        solved++
+        return Solution(question, listOf(SolutionStep("One", "First"), SolutionStep("Two", "Second")), "42", "Another?", "43")
+    }
+    override suspend fun makeWrittenTest(title: String, pages: List<SourcePage>, learner: Learner) =
+        listOf(2, 4).map { WrittenQuestion("Explain $it", it, pages.first().pageNumber, pages.first().text.take(20)) }
+    override suspend fun gradeTest(subject: String, learner: Learner, test: WrittenTest, pages: List<SourcePage>) =
+        Grading(test.questions.zip(test.answers) { q, a -> GradedAnswer(q.question, a, if (a.isBlank()) 0 else q.maxPoints, q.maxPoints, "Fine", "Full") }, "Good", "More")
+    override suspend fun gradePaper(subject: String, learner: Learner, task: String, text: String, photos: List<String>) =
+        Grading(listOf(GradedAnswer("1", text, 3, 5, "Fine", "Full")), "", "")
+    override suspend fun makePodcast(title: String, pages: List<SourcePage>, learner: Learner) = Podcast(listOf(PodcastLine(0, "Hello"), PodcastLine(1, "Hi")))
+
     override suspend fun addBonusReplies() { bonuses++ }
     override suspend fun report(kind: ReportKind, text: String, sourcePage: Int?) { reports += "$kind $text" }
 
@@ -117,3 +146,25 @@ fun repository(context: Context, clock: Clock, services: StudyServices = FakeSer
     background = CoroutineScope(Dispatchers.Unconfined),
     clock = clock,
 )
+
+/** Records nothing, but behaves like the phone's recorder. */
+class FakeRecorder(private val clock: TestClock) : Recorder {
+    override val state = MutableStateFlow(Recording())
+    override val audio: Uri = Uri.parse("file:///lecture.m4a")
+    override fun now() = clock.time.toEpochMilli()
+    override fun start(maxMinutes: Int) { state.value = Recording(Tape.RUNNING, since = now()) }
+    override fun pause() { state.value = Recording(Tape.PAUSED, state.value.length(now())) }
+    override fun resume() { state.value = Recording(Tape.RUNNING, state.value.millis, now()) }
+    override fun stop() { state.value = Recording(Tape.FULL, state.value.length(now())) }
+    override fun discard() { state.value = Recording() }
+    override fun loudness() = 0.6f
+}
+
+class FakeTranscriber(private val text: String, var length: Long = 60_000) : Transcriber {
+    override val works = true
+    override fun millis(audio: Uri) = length
+    override fun write(audio: Uri, language: Spoken) = flow {
+        emit(Heard.Downloading)
+        text.lines().forEach { emit(Heard.Words(it)) }
+    }
+}

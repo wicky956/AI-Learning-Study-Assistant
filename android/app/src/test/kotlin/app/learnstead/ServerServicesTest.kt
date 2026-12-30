@@ -133,4 +133,38 @@ class ServerServicesTest {
         assertEquals("/api/reports", report.path)
         assertEquals("tutor", JSONObject(report.body.readUtf8()).getString("kind"))
     }
+
+    @Test
+    fun questionsTestsPapersAndPodcastsGoToTheirOwnAddresses() = runBlocking {
+        fun sent() = server.takeRequest().let { it.path to JSONObject(it.body.readUtf8()) }
+        server.enqueue(MockResponse().setBody("""{"question":"2x=4","steps":[{"title":"Divide","text":"x = 2"}],"answer":"2","practice":"3x=9","practiceAnswer":"3"}"""))
+        assertEquals("Divide", api.solve("Maths", learner, "", "/9j/abc").steps.single().title)
+        sent().let { (path, body) -> assertEquals("/api/solve" to "/9j/abc", path to body.getString("image")) }
+
+        // A question without a real quote from the page is left out.
+        server.enqueue(MockResponse().setBody("""{"questions":[{"question":"Why?","maxPoints":4,"sourcePage":4,"supportingQuote":"release energy from glucose"},{"question":"No","maxPoints":4,"sourcePage":9,"supportingQuote":"nowhere"}]}"""))
+        val questions = api.makeWrittenTest("Cells", pages, learner)
+        assertEquals(listOf("Why?"), questions.map { it.question })
+        assertEquals("/api/written-tests/generate", sent().first)
+
+        val grading = """{"answers":[{"question":"Why?","answer":"ATP","points":9,"maxPoints":4,"feedback":"Good","modelAnswer":"Full"}],"strengths":"s","improve":"i"}"""
+        server.enqueue(MockResponse().setBody(grading))
+        assertEquals(4, api.gradeTest("Biology", learner, app.learnstead.data.WrittenTest(questions, listOf("ATP")), pages).points)
+        sent().let { (path, body) ->
+            assertEquals("/api/written-tests/grade", path)
+            assertEquals("ATP", body.getJSONArray("answers").getJSONObject(0).getString("answer"))
+        }
+        server.enqueue(MockResponse().setBody(grading))
+        api.gradePaper("Biology", learner, "Essay", "", listOf("/9j/a", "/9j/b"))
+        sent().let { (path, body) -> assertEquals("/api/papers/grade" to 2, path to body.getJSONArray("images").length()) }
+
+        server.enqueue(MockResponse().setBody("""{"lines":[{"speaker":0,"text":"Hello"},{"speaker":1,"text":" "}]}"""))
+        assertEquals(1, api.makePodcast("Cells", pages, learner).lines.size)
+        assertEquals("/api/podcasts/generate", sent().first)
+
+        // A server that was not updated yet.
+        server.enqueue(MockResponse().setResponseCode(404).setBody("{}"))
+        val error = assertThrows(StudyException::class.java) { runBlocking { api.makePodcast("Cells", pages, learner) } }
+        assertTrue(error.message!!.contains("doesn't have this feature yet"))
+    }
 }

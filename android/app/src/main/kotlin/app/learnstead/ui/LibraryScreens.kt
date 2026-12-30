@@ -147,7 +147,7 @@ private fun PathBanner(state: StudyState, onPath: () -> Unit) = PickRow(
 )
 
 @Composable
-fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit, onBlanks: () -> Unit, onMatch: () -> Unit, folders: List<String>, onBack: () -> Unit) = SubPage(
+fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit, onBlanks: () -> Unit, onMatch: () -> Unit, onWritten: () -> Unit, onPodcast: () -> Unit, folders: List<String>, onBack: () -> Unit) = SubPage(
     full.set.title, onBack,
     actions = { SetMenu(full, folders, model, onBack) },
 ) {
@@ -175,6 +175,12 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
             if (hasBlanks) PickTile(R.drawable.art_blank, "Fill in the blank", "Find the missing word", onClick = onBlanks)
             if (hasMatch) PickTile(R.drawable.art_match, "Match", full.set.bestMatchSeconds?.let { "Best: ${count(it, "second")}" } ?: "Beat the clock", onClick = onMatch)
+        }
+    }
+    if (full.pages.any { it.text.isNotBlank() }) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
+            PickTile(R.drawable.art_written, "Written test", "Your own words, graded", onClick = onWritten)
+            PickTile(R.drawable.art_podcast, "Podcast", "Two voices explain it", onClick = onPodcast)
         }
     }
     ArtTabs(listOf("Notes" to R.drawable.art_notes, "Cards" to R.drawable.art_cards, "Quiz" to R.drawable.art_quiz), tab) { tab = it }

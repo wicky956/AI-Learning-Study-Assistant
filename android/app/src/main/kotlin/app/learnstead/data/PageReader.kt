@@ -97,6 +97,9 @@ class PageReader(private val context: Context) {
         return pages
     }
 
+    /** A photo for the AI, small enough to send. */
+    suspend fun small(uri: Uri): String = Photos.small(context, uri)
+
     fun fileName(uri: Uri): String {
         val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null

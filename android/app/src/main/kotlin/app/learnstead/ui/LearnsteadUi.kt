@@ -128,6 +128,11 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     val blanks by model.blanks.collectAsStateWithLifecycle()
     val match by model.match.collectAsStateWithLifecycle()
     val focus by model.focusTimer.focus.collectAsStateWithLifecycle()
+    val solve by model.solve.state.collectAsStateWithLifecycle()
+    val written by model.written.state.collectAsStateWithLifecycle()
+    val paper by model.paper.state.collectAsStateWithLifecycle()
+    val podcast by model.podcast.state.collectAsStateWithLifecycle()
+    val recording = model.recorder?.state?.collectAsStateWithLifecycle()?.value?.active == true
     // The end of the time also counts on another page.
     LaunchedEffect(focus) {
         while (focus.endsAt != null) {
@@ -206,6 +211,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
 
     fun openBlanks(set: FullSet) { model.startBlanks(set); nav.navigate("blanks") { launchSingleTop = true } }
     fun openMatch(set: FullSet) { model.startMatch(set); nav.navigate("match") { launchSingleTop = true } }
+
+    fun openTool(tool: Tool, route: String) { menu = false; tool.reset(); nav.navigate(route) { launchSingleTop = true } }
 
     fun askAbout(set: FullSet) {
         model.tutor.hideMistakes()
@@ -289,6 +296,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         plan = ::openPlan,
                         exam = ::newExam,
                         focus = { nav.navigate("focus") { launchSingleTop = true } },
+                        solve = { openTool(model.solve, "solve") },
+                        paper = { openTool(model.paper, "paper") },
                         mistakes = ::openMistakes,
                         save = if (account != null && account.email == null) ({ nav.navigate("profile"); activity?.let { model.signIn(it) } }) else null,
                     ),
@@ -296,6 +305,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onRecordExam = { result, next -> model.recordExam(result, state.readiness.overall, next) },
                     focus = focus,
                     millisLeft = model.focusTimer::millisLeft,
+                    recording = recording,
                     ads = ads,
                 )
             }
@@ -400,10 +410,20 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         onTutor = { askAbout(full) },
                         onBlanks = { openBlanks(full) },
                         onMatch = { openMatch(full) },
+                        onWritten = { openTool(model.written, "written/${full.set.id}") },
+                        onPodcast = { openTool(model.podcast, "podcast/${full.set.id}") },
                         folders = state.folders,
                         onBack = back,
                     )
                 }
+            }
+            composable("solve") { SolveScreen(state, solve, model.solve, model, { openUpgrade(UpgradeReason.SOLVE) }, back) }
+            composable("paper") { PaperScreen(state, paper, model.paper, model, { openUpgrade(UpgradeReason.PAPER) }, back) }
+            composable("written/{id}") { entry ->
+                state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { WrittenScreen(state, it, written, model.written, model, { openUpgrade(UpgradeReason.PAPER) }, back) }
+            }
+            composable("podcast/{id}") { entry ->
+                state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { PodcastScreen(state, it, podcast, model.podcast, model, { openUpgrade(UpgradeReason.PODCAST) }, back) }
             }
             composable("blanks") {
                 val set = state.sets.firstOrNull { it.set.id == blanks?.setId }
@@ -432,7 +452,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         model.resetNewSet()
                     }
                 }
-                NewSetScreen(newSet, AddWay.entries.firstOrNull { it.name == entry.arguments?.getString("way") }, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() }, onPath = { model.resetNewSet(); nav.popBackStack(); openPath() })
+                NewSetScreen(newSet, AddWay.entries.firstOrNull { it.name == entry.arguments?.getString("way") }, state.setsLeft, state.lecturesLeft, model, if (state.isPro) null else ::openUpgrade, onBack = { model.resetNewSet(); back() }, onPath = { model.resetNewSet(); nav.popBackStack(); openPath() })
             }
             composable("cards") {
                 CardsScreen(
@@ -472,7 +492,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
         }
     }
-    AddMenu(menu, { menu = false }, ::addMaterial) { menu = false; openPath() }
+    AddMenu(menu, { menu = false }, ::addMaterial, { menu = false; openPath() }) { openTool(model.solve, "solve") }
     }
 }
 

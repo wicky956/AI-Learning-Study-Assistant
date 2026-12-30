@@ -1,5 +1,8 @@
 package app.learnstead
 
+import app.learnstead.data.StudyRepository
+import app.learnstead.lecture.Lecture
+import app.learnstead.data.WorkKind
 import app.learnstead.core.Learner
 import app.learnstead.core.Rating
 import app.learnstead.core.Skill
@@ -466,5 +469,62 @@ class StudyRepositoryTest {
         repository.addCard(id, "My front", "My back")
         assertEquals(6, today().cardTarget)
         assertEquals(0, data().sets.single().cards.maxBy { it.position }.sourcePage)
+    }
+
+    @Test
+    fun freeStudentsTryEachNewToolAndTheLimitsStartAgain() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val id = repository.createSet("Cells", "Typed notes", pages)
+        repeat(3) { repository.solve("Why is the sky blue?", null) }
+        assertThrows(StudyException::class.java) { runBlocking { repository.solve("One more?", null) } }
+        assertEquals("42", data().works.first().solution.answer)
+
+        // Written tests and own papers share their limit.
+        val test = repository.makeWrittenTest(id)
+        repository.gradePaper("Essay", "My essay about cells and their parts.", emptyList())
+        assertThrows(StudyException::class.java) { runBlocking { repository.makeWrittenTest(id) } }
+        repository.saveAnswers(test, listOf("Because", ""))
+        val before = data().profile!!.points
+        repository.gradeTest(test)
+        val graded = data().works.first { it.id == test }.writtenTest.grading!!
+        assertEquals(listOf(2, 6, 33), listOf(graded.points, graded.maxPoints, graded.percent))
+        assertEquals(before + 2 * StudyRepository.POINTS_PER_CORRECT_ANSWER, data().profile!!.points)
+        // A graded test stays as it is and gives its points once.
+        repository.saveAnswers(test, listOf("Other", "Other"))
+        repository.gradeTest(test)
+        assertEquals("Because", data().works.first { it.id == test }.writtenTest.answers.first())
+        assertEquals(before + 2 * StudyRepository.POINTS_PER_CORRECT_ANSWER, data().profile!!.points)
+
+        repository.makePodcast(id)
+        clock.advance(Duration.ofDays(40))
+        repository.startDay()
+        val later = data().profile!!
+        assertEquals(listOf(3, 2, 0), listOf(Use.SOLVES, Use.PAPERS, Use.PODCASTS).map { repository.left(it, later) })
+        assertThrows(StudyException::class.java) { runBlocking { repository.makePodcast(id) } }
+
+        // What was made from a set goes with it.
+        repository.deleteSet(id)
+        assertEquals(setOf(WorkKind.SOLUTION, WorkKind.PAPER), data().works.map { it.kind }.toSet())
+    }
+
+    @Test
+    fun aLectureCountsAsASetAndIsFreeOnce() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.createSet("Lecture", "Lecture", pages, lecture = true)
+        val profile = data().profile!!
+        assertEquals(2 to 0, repository.left(Use.SETS, profile) to repository.left(Use.LECTURES, profile))
+        assertThrows(StudyException::class.java) { runBlocking { repository.createSet("Two", "Lecture", pages, lecture = true) } }
+        repository.createSet("Two", "Typed notes", pages)
+        assertEquals(2, data().sets.size)
+    }
+
+    @Test
+    fun aLongLectureIsCutBetweenSentences() {
+        val hour = List(900) { "This is sentence number $it of the lecture about cells and energy." }
+        val made = Lecture.pages(hour.chunked(7) { it.joinToString(" ") })
+        assertTrue(made.all { it.text.length <= 4_400 && it.text.endsWith(".") })
+        assertEquals(hour, made.flatMap { it.text.split(Regex("(?<=\\.) ")) })
+        // 90 minutes of fast speech without any punctuation still fit into one set.
+        assertTrue(Lecture.pages(List(1_800) { "words without an end that go on and on for ever" }).size <= 20)
     }
 }

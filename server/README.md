@@ -1,6 +1,6 @@
 # Learnstead server
 
-Makes study sets and practice exams for the Android app, writes the lessons of the AI Study Path, and answers tutor questions. It keeps the AI key off the phone, checks Pro purchases with Google Play, limits use, and accepts only the app from Google Play. It stores counts and the questions students report. Study material is stored only for students who sign in with Google to save their progress.
+Makes study sets and practice exams for the Android app, writes the lessons of the AI Study Path, answers tutor questions, solves homework questions step by step, writes and grades written tests, grades photographed papers, and writes podcast scripts. Photos are passed on to the AI and not kept. It keeps the AI key off the phone, checks Pro purchases with Google Play, limits use, and accepts only the app from Google Play. It stores counts and the questions students report. Study material is stored only for students who sign in with Google to save their progress.
 
 It runs on AWS: one Lambda function with its own HTTPS address, three DynamoDB tables, and an S3 bucket with one file for each account that saved its progress. The keys are in Parameter Store. `template.yaml` describes all of it and lists the settings. The free and Pro limits are in `src/limits.ts`.
 

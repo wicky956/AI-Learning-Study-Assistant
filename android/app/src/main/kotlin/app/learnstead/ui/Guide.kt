@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
+import app.learnstead.core.FREE_LECTURE_MINUTES
+import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Use
 
 // Everything that explains the app: the first steps on Today, tips at the moment they help, and the page in your profile.
@@ -124,6 +126,9 @@ private val HelpTopics = listOf(
         HelpTopic("New, Learning, Familiar, Mastered", "Every card moves up through these four levels when you know it. Familiar means you will most likely remember it for a week, and Mastered for three weeks.", Kind.CARDS, R.drawable.art_bars),
         HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. The ones you missed come back in the next quiz.", Kind.QUIZ),
         HelpTopic("Fill in the blank and Match", "Open a set in Library for two quick games. In one you put the missing word back into a line of your notes. In the other you find the pairs of questions and answers against the clock.", Kind.EXAM, R.drawable.art_match),
+        HelpTopic("Solve a question", "Take a photo of one homework question or type it. You see one step at a time, so you can think first. At the end there is a similar question to try alone. The AI can be wrong, so check the steps.", Kind.EXAM, R.drawable.art_solve),
+        HelpTopic("Record a lecture", "Press + and choose \"Record a lecture\". Your phone writes down the words, and they become a study set. Free recordings can have $FREE_LECTURE_MINUTES minutes, Pro ones $PRO_LECTURE_MINUTES. It needs Android 12 or newer and works best in English. Ask your teacher first.", Kind.QUIZ, R.drawable.art_lecture),
+        HelpTopic("Podcast", "Open a set in Library and let two voices talk about it. The voices are the ones of your phone, so they can sound different on each phone.", Kind.STREAK, R.drawable.art_podcast),
         HelpTopic("Focus timer", "Study for 15 to 60 minutes without a break, then rest. You find it at the end of the Study page. It can play rain, waves or a deep hum while it is open.", Kind.TUTOR, R.drawable.art_timer),
         HelpTopic("Folders", "Open a set, press the three dots and choose \"Move to a folder\". Library then shows your folders, a search and three ways to sort.", Kind.QUIZ, R.drawable.art_folder),
         HelpTopic("Tutor", "Ask about anything in your own material. The tutor is an AI and can be wrong, so check the page it names.", Kind.TUTOR, R.drawable.art_tutor),
@@ -132,6 +137,8 @@ private val HelpTopics = listOf(
     "Get ready for the exam" to listOf(
         HelpTopic("Plan and readiness", "Your plan shows your days up to the exam. Readiness is made of remembered cards (50%), quizzes (30%) and covered topics (20%).", Kind.QUIZ, R.drawable.art_calendar),
         HelpTopic("Practice exam", "Up to 40 new questions with a timer and no hints. You can pause it. At the end you see your weak topics.", Kind.EXAM),
+        HelpTopic("Written test", "Open a set in Library for five questions that you answer in your own words. The AI gives points and shows what was missing.", Kind.EXAM, R.drawable.art_written),
+        HelpTopic("Grade my paper", "Take photos of a past paper or an essay you wrote. You find it at the end of the Study page. The AI can be wrong, so your teacher's grade is the one that counts.", Kind.QUIZ, R.drawable.art_grade),
         HelpTopic("Level, skill and aim", "New material fits these three. Your skill changes by itself with your answers. You can change all of them in your plan.", Kind.CARDS, R.drawable.art_medal),
     ),
     "See your progress" to listOf(
@@ -143,8 +150,8 @@ private val HelpTopics = listOf(
     "Free and Pro" to listOf(
         HelpTopic(
             "What is included",
-            "Free: ${Use.SETS.free} study sets and ${Use.REPLIES.free} tutor replies a month, one practice exam, one subject and the first topic of an AI Study Path, with ads. " +
-                "Pro: ${Use.SETS.pro} sets, ${Use.REPLIES.pro} replies and ${Use.EXAMS.pro} exams a month, ${Use.TOPICS.pro} AI topics a month with a start test and extra lessons, more subjects, a personal plan and no ads.",
+            "Free: ${Use.SETS.free} study sets and ${Use.REPLIES.free} tutor replies a month, ${Use.SOLVES.free} solved questions, ${Use.PAPERS.free} written tests or graded papers, one podcast, one short lecture, one practice exam, one subject and the first topic of an AI Study Path, with ads. " +
+                "Pro: ${Use.SETS.pro} sets, ${Use.REPLIES.pro} replies and ${Use.EXAMS.pro} exams a month, ${Use.SOLVES.pro} solved questions, ${Use.PAPERS.pro} written tests or graded papers, ${Use.PODCASTS.pro} podcasts, lectures up to $PRO_LECTURE_MINUTES minutes, ${Use.TOPICS.pro} AI topics a month with a start test and extra lessons, more subjects, a personal plan and no ads.",
             Kind.CARDS, R.drawable.art_crown,
         ),
     ),

@@ -61,6 +61,7 @@ enum class AddWay(val title: String, val hint: String, @param:DrawableRes val ar
     CAMERA("Take photos", "Several pages, one after the other", R.drawable.art_camera, Kind.TUTOR),
     PHOTOS("Choose photos", "Pages you photographed before", R.drawable.art_photo, Kind.EXAM),
     FILE("Choose a file", "PDF, Word or PowerPoint", R.drawable.art_pdf, Kind.QUIZ),
+    LECTURE("Record a lecture", "Or choose a recording you have", R.drawable.art_lecture, Kind.QUIZ),
     NOTES("Type or paste notes", "Any text you have", R.drawable.art_text, Kind.CARDS),
 }
 
@@ -157,7 +158,7 @@ private fun AddButton(open: Boolean, onClick: () -> Unit) {
 
 /** Opens over the page from the add button. The rows come up one after the other. */
 @Composable
-fun AddMenu(open: Boolean, onClose: () -> Unit, onAdd: (AddWay) -> Unit, onPath: () -> Unit) {
+fun AddMenu(open: Boolean, onClose: () -> Unit, onAdd: (AddWay) -> Unit, onPath: () -> Unit, onSolve: () -> Unit) {
     BackHandler(open, onClose)
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
         val colors = MaterialTheme.colorScheme
@@ -170,12 +171,13 @@ fun AddMenu(open: Boolean, onClose: () -> Unit, onAdd: (AddWay) -> Unit, onPath:
                 Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp),
                 Arrangement.spacedBy(10.dp), Alignment.End,
             ) {
-                val rows = AddWay.entries.size + 1
+                val rows = AddWay.entries.size + 2
                 Text(
                     "What do you have?", Modifier.fillMaxWidth().arrive(rows * 35).padding(bottom = 4.dp).semantics { heading() },
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 )
                 AddWay.entries.forEachIndexed { i, way -> PickRow(way.art, way.title, Modifier.arrive((rows - i) * 35), way.hint) { onAdd(way) } }
+                PickRow(R.drawable.art_solve, "Solve a question", Modifier.arrive(35), "A photo of your homework, step by step", onClick = onSolve)
                 PickRow(R.drawable.art_spark, "Let the AI write it", Modifier.arrive(0), "No material? The AI plans your course", onClick = onPath)
                 Box(Modifier.padding(top = 6.dp, bottom = 10.dp)) { AddButton(true, onClose) }
             }

@@ -1,0 +1,11 @@
+<!-- Made by android/tools/make_art.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+  <path android:fillColor="#B8B8B8" android:pathData="M12,8.5h18a5,5 0 0 1 5,5v24a5,5 0 0 1 -5,5h-18a5,5 0 0 1 -5,-5v-24a5,5 0 0 1 5,-5z"/>
+  <path android:fillColor="#FFFFFF" android:pathData="M12,6h18a5,5 0 0 1 5,5v24a5,5 0 0 1 -5,5h-18a5,5 0 0 1 -5,-5v-24a5,5 0 0 1 5,-5z"/>
+  <path android:strokeColor="#22B573" android:strokeWidth="2.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12.500,15l2.500,2.500l4.500,-5M12.500,25l2.500,2.500l4.500,-5"/>
+  <path android:strokeColor="#9AA6BC" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,15h6M24,25h6M13,34h9"/>
+  <path android:fillColor="#B84353" android:pathData="M25,34.0a9,9 0 1 0 18,0a9,9 0 1 0 -18,0z"/>
+  <path android:fillColor="#FF5D73" android:pathData="M25,32a9,9 0 1 0 18,0a9,9 0 1 0 -18,0z"/>
+  <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M30,32.500l3,3l5.500,-6"/>
+</vector>

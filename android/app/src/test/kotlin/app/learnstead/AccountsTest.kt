@@ -144,12 +144,12 @@ class AccountsTest {
             java.util.zip.GZIPOutputStream(bytes).use { it.write(change(text).toByteArray()) }
             return java.util.Base64.getEncoder().encodeToString(bytes.toByteArray())
         }
-        val newer = repack { it.replace("\"version\":8", "\"version\":9") }
+        val newer = repack { it.replace("\"version\":9", "\"version\":10") }
         assertThrows(StudyException::class.java) { runBlocking { one.repository.backup.restore(newer, 20) } }
         assertThrows(StudyException::class.java) { runBlocking { one.repository.backup.restore("AAAA", 20) } }
         assertEquals(1, one.data().sets.size)
 
-        val older = repack { it.replace("\"version\":8", "\"version\":7").replace(Regex(",\"soundOn\":1"), "") }
+        val older = repack { it.replace("\"version\":9", "\"version\":7").replace(Regex(",\"soundOn\":1"), "") }
         val two = Phone("two")
         two.repository.backup.restore(older, 20)
         assertTrue(two.data().profile!!.soundOn)

@@ -51,6 +51,11 @@ def lines(x, y, widths, color, gap=5.5, width=2.6):
 
 
 ART = {
+    "solve": solid(rect(8, 6, 32, 34, 6), PURPLE) + [path(rect(13, 11, 22, 8, 2.5), "#E6F6D8"), path("M27,13.5h4.5M27,16.5h4.5", line=GREEN, width=2)] + [path(rect(x, y, 5.6, 5.6, 1.8), YELLOW if (x, y) == (29.2, 31) else WHITE) for x in (13.2, 21.2, 29.2) for y in (23, 31)],
+    "written": solid(rect(7, 6, 27, 34, 5), WHITE) + lines(12, 14, [16, 13, 16, 8], SKY, gap=6) + solid("M37.5,13l5,4l-14.500,18l-6.500,3l1.500,-7z", ORANGE, 1.5) + [path("M23.500,31l5,4l-6.500,3z", CREAM), path("M37.5,13l5,4l-2.500,3.100l-5,-4z", PINK)],
+    "grade": solid(rect(7, 6, 28, 34, 5), WHITE) + [path("M12.500,15l2.500,2.500l4.500,-5M12.500,25l2.500,2.500l4.500,-5", line=GREEN, width=2.8), path("M24,15h6M24,25h6M13,34h9", line=GREY, width=2.6)] + solid(circle(34, 32, 9), RED, 2) + [path("M30,32.500l3,3l5.500,-6", line=WHITE, width=3)],
+    "podcast": [path("M8,27v-4q0,-15 16,-15q16,0 16,15v4", line=INK, width=3.8)] + solid(rect(5, 24, 10, 15, 4.5), PINK) + solid(rect(33, 24, 10, 15, 4.5), PINK) + [path("M20,28v6M24,25v12M28,28v6", line=ORANGE, width=3)],
+    "lecture": [path("M12,22q0,13 12,13q12,0 12,-13M24,35v6M17,41.500h14", line=INK, width=3.4)] + solid(rect(16.5, 5, 15, 25, 7.5), RED) + [path("M20.500,12h7M20.500,17h7M20.500,22h7", line=WHITE, width=2.4)],
     "blank": solid(rect(5, 9, 38, 28, 6), BLUE) + [path("M11,17h8M11,30h26M35,17h2", line=WHITE, width=3), path(rect(22, 13, 10.5, 8.5, 2.5), YELLOW), path("M11,23.5h16", line=WHITE, width=3)],
     "match": solid(rect(5, 7, 18, 15, 4), SKY) + solid(rect(25, 24, 18, 15, 4), GREEN) + solid(rect(25, 7, 18, 15, 4), PINK) + solid(rect(5, 24, 18, 15, 4), PINK) + [path("M27,20l-6,6", line=INK, width=3.2)],
     "timer": [path("M24,4v6M19,4.5h10M37,11l3,3", line=INK, width=3.4)] + solid(circle(24, 26, 15), RED) + [path(circle(24, 26, 10.5), WHITE), path("M24,26v-10.500a10.500,10.500 0 0 1 9.100,15.750z", YELLOW), path(circle(24, 26, 2), INK)],

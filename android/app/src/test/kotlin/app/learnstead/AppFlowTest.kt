@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -70,11 +71,12 @@ class AppFlowTest {
         androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() }
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
-        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts(), app.learnstead.focus.FocusTimer { clock.time.toEpochMilli() })
+        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts(), app.learnstead.focus.FocusTimer { clock.time.toEpochMilli() }, FakeRecorder(clock), transcriber)
         newPhone.value = model
         ui.setContent { LearnsteadUi(newPhone.value!!, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
     }
 
+    private val transcriber = FakeTranscriber(NOTES)
     private val newPhone = androidx.compose.runtime.mutableStateOf<StudyViewModel?>(null)
     private val heard = mutableListOf<Pair<Sound, Int>>()
 
@@ -437,6 +439,136 @@ class AppFlowTest {
         waitFor("Your break is over")
         tap("Done for now")
         waitFor("Study without a break, then rest")
+    }
+
+    @Test
+    fun questionsAreSolvedAndWrittenWorkIsGraded() {
+        onboard("20", "Try a sample chapter")
+        waitFor("1 of 5 done")
+        press("Add material")
+        tap("A photo of your homework, step by step")
+        waitFor("Or type the question")
+        ui.onNode(hasSetTextAction()).performTextInput("I want to kill myself")
+        tap("Show me how")
+        waitFor("You matter more than any exam")
+        assertTrue(model.study.works.isEmpty())
+        ui.onNode(hasSetTextAction()).performTextReplacement("Solve 2x + 6 = 14 for x.")
+        shot("40-solve")
+        tap("Show me how")
+        waitFor("What would you do next?")
+        shot("40-step")
+        tap("Next step")
+        tap("Next step")
+        waitFor("Say it before you look")
+        tap("Show the answer")
+        waitFor("x = 4")
+        tap("Show the answer")
+        waitFor("Answer: x = 5")
+        shot("40-solved")
+        tap("Report a mistake")
+        waitFor("Reported. Thank you.")
+        tap("Solve another question")
+        waitFor("Solved before")
+        waitFor("2 questions left this month")
+        back()
+
+        tap("Library")
+        ui.onNodeWithText("Cellular Respiration", substring = true).performScrollTo().performClick()
+        waitFor("Core Equation")
+        tap("Written test")
+        shot("41-written")
+        tap("Make a written test")
+        waitFor("Question 1 of 5")
+        ui.onNode(hasSetTextAction()).performTextInput("Glucose is split into smaller parts and the cell keeps its energy as ATP for later use in every cell.")
+        shot("41-question")
+        // The answer is saved while the student writes, so the test can wait.
+        ui.mainClock.advanceTimeBy(1_000)
+        ui.waitUntil(5_000) { ui.waitForIdle(); model.study.works.last().writtenTest.answers.first().startsWith("Glucose") }
+        back()
+        ui.onNodeWithText("Not handed in yet", substring = true).performScrollTo().performClick()
+        waitFor("Glucose is split")
+        repeat(4) { tap("Next") }
+        ui.onNode(hasSetTextAction()).performTextInput("Oxygen takes electrons")
+        tap("Hand in")
+        waitFor("3 questions without an answer")
+        ui.onAllNodesWithText("Hand in").let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
+        waitFor("What went well")
+        shot("41-graded")
+        ui.onAllNodesWithText("Show a full answer")[0].performScrollTo().performClick()
+        waitFor("A full answer")
+        shot("41-answers")
+        tap("Back to the set")
+        waitFor("I have covered this topic")
+
+        tap("Podcast")
+        shot("42-podcast")
+        tap("Make a podcast")
+        waitFor("Part 1 of")
+        shot("42-player")
+        press("Next part")
+        waitFor("Part 2 of")
+        press("Play")
+        press("Pause")
+        back()
+        waitFor("You have used your free podcast")
+        shot("42-used")
+        tap("See Pro")
+        waitFor("Listen to all your study sets")
+        shot("42-pro")
+        back()
+        back()
+        back()
+        tap("Study")
+        tap("Grade my paper")
+        ui.onNodeWithText("Or paste your answer").performTextInput("Respiration needs glucose and oxygen, and it happens in the mitochondria.")
+        shot("43-paper")
+        tap("Grade my paper")
+        waitFor("8 of 12 points")
+        shot("43-graded")
+        back()
+        tap("Graded before")
+        waitFor("You have used this month's graded papers")
+    }
+
+    @Test
+    fun aRecordedLectureBecomesASet() {
+        onboard("20", "Try a sample chapter")
+        waitFor("1 of 5 done")
+        press("Add material")
+        shot("44-menu")
+        tap("Record a lecture")
+        waitFor("Language of the lecture")
+        shot("44-lecture")
+        shadowOf(ui.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        tap("Record now")
+        waitFor("Stops by itself after 10 minutes")
+        clock.advance(Duration.ofSeconds(95))
+        waitForLabel("2 minutes recorded")
+        shot("44-running")
+        tap("Pause")
+        waitFor("Paused")
+        back()
+        waitFor("Recording your lecture")
+        tap("Recording your lecture")
+        tap("Finish")
+        waitFor("Your recording is ready")
+        shot("44-ready")
+        transcriber.length = 30 * 60_000
+        tap("Write it down")
+        waitFor("It can have up to 10 minutes")
+        transcriber.length = 95_000
+        tap("Write it down")
+        waitFor("words written down")
+        ui.onNodeWithText("Topic name").performScrollTo().performTextInput("Photosynthesis lecture")
+        shot("44-words")
+        tap("Make study set")
+        waitFor("Your study set is ready")
+        assertEquals(app.learnstead.lecture.Tape.EMPTY, model.recorder!!.state.value.tape)
+        back()
+        press("Add material")
+        tap("Record a lecture")
+        waitFor("You have used your free lecture")
+        shot("44-used")
     }
 
     private fun waitForLabel(text: String) = ui.waitUntil(10_000) { ui.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty() }

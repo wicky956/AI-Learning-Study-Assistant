@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
+import app.learnstead.core.FREE_LECTURE_MINUTES
+import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Use
 import app.learnstead.store.Offers
 import app.learnstead.store.PlanKind
@@ -98,6 +100,10 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
         Offered(R.drawable.art_cards, "Study sets a month", "${Use.SETS.free}", "${Use.SETS.pro}"),
         Offered(R.drawable.art_tutor, "Tutor replies a month", "${Use.REPLIES.free}", "${Use.REPLIES.pro}"),
         Offered(R.drawable.art_exam, "Practice exams a month", "1 in all", "${Use.EXAMS.pro}"),
+        Offered(R.drawable.art_solve, "Homework questions solved a month", "${Use.SOLVES.free}", "${Use.SOLVES.pro}"),
+        Offered(R.drawable.art_written, "Written tests and graded papers a month", "${Use.PAPERS.free}", "${Use.PAPERS.pro}"),
+        Offered(R.drawable.art_podcast, "Podcasts a month", "1 in all", "${Use.PODCASTS.pro}"),
+        Offered(R.drawable.art_lecture, "Lectures into study sets", "One, $FREE_LECTURE_MINUTES min", "$PRO_LECTURE_MINUTES min each"),
         Offered(R.drawable.art_spark, "AI Study Path topics a month", "1 in all", "${Use.TOPICS.pro}"),
         Offered(R.drawable.art_lesson, "Start test and extra lessons on your mistakes", null, "✓"),
         Offered(R.drawable.art_library, "Subjects", "1", "Any"),

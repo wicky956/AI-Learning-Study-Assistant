@@ -342,7 +342,7 @@ private fun Bubble(message: Message, state: StudyState, speak: Boolean, modifier
 }
 
 /** Fixed words, never written by the AI. The numbers are for the four launch countries. */
-private const val SAFETY_TEXT = """It sounds like you're going through something very hard. You matter more than any exam. This app can't give you the help you deserve, but these people can, right now and for free:
+const val SAFETY_TEXT = """It sounds like you're going through something very hard. You matter more than any exam. This app can't give you the help you deserve, but these people can, right now and for free:
 
 US and Canada: call or text 988
 UK: call 116 123 (Samaritans) or 111

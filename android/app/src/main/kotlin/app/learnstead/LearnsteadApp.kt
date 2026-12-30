@@ -13,6 +13,8 @@ import app.learnstead.data.StudyDatabase
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.deviceId
 import app.learnstead.focus.FocusTimer
+import app.learnstead.lecture.PhoneRecorder
+import app.learnstead.lecture.PhoneTranscriber
 import app.learnstead.reminders.Reminders
 import app.learnstead.sound.SoundPlayer
 import app.learnstead.ui.AppParts
@@ -40,6 +42,8 @@ class LearnsteadApp : Application() {
 
     val store by lazy { build.store }
     val focusTimer by lazy { FocusTimer(getSharedPreferences("focus", MODE_PRIVATE)) }
+    val recorder by lazy { PhoneRecorder(this) }
+    val transcriber by lazy { PhoneTranscriber(this) }
     val pageReader by lazy { PageReader(this) }
     private val account by lazy { getSharedPreferences("account", MODE_PRIVATE) }
     private val server by lazy {

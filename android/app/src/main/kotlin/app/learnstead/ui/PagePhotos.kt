@@ -69,6 +69,7 @@ class PagePhotos(
     val take: () -> Unit,
     val choose: () -> Unit,
     val remove: (Uri) -> Unit,
+    val clear: () -> Unit,
 ) {
     val full get() = pages.size >= max
 }
@@ -95,7 +96,10 @@ fun rememberPagePhotos(max: Int, onChange: () -> Unit): PagePhotos {
             GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages?.map { it.imageUri }?.let { set(pages + it) }
         }
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(max)) { if (it.isNotEmpty()) set(pages + it) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(maxOf(2, max))) { if (it.isNotEmpty()) set(pages + it) }
+
+    // The picker for several photos does not work with a limit of one.
+    val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { set(listOf(it)) } }
 
     fun ownCamera() {
         val uri = newPhotoFile(context)
@@ -118,8 +122,9 @@ fun rememberPagePhotos(max: Int, onChange: () -> Unit): PagePhotos {
                 .addOnSuccessListener { sender -> runCatching { scanner.launch(IntentSenderRequest.Builder(sender).build()) }.onFailure { ownCamera() } }
                 .addOnFailureListener { ownCamera() }
         },
-        choose = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        choose = { (if (max == 1) single else gallery).launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         remove = { gone -> set(pages - gone) },
+        clear = { set(emptyList()) },
     )
 }
 

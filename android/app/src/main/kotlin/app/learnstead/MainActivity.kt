@@ -15,7 +15,7 @@ import app.learnstead.ui.StudyViewModel
 class MainActivity : ComponentActivity() {
     private val app get() = application as LearnsteadApp
     private val model: StudyViewModel by viewModels {
-        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store, app.accounts, app.focusTimer) } }
+        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store, app.accounts, app.focusTimer, app.recorder, app.transcriber) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

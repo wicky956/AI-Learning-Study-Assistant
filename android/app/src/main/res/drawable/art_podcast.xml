@@ -1,0 +1,10 @@
+<!-- Made by android/tools/make_art.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+  <path android:strokeColor="#2B3553" android:strokeWidth="3.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8,27v-4q0,-15 16,-15q16,0 16,15v4"/>
+  <path android:fillColor="#AE4277" android:pathData="M9.5,26.5h1.0a4.5,4.5 0 0 1 4.5,4.5v6.0a4.5,4.5 0 0 1 -4.5,4.5h-1.0a4.5,4.5 0 0 1 -4.5,-4.5v-6.0a4.5,4.5 0 0 1 4.5,-4.5z"/>
+  <path android:fillColor="#F25CA5" android:pathData="M9.5,24h1.0a4.5,4.5 0 0 1 4.5,4.5v6.0a4.5,4.5 0 0 1 -4.5,4.5h-1.0a4.5,4.5 0 0 1 -4.5,-4.5v-6.0a4.5,4.5 0 0 1 4.5,-4.5z"/>
+  <path android:fillColor="#AE4277" android:pathData="M37.5,26.5h1.0a4.5,4.5 0 0 1 4.5,4.5v6.0a4.5,4.5 0 0 1 -4.5,4.5h-1.0a4.5,4.5 0 0 1 -4.5,-4.5v-6.0a4.5,4.5 0 0 1 4.5,-4.5z"/>
+  <path android:fillColor="#F25CA5" android:pathData="M37.5,24h1.0a4.5,4.5 0 0 1 4.5,4.5v6.0a4.5,4.5 0 0 1 -4.5,4.5h-1.0a4.5,4.5 0 0 1 -4.5,-4.5v-6.0a4.5,4.5 0 0 1 4.5,-4.5z"/>
+  <path android:strokeColor="#FF8A3D" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20,28v6M24,25v12M28,28v6"/>
+</vector>
