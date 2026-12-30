@@ -10,6 +10,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -120,5 +121,7 @@ enum class AppColor(
 val ColorScheme.vivid get() = tertiary
 
 @Composable
-fun LearnsteadTheme(color: AppColor = AppColor.ORANGE, content: @Composable () -> Unit) =
+fun LearnsteadTheme(color: AppColor = AppColor.ORANGE, content: @Composable () -> Unit) {
+    PacePart.use(LocalContext.current)
     MaterialTheme(color.scheme(isSystemInDarkTheme()), shapes = RoundShapes, typography = Type, content = content)
+}

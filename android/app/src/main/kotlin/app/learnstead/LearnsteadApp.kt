@@ -15,12 +15,20 @@ import app.learnstead.data.deviceId
 import app.learnstead.reminders.Reminders
 import app.learnstead.sound.SoundPlayer
 import app.learnstead.ui.AppParts
+import app.learnstead.ui.PacePart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class LearnsteadApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onCreate() {
+        super.onCreate()
+        PacePart.use(this)
+        scope.launch(Dispatchers.IO) { PacePart.load() }
+    }
 
     /** The debug build swaps some parts for stand-ins, so that testers can use every feature. */
     private val build by lazy { BuildParts(this, scope) }
