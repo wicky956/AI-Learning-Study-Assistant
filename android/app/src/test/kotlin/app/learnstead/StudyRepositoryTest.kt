@@ -15,6 +15,7 @@ import app.learnstead.data.BadgeKind
 import app.learnstead.data.Mistake
 import app.learnstead.data.Outcome
 import app.learnstead.data.Question
+import app.learnstead.data.Samples
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudySetContent
@@ -62,6 +63,33 @@ class StudyRepositoryTest {
         // Asking again does not add a second copy.
         repository.addSample()
         assertEquals(1, data().sets.size)
+    }
+
+    @Test
+    fun everySubjectGetsItsOwnSample() = runBlocking {
+        val titles = listOf(
+            "Biology" to "Cellular Respiration", "Chemistry" to "Atomic Structure", "Physics" to "Newton", "Maths" to "Quadratic",
+            "History" to "First World War", "Geography" to "Plate Tectonics", "English" to "Literary Devices",
+            "Computer Science" to "Algorithms", "Economics" to "Supply", "Psychology" to "How to Learn",
+        )
+        repository.createProfile(profile(), subject())
+        titles.forEach { (name, title) ->
+            repository.addSubject(subject(name).copy(id = name))
+            repository.selectSubject(name)
+            val id = repository.addSample()
+            val set = data().sets.single { it.set.id == id }
+            assertTrue("$name: ${set.set.title}", title in set.set.title)
+            assertTrue(name, set.notes.size == 5 && set.cards.size >= 8 && set.questions.size >= 8)
+        }
+        assertEquals(titles.size, Samples.all.size)
+    }
+
+    @Test
+    fun namesOfSubjectsFindTheRightSample() {
+        mapOf(
+            "computer sceince" to "computer_science", "ICT" to "computer_science", "Biochemistry" to "biology", "Physiology" to "biology",
+            "Physical Education" to "general", "Pakistan Studies" to "general", "Urdu" to "general", "Mathematics" to "maths",
+        ).forEach { (name, file) -> assertEquals(name, file, Samples.fileFor(name)) }
     }
 
     @Test

@@ -1,0 +1,224 @@
+{
+  "title": "Plate Tectonics, Earthquakes & Volcanoes",
+  "sourceName": "Geography Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "The Earth has layers: the inner core, the outer core, the mantle and the crust. The crust and the rigid top of the mantle form the lithosphere, which is broken into tectonic plates. Oceanic crust is thinner and denser than continental crust. The plates move only a few centimetres each year."
+    },
+    {
+      "pageNumber": 2,
+      "text": "Plates move because of heat and gravity. Convection in the mantle carries heat from deep inside the Earth towards the surface. At subduction zones, the weight of a sinking plate pulls the rest of the plate behind it, which is called slab pull. Many scientists think that slab pull is the strongest force that moves the plates."
+    },
+    {
+      "pageNumber": 3,
+      "text": "At a constructive boundary, two plates move apart and magma rises to form new crust. The Mid-Atlantic Ridge is an example. At a destructive boundary, two plates move towards each other. If one of them is oceanic, the denser oceanic plate sinks into the mantle in a process called subduction. At a conservative boundary, plates slide past each other, and crust is neither made nor destroyed."
+    },
+    {
+      "pageNumber": 4,
+      "text": "Earthquakes happen when stress builds up along a fault and is suddenly released. The focus is the point underground where the earthquake starts. The epicentre is the point on the surface directly above the focus. The moment magnitude scale measures the energy that an earthquake releases. An increase of one on the scale means about 32 times more energy."
+    },
+    {
+      "pageNumber": 5,
+      "text": "Most volcanoes are found at constructive and destructive boundaries. Shield volcanoes have gentle slopes because their lava is runny and flows a long way. Composite volcanoes have steep slopes and can erupt explosively because their lava is thick and traps gas. The volcanoes of Hawaii are far from a plate boundary and formed above a hot spot."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Layers and Plates",
+      "bullets": [
+        "The lithosphere is broken into tectonic plates.",
+        "Oceanic crust is thinner and denser than continental crust."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Why Plates Move",
+      "bullets": [
+        "Convection in the mantle carries heat towards the surface.",
+        "Slab pull: a sinking plate pulls the rest of the plate behind it."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Plate Boundaries",
+      "bullets": [
+        "Constructive: apart. Destructive: together. Conservative: past each other.",
+        "The denser oceanic plate sinks in subduction."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Earthquakes",
+      "bullets": [
+        "Focus: where it starts underground. Epicentre: the point above it on the surface.",
+        "One step on the moment magnitude scale is about 32 times more energy."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "Volcanoes",
+      "bullets": [
+        "Shield volcanoes: runny lava and gentle slopes.",
+        "Composite volcanoes: thick lava, steep slopes and explosive eruptions."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is the lithosphere made of?",
+      "back": "The crust and the rigid top of the mantle.",
+      "sourcePage": 1,
+      "supportingQuote": "The crust and the rigid top of the mantle form the lithosphere"
+    },
+    {
+      "front": "How is oceanic crust different from continental crust?",
+      "back": "It is thinner and denser.",
+      "sourcePage": 1,
+      "supportingQuote": "Oceanic crust is thinner and denser than continental crust."
+    },
+    {
+      "front": "What is slab pull?",
+      "back": "The weight of a sinking plate pulls the rest of the plate behind it.",
+      "sourcePage": 2,
+      "supportingQuote": "the weight of a sinking plate pulls the rest of the plate behind it, which is called slab pull"
+    },
+    {
+      "front": "What happens at a constructive boundary?",
+      "back": "Two plates move apart and magma rises to form new crust.",
+      "sourcePage": 3,
+      "supportingQuote": "At a constructive boundary, two plates move apart and magma rises to form new crust."
+    },
+    {
+      "front": "What is subduction?",
+      "back": "The denser oceanic plate sinks into the mantle.",
+      "sourcePage": 3,
+      "supportingQuote": "the denser oceanic plate sinks into the mantle in a process called subduction"
+    },
+    {
+      "front": "What is the epicentre of an earthquake?",
+      "back": "The point on the surface directly above the focus.",
+      "sourcePage": 4,
+      "supportingQuote": "The epicentre is the point on the surface directly above the focus."
+    },
+    {
+      "front": "Why do shield volcanoes have gentle slopes?",
+      "back": "Their lava is runny and flows a long way.",
+      "sourcePage": 5,
+      "supportingQuote": "Shield volcanoes have gentle slopes because their lava is runny and flows a long way."
+    },
+    {
+      "front": "Why can composite volcanoes erupt explosively?",
+      "back": "Their lava is thick and traps gas.",
+      "sourcePage": 5,
+      "supportingQuote": "can erupt explosively because their lava is thick and traps gas"
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "How fast do tectonic plates move?",
+      "choices": [
+        "A few centimetres each day",
+        "A few centimetres each year",
+        "A few metres each month",
+        "A few kilometres each year"
+      ],
+      "correctIndex": 1,
+      "explanation": "The movement is very slow, so it changes the map only over millions of years.",
+      "sourcePage": 1,
+      "supportingQuote": "The plates move only a few centimetres each year."
+    },
+    {
+      "question": "Which of these is an example of a constructive boundary?",
+      "choices": [
+        "The Himalayas",
+        "The island of Hawaii",
+        "The Sahara",
+        "The Mid-Atlantic Ridge"
+      ],
+      "correctIndex": 3,
+      "explanation": "Plates move apart along the ridge and new crust forms there.",
+      "sourcePage": 3,
+      "supportingQuote": "The Mid-Atlantic Ridge is an example."
+    },
+    {
+      "question": "What happens to the crust at a conservative boundary?",
+      "choices": [
+        "It is neither made nor destroyed",
+        "New crust is made",
+        "It sinks into the mantle",
+        "It melts at the surface"
+      ],
+      "correctIndex": 0,
+      "explanation": "The plates only slide past each other.",
+      "sourcePage": 3,
+      "supportingQuote": "plates slide past each other, and crust is neither made nor destroyed"
+    },
+    {
+      "question": "What is the focus of an earthquake?",
+      "choices": [
+        "The point on the surface above it",
+        "The largest building damaged",
+        "The point underground where it starts",
+        "The time when it starts"
+      ],
+      "correctIndex": 2,
+      "explanation": "The epicentre is the point on the surface above the focus.",
+      "sourcePage": 4,
+      "supportingQuote": "The focus is the point underground where the earthquake starts."
+    },
+    {
+      "question": "How much more energy does a magnitude 7 earthquake release than a magnitude 6?",
+      "choices": [
+        "About 2 times more",
+        "About 10 times more",
+        "About 32 times more",
+        "About 100 times more"
+      ],
+      "correctIndex": 2,
+      "explanation": "Each step of one on the scale is about 32 times more energy.",
+      "sourcePage": 4,
+      "supportingQuote": "An increase of one on the scale means about 32 times more energy."
+    },
+    {
+      "question": "Which volcanoes formed above a hot spot?",
+      "choices": [
+        "The volcanoes of Hawaii",
+        "All composite volcanoes",
+        "The volcanoes at every subduction zone",
+        "The volcanoes of the Mid-Atlantic Ridge only"
+      ],
+      "correctIndex": 0,
+      "explanation": "Hawaii is far from any plate boundary.",
+      "sourcePage": 5,
+      "supportingQuote": "The volcanoes of Hawaii are far from a plate boundary and formed above a hot spot."
+    },
+    {
+      "question": "Which plate sinks when an oceanic plate meets a continental plate?",
+      "choices": [
+        "The continental plate, because it is thicker",
+        "Both plates sink together",
+        "Neither plate sinks",
+        "The oceanic plate, because it is denser"
+      ],
+      "correctIndex": 3,
+      "explanation": "The denser plate goes down into the mantle.",
+      "sourcePage": 3,
+      "supportingQuote": "the denser oceanic plate sinks into the mantle"
+    },
+    {
+      "question": "What carries heat from deep inside the Earth towards the surface?",
+      "choices": [
+        "Slab pull",
+        "Convection in the mantle",
+        "The epicentre",
+        "Rain and wind"
+      ],
+      "correctIndex": 1,
+      "explanation": "Hot material rises and cooler material sinks.",
+      "sourcePage": 2,
+      "supportingQuote": "Convection in the mantle carries heat from deep inside the Earth towards the surface."
+    }
+  ]
+}

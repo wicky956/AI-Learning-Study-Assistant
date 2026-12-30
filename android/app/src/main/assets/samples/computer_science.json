@@ -1,0 +1,224 @@
+{
+  "title": "Searching & Sorting Algorithms",
+  "sourceName": "Computer Science Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "An algorithm is a finite sequence of clear steps that solves a problem. Two algorithms can give the same answer but need very different amounts of time. Big O notation describes how the number of steps grows as the input size n grows. An algorithm that takes O(1) time needs a constant number of steps, O(n) grows in line with the input, and O(n^2) grows with the square of the input."
+    },
+    {
+      "pageNumber": 2,
+      "text": "Linear search checks each item in turn until it finds the target or reaches the end of the list. It works on any list, sorted or not. In the worst case it checks all n items, so its time complexity is O(n). In the best case the target is the first item and only one comparison is needed."
+    },
+    {
+      "pageNumber": 3,
+      "text": "Binary search only works on a sorted list. It compares the target with the middle item and then discards the half that cannot contain the target. Each step halves the search range, so the worst case is O(log n). A sorted list of 1,000 items needs at most 10 comparisons with the middle item, while linear search may need 1,000."
+    },
+    {
+      "pageNumber": 4,
+      "text": "Bubble sort repeatedly compares neighbouring items and swaps them if they are in the wrong order. After the first pass, the largest item has moved to the end of the list. If a full pass makes no swaps, the list is sorted and the algorithm can stop. Its worst case is O(n^2), but a list that is already sorted takes only one pass."
+    },
+    {
+      "pageNumber": 5,
+      "text": "Merge sort is a divide and conquer algorithm. It splits the list into halves until each part has one item, and then merges the parts back together in order. Its time complexity is O(n log n) in the best, average and worst case. The usual version for arrays needs O(n) extra memory for merging, while bubble sort needs only O(1) extra memory because it sorts in place."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Algorithms and Big O",
+      "bullets": [
+        "An algorithm is a finite sequence of clear steps that solves a problem.",
+        "Big O notation describes how the number of steps grows with the input size n."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Linear Search",
+      "bullets": [
+        "Checks each item in turn and works on any list, sorted or not.",
+        "Worst case O(n); best case one comparison."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Binary Search",
+      "bullets": [
+        "Needs a sorted list and looks at the middle item first.",
+        "Each step halves the search range, so the worst case is O(log n)."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Bubble Sort",
+      "bullets": [
+        "Compares neighbouring items and swaps them if they are in the wrong order.",
+        "Worst case O(n^2); a pass without swaps means the list is sorted."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "Merge Sort",
+      "bullets": [
+        "Divide and conquer: split into single items, then merge in order.",
+        "Always O(n log n), but arrays need O(n) extra memory."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is an algorithm?",
+      "back": "A finite sequence of clear steps that solves a problem.",
+      "sourcePage": 1,
+      "supportingQuote": "An algorithm is a finite sequence of clear steps that solves a problem."
+    },
+    {
+      "front": "What does Big O notation describe?",
+      "back": "How the number of steps grows as the input size n grows.",
+      "sourcePage": 1,
+      "supportingQuote": "Big O notation describes how the number of steps grows as the input size n grows."
+    },
+    {
+      "front": "What is the worst-case time complexity of linear search?",
+      "back": "O(n), because it may check all n items.",
+      "sourcePage": 2,
+      "supportingQuote": "In the worst case it checks all n items, so its time complexity is O(n)."
+    },
+    {
+      "front": "What must be true of a list before you can use binary search?",
+      "back": "It must be sorted.",
+      "sourcePage": 3,
+      "supportingQuote": "Binary search only works on a sorted list."
+    },
+    {
+      "front": "Why is binary search O(log n)?",
+      "back": "Each step halves the search range.",
+      "sourcePage": 3,
+      "supportingQuote": "Each step halves the search range, so the worst case is O(log n)."
+    },
+    {
+      "front": "What does bubble sort do with two neighbours in the wrong order?",
+      "back": "It swaps them.",
+      "sourcePage": 4,
+      "supportingQuote": "Bubble sort repeatedly compares neighbouring items and swaps them if they are in the wrong order."
+    },
+    {
+      "front": "How does merge sort work?",
+      "back": "It splits the list into single items and merges them back together in order.",
+      "sourcePage": 5,
+      "supportingQuote": "It splits the list into halves until each part has one item, and then merges the parts back together in order."
+    },
+    {
+      "front": "How much extra memory does bubble sort need, and why?",
+      "back": "O(1), because it sorts in place.",
+      "sourcePage": 5,
+      "supportingQuote": "bubble sort needs only O(1) extra memory because it sorts in place"
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "Which search works on a list that is not sorted?",
+      "choices": [
+        "Binary search",
+        "Linear search",
+        "Both linear and binary search",
+        "Neither of them"
+      ],
+      "correctIndex": 1,
+      "explanation": "Linear search looks at every item in turn, so the order does not matter. Binary search needs a sorted list.",
+      "sourcePage": 2,
+      "supportingQuote": "It works on any list, sorted or not."
+    },
+    {
+      "question": "At most how many comparisons with the middle item does binary search need for a sorted list of 1,000 items?",
+      "choices": [
+        "100",
+        "500",
+        "1,000",
+        "10"
+      ],
+      "correctIndex": 3,
+      "explanation": "Each step halves the range, and 2^10 = 1,024 is more than 1,000.",
+      "sourcePage": 3,
+      "supportingQuote": "A sorted list of 1,000 items needs at most 10 comparisons with the middle item"
+    },
+    {
+      "question": "Where is the largest item after the first pass of a bubble sort in ascending order?",
+      "choices": [
+        "At the end of the list",
+        "At the start of the list",
+        "In the middle of the list",
+        "Always where it began"
+      ],
+      "correctIndex": 0,
+      "explanation": "The largest item is swapped to the right again and again during the first pass.",
+      "sourcePage": 4,
+      "supportingQuote": "After the first pass, the largest item has moved to the end of the list."
+    },
+    {
+      "question": "What does it mean when a full pass of bubble sort makes no swaps?",
+      "choices": [
+        "The list is empty",
+        "The list is in reverse order",
+        "The list is sorted",
+        "The algorithm has failed"
+      ],
+      "correctIndex": 2,
+      "explanation": "No swap means that every pair of neighbours is already in the right order.",
+      "sourcePage": 4,
+      "supportingQuote": "If a full pass makes no swaps, the list is sorted and the algorithm can stop."
+    },
+    {
+      "question": "What is the worst-case time complexity of merge sort?",
+      "choices": [
+        "O(n^2)",
+        "O(log n)",
+        "O(n log n)",
+        "O(1)"
+      ],
+      "correctIndex": 2,
+      "explanation": "Merge sort does the same amount of work whatever the order of the items.",
+      "sourcePage": 5,
+      "supportingQuote": "Its time complexity is O(n log n) in the best, average and worst case."
+    },
+    {
+      "question": "An algorithm needs the same number of steps for every input size. What is its complexity?",
+      "choices": [
+        "O(1)",
+        "O(n)",
+        "O(n^2)",
+        "O(log n)"
+      ],
+      "correctIndex": 0,
+      "explanation": "A constant number of steps is written as O(1).",
+      "sourcePage": 1,
+      "supportingQuote": "An algorithm that takes O(1) time needs a constant number of steps"
+    },
+    {
+      "question": "What does binary search do after it compares the target with the middle item, if they differ?",
+      "choices": [
+        "It checks the next item in the list",
+        "It sorts the list again",
+        "It starts again from the first item",
+        "It discards the half that cannot contain the target"
+      ],
+      "correctIndex": 3,
+      "explanation": "Because the list is sorted, one half can be ruled out at once.",
+      "sourcePage": 3,
+      "supportingQuote": "It compares the target with the middle item and then discards the half that cannot contain the target."
+    },
+    {
+      "question": "Which type of algorithm is merge sort?",
+      "choices": [
+        "Linear search",
+        "Divide and conquer",
+        "Brute force",
+        "Random"
+      ],
+      "correctIndex": 1,
+      "explanation": "It divides the list into smaller parts and then combines the sorted parts.",
+      "sourcePage": 5,
+      "supportingQuote": "Merge sort is a divide and conquer algorithm."
+    }
+  ]
+}

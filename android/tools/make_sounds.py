@@ -67,16 +67,16 @@ def save(name, x, peak, fade=0.03):
 
 
 marimba = "notif-marimba-triple"
-save("tap", low(sample("ui-tab-switch"), 3_500), 0.12, 0.012)
-save("pop", sample("notif-chat-message-pop"), 0.26, 0.02)
-save("flip", high(sample("whoosh-page-flip-air", 0.13), 160), 0.3)
-save("swipe", sample("ui-swipe-tick"), 0.2)
-save("jump", low(sample("powerup-double-jump"), 5_000), 0.14, 0.12)
-save("count", high(low(sample("ui-slider-detent"), 6_000), 150), 0.13)
-save("right", mix([(0, 1, sample("notif-ios-style-ping", speed=2 / 3)[: int(0.62 * RATE)]), (0, 0.3, sample("notif-chat-message-pop"))]), 0.4, 0.4)
-save("wrong", mix([(0, 1, note(440.0, 0.3, 0.09, 2.2, 0.01)), (0.11, 0.85, note(329.63, 0.34, 0.11, 2.2, 0.01))]), 0.3)
-save("ready", sample("powerup-stat-boost-chime"), 0.42, 0.25)
-save("finish", mix([(0, 1, sample(marimba)), (0.55, 0.16, sample("ui-success-chime-warm", speed=0.5)[: int(0.9 * RATE)])]), 0.5, 0.4)
+save("tap", low(sample("ui-tab-switch"), 3_500), 0.35, 0.012)
+save("pop", sample("notif-chat-message-pop"), 0.5, 0.02)
+save("flip", high(sample("whoosh-page-flip-air", 0.13), 160), 0.55)
+save("swipe", sample("ui-swipe-tick"), 0.45)
+save("jump", low(sample("powerup-double-jump"), 5_000), 0.4, 0.12)
+save("count", high(low(sample("ui-slider-detent"), 6_000), 150), 0.35)
+save("right", mix([(0, 1, sample("notif-ios-style-ping", speed=2 / 3)[: int(0.62 * RATE)]), (0, 0.3, sample("notif-chat-message-pop"))]), 0.7, 0.4)
+save("wrong", mix([(0, 1, note(440.0, 0.3, 0.09, 2.2, 0.01)), (0.11, 0.85, note(329.63, 0.34, 0.11, 2.2, 0.01))]), 0.6)
+save("ready", sample("powerup-stat-boost-chime"), 0.7, 0.25)
+save("finish", mix([(0, 1, sample(marimba)), (0.55, 0.16, sample("ui-success-chime-warm", speed=0.5)[: int(0.9 * RATE)])]), 0.8, 0.4)
 save("badge", mix([
     (0, 0.9, sample(marimba)), (0.62, 1, sample(marimba, speed=2)), (0.95, 0.3, sample("ui-success-chime-warm")), (0.95, 0.3, sample("game-loot-drop")),
-]), 0.55, 0.5)
+]), 0.85, 0.5)

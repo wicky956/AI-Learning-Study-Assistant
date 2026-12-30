@@ -1,0 +1,224 @@
+{
+  "title": "Supply, Demand & Price",
+  "sourceName": "Economics Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "Economics studies how people use scarce resources. Scarcity means that wants are greater than the resources available to meet them. Because of scarcity, every choice has a cost. The opportunity cost of a choice is the value of the next best alternative that is given up."
+    },
+    {
+      "pageNumber": 2,
+      "text": "Demand is the quantity of a good that buyers are willing and able to buy at each price. The law of demand says that, other things equal, the quantity demanded falls when the price rises. A change in the price of the good itself causes a movement along the demand curve. A change in income, tastes or the price of another good shifts the whole curve."
+    },
+    {
+      "pageNumber": 3,
+      "text": "Supply is the quantity of a good that sellers are willing and able to sell at each price. The law of supply says that, other things equal, the quantity supplied rises when the price rises. Higher production costs shift the supply curve to the left. Better technology usually shifts it to the right."
+    },
+    {
+      "pageNumber": 4,
+      "text": "The equilibrium price is the price at which the quantity demanded equals the quantity supplied. If the price is above equilibrium, there is a surplus and sellers tend to lower the price. If the price is below equilibrium, there is a shortage and the price tends to rise. When demand increases and supply stays the same, both the equilibrium price and quantity rise."
+    },
+    {
+      "pageNumber": 5,
+      "text": "Price elasticity of demand measures how strongly the quantity demanded reacts to a change in price. It is the percentage change in quantity demanded divided by the percentage change in price. Demand is elastic when the size of this number is greater than 1. If the price of a good rises by 10% and the quantity demanded falls by 20%, the elasticity is -2, so demand is elastic."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Scarcity and Opportunity Cost",
+      "bullets": [
+        "Wants are greater than the resources available.",
+        "Opportunity cost is the value of the next best alternative given up."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Demand",
+      "bullets": [
+        "When the price rises, the quantity demanded falls.",
+        "Income, tastes and other prices shift the whole curve."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Supply",
+      "bullets": [
+        "When the price rises, the quantity supplied rises.",
+        "Higher costs shift supply left; better technology shifts it right."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Equilibrium",
+      "bullets": [
+        "The quantity demanded equals the quantity supplied.",
+        "Above it there is a surplus, below it a shortage."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "Price Elasticity of Demand",
+      "bullets": [
+        "Percentage change in quantity divided by percentage change in price.",
+        "Demand is elastic when the size of the number is greater than 1."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is opportunity cost?",
+      "back": "The value of the next best alternative that is given up.",
+      "sourcePage": 1,
+      "supportingQuote": "The opportunity cost of a choice is the value of the next best alternative that is given up."
+    },
+    {
+      "front": "What does scarcity mean?",
+      "back": "Wants are greater than the resources available to meet them.",
+      "sourcePage": 1,
+      "supportingQuote": "Scarcity means that wants are greater than the resources available to meet them."
+    },
+    {
+      "front": "What does the law of demand say?",
+      "back": "Other things equal, the quantity demanded falls when the price rises.",
+      "sourcePage": 2,
+      "supportingQuote": "other things equal, the quantity demanded falls when the price rises"
+    },
+    {
+      "front": "What does the law of supply say?",
+      "back": "Other things equal, the quantity supplied rises when the price rises.",
+      "sourcePage": 3,
+      "supportingQuote": "other things equal, the quantity supplied rises when the price rises"
+    },
+    {
+      "front": "What is the equilibrium price?",
+      "back": "The price at which the quantity demanded equals the quantity supplied.",
+      "sourcePage": 4,
+      "supportingQuote": "The equilibrium price is the price at which the quantity demanded equals the quantity supplied."
+    },
+    {
+      "front": "What happens when the price is above equilibrium?",
+      "back": "There is a surplus and sellers tend to lower the price.",
+      "sourcePage": 4,
+      "supportingQuote": "If the price is above equilibrium, there is a surplus and sellers tend to lower the price."
+    },
+    {
+      "front": "How do you calculate price elasticity of demand?",
+      "back": "Percentage change in quantity demanded divided by percentage change in price.",
+      "sourcePage": 5,
+      "supportingQuote": "It is the percentage change in quantity demanded divided by the percentage change in price."
+    },
+    {
+      "front": "Which way do higher production costs shift the supply curve?",
+      "back": "To the left.",
+      "sourcePage": 3,
+      "supportingQuote": "Higher production costs shift the supply curve to the left."
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "The price of a good rises. What happens on its demand curve?",
+      "choices": [
+        "A shift to the right",
+        "A movement along the curve",
+        "A shift to the left",
+        "Nothing at all"
+      ],
+      "correctIndex": 1,
+      "explanation": "Only other factors, such as income, shift the whole curve.",
+      "sourcePage": 2,
+      "supportingQuote": "A change in the price of the good itself causes a movement along the demand curve."
+    },
+    {
+      "question": "The price is below equilibrium. What is the result?",
+      "choices": [
+        "A surplus",
+        "A lower demand curve",
+        "A fall in tastes",
+        "A shortage"
+      ],
+      "correctIndex": 3,
+      "explanation": "Buyers want more than sellers offer at that price.",
+      "sourcePage": 4,
+      "supportingQuote": "If the price is below equilibrium, there is a shortage and the price tends to rise."
+    },
+    {
+      "question": "The price rises by 10% and the quantity demanded falls by 20%. What is the elasticity?",
+      "choices": [
+        "-2",
+        "-0.5",
+        "-10",
+        "-30"
+      ],
+      "correctIndex": 0,
+      "explanation": "-20% divided by 10% is -2.",
+      "sourcePage": 5,
+      "supportingQuote": "If the price of a good rises by 10% and the quantity demanded falls by 20%, the elasticity is -2"
+    },
+    {
+      "question": "Demand increases and supply stays the same. What happens?",
+      "choices": [
+        "Price rises and quantity falls",
+        "Price falls and quantity rises",
+        "Price and quantity both rise",
+        "Price and quantity both fall"
+      ],
+      "correctIndex": 2,
+      "explanation": "The demand curve moves right along the same supply curve.",
+      "sourcePage": 4,
+      "supportingQuote": "When demand increases and supply stays the same, both the equilibrium price and quantity rise."
+    },
+    {
+      "question": "What usually shifts the supply curve to the right?",
+      "choices": [
+        "Higher production costs",
+        "A lower income of buyers",
+        "Better technology",
+        "A higher price of the good itself"
+      ],
+      "correctIndex": 2,
+      "explanation": "Better technology makes production cheaper.",
+      "sourcePage": 3,
+      "supportingQuote": "Better technology usually shifts it to the right."
+    },
+    {
+      "question": "You can afford a book or a cinema ticket, and you buy the book. What is the opportunity cost?",
+      "choices": [
+        "The cinema ticket",
+        "The book",
+        "The book and the ticket",
+        "Nothing"
+      ],
+      "correctIndex": 0,
+      "explanation": "The ticket is the next best alternative that you gave up.",
+      "sourcePage": 1,
+      "supportingQuote": "the value of the next best alternative that is given up"
+    },
+    {
+      "question": "Which change shifts the whole demand curve?",
+      "choices": [
+        "A change in the good's own price",
+        "A change in production costs",
+        "A change in the seller's technology",
+        "A change in income"
+      ],
+      "correctIndex": 3,
+      "explanation": "The good's own price only causes a movement along the curve.",
+      "sourcePage": 2,
+      "supportingQuote": "A change in income, tastes or the price of another good shifts the whole curve."
+    },
+    {
+      "question": "When is demand elastic?",
+      "choices": [
+        "When the elasticity is exactly 0",
+        "When the size of the elasticity is greater than 1",
+        "When the size of the elasticity is less than 1",
+        "When supply is zero"
+      ],
+      "correctIndex": 1,
+      "explanation": "The quantity then changes by a larger percentage than the price.",
+      "sourcePage": 5,
+      "supportingQuote": "Demand is elastic when the size of this number is greater than 1."
+    }
+  ]
+}

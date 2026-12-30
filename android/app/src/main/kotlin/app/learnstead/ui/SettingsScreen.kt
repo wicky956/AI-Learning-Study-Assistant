@@ -2,6 +2,7 @@ package app.learnstead.ui
 
 import android.Manifest
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +24,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,6 +39,7 @@ import app.learnstead.ads.Ads
 import app.learnstead.data.Profile
 import app.learnstead.reminders.Reminders
 import app.learnstead.sound.Sound
+import app.learnstead.sound.whySilent
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -100,10 +104,17 @@ fun SettingsScreen(
     }
     Panel {
         val sounds = LocalSounds.current
-        SwitchRow("Sounds", "Short, quiet sounds for buttons, answers and finished steps. They are off when your phone is on silent.", profile.soundOn) {
+        SwitchRow("Sounds", "Short sounds for buttons, answers and finished steps. They use the media volume and are off when your phone is on silent.", profile.soundOn) {
             onChange(profile.copy(soundOn = it))
         }
-        if (profile.soundOn) TextButton({ sounds.play(Sound.FINISH, 0) }) { Text("Listen to one") }
+        if (profile.soundOn) {
+            var silent by remember { mutableStateOf<String?>(null) }
+            TextButton({
+                silent = whySilent(context.getSystemService(AudioManager::class.java))
+                sounds.play(Sound.FINISH, 0)
+            }) { Text("Listen to one") }
+            silent?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        }
         SwitchRow("Vibration", "A light touch when you answer or swipe a card.", profile.vibrationOn) { onChange(profile.copy(vibrationOn = it)) }
     }
     Panel {

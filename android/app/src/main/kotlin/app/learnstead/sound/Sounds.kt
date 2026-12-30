@@ -39,14 +39,24 @@ fun interface Sounds {
     }
 }
 
-/** Plays with the volume of the phone's other short sounds. It never stops the music of another app. */
+/** What keeps the app's sounds from being heard on this phone right now, or null. */
+fun whySilent(audio: AudioManager): String? = when {
+    audio.ringerMode == AudioManager.RINGER_MODE_SILENT -> "Your phone is on silent. Turn silent mode off to hear sounds."
+    audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 -> "Your phone's media volume is at zero. Turn it up with the volume keys."
+    else -> null
+}
+
+/**
+ * Plays with the media volume, as games do. The volume of system sounds is off or very low on many phones.
+ * It stays quiet on silent, but not on vibrate, and never stops the music of another app.
+ */
 class SoundPlayer(context: Context) : Sounds {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val pool = SoundPool.Builder()
         .setMaxStreams(4)
         .setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build(),
         )
@@ -54,8 +64,7 @@ class SoundPlayer(context: Context) : Sounds {
     private val loaded = Sound.entries.associateWith { pool.load(context, it.file, 1) }
 
     override fun play(sound: Sound, step: Int) {
-        // Some phones play these sounds on silent as well.
-        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        if (audio.ringerMode == AudioManager.RINGER_MODE_SILENT) return
         // A sound that is not loaded yet is skipped, because it would come too late.
         pool.play(loaded.getValue(sound), 1f, 1f, 0, 0, Sounds.speed(step))
     }

@@ -1,0 +1,224 @@
+{
+  "title": "Forces & Newton's Laws of Motion",
+  "sourceName": "Physics Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "A force is a push or a pull, and it is measured in newtons (N). Force is a vector quantity, so it has both a size and a direction. The resultant force is the single force that has the same effect as all the forces on an object together. When two forces of the same size act in opposite directions on an object, the resultant force is zero."
+    },
+    {
+      "pageNumber": 2,
+      "text": "Newton's first law says that an object stays at rest or keeps moving at a constant velocity unless a resultant force acts on it. A moving object therefore does not need a force to keep moving. A cyclist slows down after they stop pedalling because friction and air resistance act against the motion."
+    },
+    {
+      "pageNumber": 3,
+      "text": "Newton's second law links force, mass and acceleration: F = m x a. A resultant force of 1 N gives a mass of 1 kg an acceleration of 1 m/s^2. For the same force, an object with a larger mass has a smaller acceleration. A resultant force of 10 N on a 2 kg trolley gives it an acceleration of 5 m/s^2."
+    },
+    {
+      "pageNumber": 4,
+      "text": "Newton's third law says that when object A pushes on object B, object B pushes back on object A with an equal force in the opposite direction. The two forces act on different objects, so they do not cancel out. A rocket pushes gas downwards, and the gas pushes the rocket upwards."
+    },
+    {
+      "pageNumber": 5,
+      "text": "Mass is the amount of matter in an object and is measured in kilograms. Weight is the force of gravity on an object: W = m x g. Near the surface of the Earth, g is about 9.8 N/kg, so a 10 kg object weighs about 98 N. On the Moon the mass stays the same, but the weight is about one sixth of the weight on Earth."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Forces",
+      "bullets": [
+        "A push or a pull, measured in newtons; it has a size and a direction.",
+        "The resultant force has the same effect as all the forces together."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Newton's First Law",
+      "bullets": [
+        "Without a resultant force, an object stays at rest or keeps a constant velocity.",
+        "Friction and air resistance are what slow a cyclist down."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Newton's Second Law",
+      "bullets": [
+        "F = m x a",
+        "For the same force, a larger mass means a smaller acceleration."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Newton's Third Law",
+      "bullets": [
+        "Forces come in pairs: equal in size, opposite in direction.",
+        "The two forces act on different objects, so they do not cancel out."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "Mass and Weight",
+      "bullets": [
+        "Mass is the amount of matter (kg); weight is the force of gravity (N).",
+        "W = m x g, with g about 9.8 N/kg near the Earth's surface."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is a resultant force?",
+      "back": "The single force that has the same effect as all the forces on an object together.",
+      "sourcePage": 1,
+      "supportingQuote": "The resultant force is the single force that has the same effect as all the forces on an object together."
+    },
+    {
+      "front": "Why is force called a vector quantity?",
+      "back": "It has both a size and a direction.",
+      "sourcePage": 1,
+      "supportingQuote": "Force is a vector quantity, so it has both a size and a direction."
+    },
+    {
+      "front": "What does Newton's first law say?",
+      "back": "An object stays at rest or keeps a constant velocity unless a resultant force acts on it.",
+      "sourcePage": 2,
+      "supportingQuote": "an object stays at rest or keeps moving at a constant velocity unless a resultant force acts on it"
+    },
+    {
+      "front": "What is the equation of Newton's second law?",
+      "back": "F = m x a",
+      "sourcePage": 3,
+      "supportingQuote": "Newton's second law links force, mass and acceleration: F = m x a."
+    },
+    {
+      "front": "Why do the two forces in Newton's third law not cancel out?",
+      "back": "They act on different objects.",
+      "sourcePage": 4,
+      "supportingQuote": "The two forces act on different objects, so they do not cancel out."
+    },
+    {
+      "front": "What is mass, and what is its unit?",
+      "back": "The amount of matter in an object, in kilograms.",
+      "sourcePage": 5,
+      "supportingQuote": "Mass is the amount of matter in an object and is measured in kilograms."
+    },
+    {
+      "front": "What is weight?",
+      "back": "The force of gravity on an object: W = m x g.",
+      "sourcePage": 5,
+      "supportingQuote": "Weight is the force of gravity on an object: W = m x g."
+    },
+    {
+      "front": "What happens to the acceleration when the mass is larger and the force is the same?",
+      "back": "It is smaller.",
+      "sourcePage": 3,
+      "supportingQuote": "For the same force, an object with a larger mass has a smaller acceleration."
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "A resultant force of 10 N acts on a 2 kg trolley. What is its acceleration?",
+      "choices": [
+        "0.2 m/s^2",
+        "5 m/s^2",
+        "12 m/s^2",
+        "20 m/s^2"
+      ],
+      "correctIndex": 1,
+      "explanation": "a = F / m = 10 / 2 = 5 m/s^2.",
+      "sourcePage": 3,
+      "supportingQuote": "A resultant force of 10 N on a 2 kg trolley gives it an acceleration of 5 m/s^2."
+    },
+    {
+      "question": "No resultant force acts on a moving object. What does it do?",
+      "choices": [
+        "It slows down and stops",
+        "It speeds up",
+        "It changes direction",
+        "It keeps moving at a constant velocity"
+      ],
+      "correctIndex": 3,
+      "explanation": "By Newton's first law, only a resultant force changes the motion.",
+      "sourcePage": 2,
+      "supportingQuote": "an object stays at rest or keeps moving at a constant velocity unless a resultant force acts on it"
+    },
+    {
+      "question": "What is the unit of force?",
+      "choices": [
+        "Newton",
+        "Kilogram",
+        "Joule",
+        "Metre per second"
+      ],
+      "correctIndex": 0,
+      "explanation": "Force is measured in newtons (N).",
+      "sourcePage": 1,
+      "supportingQuote": "A force is a push or a pull, and it is measured in newtons (N)."
+    },
+    {
+      "question": "What pushes a rocket upwards?",
+      "choices": [
+        "The weight of the rocket",
+        "The friction with the air",
+        "The gas that the rocket pushes downwards",
+        "The mass of the rocket"
+      ],
+      "correctIndex": 2,
+      "explanation": "The rocket pushes the gas, and the gas pushes back with an equal force in the opposite direction.",
+      "sourcePage": 4,
+      "supportingQuote": "A rocket pushes gas downwards, and the gas pushes the rocket upwards."
+    },
+    {
+      "question": "About how much does a 10 kg object weigh near the Earth's surface?",
+      "choices": [
+        "9.8 N",
+        "10 N",
+        "98 N",
+        "980 N"
+      ],
+      "correctIndex": 2,
+      "explanation": "W = m x g = 10 x 9.8 = 98 N.",
+      "sourcePage": 5,
+      "supportingQuote": "g is about 9.8 N/kg, so a 10 kg object weighs about 98 N"
+    },
+    {
+      "question": "What happens to an object when it is taken to the Moon?",
+      "choices": [
+        "The mass stays the same and the weight is smaller",
+        "The mass and the weight stay the same",
+        "The mass is smaller and the weight stays the same",
+        "The mass and the weight are both zero"
+      ],
+      "correctIndex": 0,
+      "explanation": "Gravity is weaker on the Moon, but the amount of matter does not change.",
+      "sourcePage": 5,
+      "supportingQuote": "On the Moon the mass stays the same, but the weight is about one sixth of the weight on Earth."
+    },
+    {
+      "question": "Two forces of the same size act on one object in opposite directions. What is the resultant force?",
+      "choices": [
+        "Twice one force",
+        "Half of one force",
+        "The same as one force",
+        "Zero"
+      ],
+      "correctIndex": 3,
+      "explanation": "The two forces are balanced.",
+      "sourcePage": 1,
+      "supportingQuote": "When two forces of the same size act in opposite directions on an object, the resultant force is zero."
+    },
+    {
+      "question": "Why does a cyclist slow down after they stop pedalling?",
+      "choices": [
+        "Every moving object needs a force to keep moving",
+        "Friction and air resistance act against the motion",
+        "The mass becomes larger",
+        "Gravity is stronger when they stop pedalling"
+      ],
+      "correctIndex": 1,
+      "explanation": "There is now a resultant force against the motion, so the cyclist slows down.",
+      "sourcePage": 2,
+      "supportingQuote": "A cyclist slows down after they stop pedalling because friction and air resistance act against the motion."
+    }
+  ]
+}

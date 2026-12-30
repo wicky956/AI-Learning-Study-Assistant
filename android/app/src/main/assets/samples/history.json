@@ -1,0 +1,224 @@
+{
+  "title": "Causes of the First World War",
+  "sourceName": "History Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "The First World War began in the summer of 1914 and ended in November 1918. Historians often group its long-term causes under four headings: militarism, alliances, imperialism and nationalism. No single cause explains the war, and historians still debate how much blame each country should carry."
+    },
+    {
+      "pageNumber": 2,
+      "text": "By 1914 the great powers of Europe were divided into two groups. Germany, Austria-Hungary and Italy formed the Triple Alliance in 1882. France, Russia and Britain formed the Triple Entente by 1907. The alliances raised the risk that a local conflict would draw in other countries. When war came, Italy stayed neutral at first and joined the side of the Entente in 1915."
+    },
+    {
+      "pageNumber": 3,
+      "text": "Militarism means that a country gives great importance to its armed forces. Britain and Germany competed to build stronger navies, above all after Britain launched the battleship HMS Dreadnought in 1906. Germany's Schlieffen Plan aimed to defeat France quickly in the west before turning to Russia in the east."
+    },
+    {
+      "pageNumber": 4,
+      "text": "Imperialism is the policy of building an empire, and rivalry over colonies caused tension between the powers. Nationalism is strong pride in one's nation. In the Balkans, many Slavs wanted to be free from Austria-Hungary, and Serbia supported this aim. This made the Balkans one of the most unstable regions of Europe."
+    },
+    {
+      "pageNumber": 5,
+      "text": "On 28 June 1914, Gavrilo Princip shot Archduke Franz Ferdinand, the heir to the throne of Austria-Hungary, in Sarajevo. Austria-Hungary sent Serbia an ultimatum and declared war on it on 28 July. Russia began to mobilise in support of Serbia, and Germany declared war on Russia and France. Britain declared war on Germany on 4 August, after German troops entered neutral Belgium."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Four Long-Term Causes",
+      "bullets": [
+        "Militarism, alliances, imperialism and nationalism.",
+        "No single cause explains the war, and historians still debate the blame."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "The Alliances",
+      "bullets": [
+        "Triple Alliance: Germany, Austria-Hungary and Italy.",
+        "Triple Entente: France, Russia and Britain."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Militarism",
+      "bullets": [
+        "Britain and Germany raced to build stronger navies.",
+        "The Schlieffen Plan aimed to defeat France first, then Russia."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Imperialism and Nationalism",
+      "bullets": [
+        "Rivalry over colonies caused tension.",
+        "Slav nationalism in the Balkans threatened Austria-Hungary."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "The Spark of 1914",
+      "bullets": [
+        "28 June: Franz Ferdinand is shot in Sarajevo.",
+        "4 August: Britain declares war after German troops enter Belgium."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "Which four long-term causes do historians often name?",
+      "back": "Militarism, alliances, imperialism and nationalism.",
+      "sourcePage": 1,
+      "supportingQuote": "four headings: militarism, alliances, imperialism and nationalism"
+    },
+    {
+      "front": "Which countries formed the Triple Alliance?",
+      "back": "Germany, Austria-Hungary and Italy.",
+      "sourcePage": 2,
+      "supportingQuote": "Germany, Austria-Hungary and Italy formed the Triple Alliance in 1882."
+    },
+    {
+      "front": "Which countries formed the Triple Entente?",
+      "back": "France, Russia and Britain.",
+      "sourcePage": 2,
+      "supportingQuote": "France, Russia and Britain formed the Triple Entente by 1907."
+    },
+    {
+      "front": "What does militarism mean?",
+      "back": "A country gives great importance to its armed forces.",
+      "sourcePage": 3,
+      "supportingQuote": "Militarism means that a country gives great importance to its armed forces."
+    },
+    {
+      "front": "What was the aim of the Schlieffen Plan?",
+      "back": "To defeat France quickly before turning to Russia.",
+      "sourcePage": 3,
+      "supportingQuote": "Germany's Schlieffen Plan aimed to defeat France quickly in the west before turning to Russia in the east."
+    },
+    {
+      "front": "What is imperialism?",
+      "back": "The policy of building an empire.",
+      "sourcePage": 4,
+      "supportingQuote": "Imperialism is the policy of building an empire"
+    },
+    {
+      "front": "What happened on 28 June 1914?",
+      "back": "Gavrilo Princip shot Archduke Franz Ferdinand in Sarajevo.",
+      "sourcePage": 5,
+      "supportingQuote": "On 28 June 1914, Gavrilo Princip shot Archduke Franz Ferdinand"
+    },
+    {
+      "front": "Why did Britain declare war on Germany on 4 August 1914?",
+      "back": "German troops had entered neutral Belgium.",
+      "sourcePage": 5,
+      "supportingQuote": "Britain declared war on Germany on 4 August, after German troops entered neutral Belgium."
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "Which country was in the Triple Alliance but joined the Entente side in 1915?",
+      "choices": [
+        "Russia",
+        "Italy",
+        "France",
+        "Serbia"
+      ],
+      "correctIndex": 1,
+      "explanation": "Italy stayed neutral in 1914 and changed sides in 1915.",
+      "sourcePage": 2,
+      "supportingQuote": "Italy stayed neutral at first and joined the side of the Entente in 1915"
+    },
+    {
+      "question": "Which ship made the naval race between Britain and Germany stronger in 1906?",
+      "choices": [
+        "HMS Victory",
+        "The Titanic",
+        "The Lusitania",
+        "HMS Dreadnought"
+      ],
+      "correctIndex": 3,
+      "explanation": "Dreadnought was a new kind of battleship, and Germany wanted ships like it.",
+      "sourcePage": 3,
+      "supportingQuote": "after Britain launched the battleship HMS Dreadnought in 1906"
+    },
+    {
+      "question": "Who was Franz Ferdinand?",
+      "choices": [
+        "The heir to the throne of Austria-Hungary",
+        "The emperor of Germany",
+        "The king of Serbia",
+        "The leader of Russia"
+      ],
+      "correctIndex": 0,
+      "explanation": "He was next in line to rule Austria-Hungary.",
+      "sourcePage": 5,
+      "supportingQuote": "Archduke Franz Ferdinand, the heir to the throne of Austria-Hungary"
+    },
+    {
+      "question": "Which country did Austria-Hungary declare war on first, on 28 July 1914?",
+      "choices": [
+        "Russia",
+        "France",
+        "Serbia",
+        "Belgium"
+      ],
+      "correctIndex": 2,
+      "explanation": "The war with Serbia followed the ultimatum after the murder in Sarajevo.",
+      "sourcePage": 5,
+      "supportingQuote": "Austria-Hungary sent Serbia an ultimatum and declared war on it on 28 July."
+    },
+    {
+      "question": "How did the alliances make a large war more likely?",
+      "choices": [
+        "They ended all trade in Europe",
+        "They stopped countries from building ships",
+        "A local conflict could draw in other countries",
+        "They gave Serbia control of the Balkans"
+      ],
+      "correctIndex": 2,
+      "explanation": "Countries had promised to support each other.",
+      "sourcePage": 2,
+      "supportingQuote": "The alliances raised the risk that a local conflict would draw in other countries."
+    },
+    {
+      "question": "What is nationalism?",
+      "choices": [
+        "Strong pride in one's nation",
+        "Building an empire",
+        "Giving great importance to the armed forces",
+        "Staying neutral in a war"
+      ],
+      "correctIndex": 0,
+      "explanation": "In the Balkans it led many Slavs to want freedom from Austria-Hungary.",
+      "sourcePage": 4,
+      "supportingQuote": "Nationalism is strong pride in one's nation."
+    },
+    {
+      "question": "When did the First World War end?",
+      "choices": [
+        "August 1914",
+        "June 1916",
+        "May 1945",
+        "November 1918"
+      ],
+      "correctIndex": 3,
+      "explanation": "The fighting ended in November 1918.",
+      "sourcePage": 1,
+      "supportingQuote": "The First World War began in the summer of 1914 and ended in November 1918."
+    },
+    {
+      "question": "Which region was one of the most unstable in Europe before the war?",
+      "choices": [
+        "Scandinavia",
+        "The Balkans",
+        "Spain and Portugal",
+        "The Netherlands"
+      ],
+      "correctIndex": 1,
+      "explanation": "Slav nationalism clashed there with Austria-Hungary.",
+      "sourcePage": 4,
+      "supportingQuote": "This made the Balkans one of the most unstable regions of Europe."
+    }
+  ]
+}

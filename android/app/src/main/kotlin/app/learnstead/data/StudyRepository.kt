@@ -96,7 +96,8 @@ class StudyRepository(
     private val db: StudyDatabase,
     private val services: StudyServices,
     private val isPro: () -> Boolean,
-    private val sampleJson: () -> String,
+    /** Reads one file of [Samples]. */
+    private val sampleJson: (file: String) -> String,
     /** Outlives a screen, so that reports are sent even when the student moves on. */
     private val background: CoroutineScope,
     val clock: Clock = Clock.systemDefaultZone(),
@@ -288,10 +289,12 @@ class StudyRepository(
 
     suspend fun addSample(): String {
         val subject = openSubject() ?: error("No subject yet")
-        dao.sets().firstOrNull { it.set.sample && it.set.subjectId == subject.id }?.let { return it.set.id }
-        val json = JSONObject(sampleJson())
+        val json = JSONObject(sampleJson(Samples.fileFor(subject.name)))
         val content = StudySetContent.parse(json, StudySetContent.parsePages(json))
-        val id = save(subject.id, content, content.title, json.getString("sourceName"), sample = true)
+        val source = json.getString("sourceName")
+        // Up to 0.16.1 every subject got the biology sample, so an old one does not count as this subject's sample.
+        dao.sets().firstOrNull { it.set.sample && it.set.subjectId == subject.id && it.set.sourceName == source }?.let { return it.set.id }
+        val id = save(subject.id, content, content.title, source, sample = true)
         startDay()
         return id
     }

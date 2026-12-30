@@ -1,0 +1,224 @@
+{
+  "title": "How to Learn & Remember More",
+  "sourceName": "Study Skills Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "Many students read their notes again and again. This feels easy, but it is one of the weaker ways to learn. Retrieval practice means that you try to remember something without looking at it. Tests, flashcards and explaining a topic from memory are all retrieval practice. Each time you recall a fact, it becomes easier to recall it later."
+    },
+    {
+      "pageNumber": 2,
+      "text": "We forget quickly when we do not use what we learned. Hermann Ebbinghaus studied this in the 1880s and described the forgetting curve. Spaced practice means that you spread your study over several days instead of doing it all at once. Five sessions of 20 minutes usually help you to remember more than one session of 100 minutes."
+    },
+    {
+      "pageNumber": 3,
+      "text": "Interleaving means that you mix different kinds of problems in one session. It feels harder than practising one kind at a time. It trains you to choose the right method, which is what an exam asks you to do."
+    },
+    {
+      "pageNumber": 4,
+      "text": "Mistakes are useful when you check them soon. Feedback shows you what you do not know yet. After a wrong answer, find out why it was wrong and try a similar question later. A feeling of knowing a topic can mislead you, so test yourself before you decide that you are finished."
+    },
+    {
+      "pageNumber": 5,
+      "text": "Sleep helps the brain to store new memories. Studying all night before an exam often costs more than it gives. Attention matters as well: switching between a phone and your notes makes learning slower. Put the phone away, work for a short, fixed time and then take a break."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Retrieval Practice",
+      "bullets": [
+        "Try to remember something without looking at it.",
+        "Each time you recall a fact, it becomes easier to recall it later."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Spaced Practice",
+      "bullets": [
+        "Spread your study over several days.",
+        "Short sessions on different days beat one long session."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Interleaving",
+      "bullets": [
+        "Mix different kinds of problems in one session.",
+        "It trains you to choose the right method."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Learning from Mistakes",
+      "bullets": [
+        "Feedback shows you what you do not know yet.",
+        "Test yourself before you decide that you are finished."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "Sleep and Attention",
+      "bullets": [
+        "Sleep helps the brain to store new memories.",
+        "Switching between a phone and your notes makes learning slower."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is retrieval practice?",
+      "back": "Trying to remember something without looking at it.",
+      "sourcePage": 1,
+      "supportingQuote": "Retrieval practice means that you try to remember something without looking at it."
+    },
+    {
+      "front": "What happens each time you recall a fact?",
+      "back": "It becomes easier to recall it later.",
+      "sourcePage": 1,
+      "supportingQuote": "Each time you recall a fact, it becomes easier to recall it later."
+    },
+    {
+      "front": "What is spaced practice?",
+      "back": "Spreading your study over several days instead of doing it all at once.",
+      "sourcePage": 2,
+      "supportingQuote": "Spaced practice means that you spread your study over several days instead of doing it all at once."
+    },
+    {
+      "front": "Who described the forgetting curve?",
+      "back": "Hermann Ebbinghaus, in the 1880s.",
+      "sourcePage": 2,
+      "supportingQuote": "Hermann Ebbinghaus studied this in the 1880s and described the forgetting curve."
+    },
+    {
+      "front": "What is interleaving?",
+      "back": "Mixing different kinds of problems in one session.",
+      "sourcePage": 3,
+      "supportingQuote": "Interleaving means that you mix different kinds of problems in one session."
+    },
+    {
+      "front": "What should you do after a wrong answer?",
+      "back": "Find out why it was wrong and try a similar question later.",
+      "sourcePage": 4,
+      "supportingQuote": "After a wrong answer, find out why it was wrong and try a similar question later."
+    },
+    {
+      "front": "How does sleep help with learning?",
+      "back": "It helps the brain to store new memories.",
+      "sourcePage": 5,
+      "supportingQuote": "Sleep helps the brain to store new memories."
+    },
+    {
+      "front": "Why should you put your phone away when you study?",
+      "back": "Switching between the phone and your notes makes learning slower.",
+      "sourcePage": 5,
+      "supportingQuote": "switching between a phone and your notes makes learning slower"
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "Which of these is retrieval practice?",
+      "choices": [
+        "Reading your notes again",
+        "Answering flashcards from memory",
+        "Underlining a text",
+        "Copying a page"
+      ],
+      "correctIndex": 1,
+      "explanation": "With flashcards you try to remember the answer first.",
+      "sourcePage": 1,
+      "supportingQuote": "Tests, flashcards and explaining a topic from memory are all retrieval practice."
+    },
+    {
+      "question": "You have 100 minutes for a topic. Which plan usually helps you to remember more?",
+      "choices": [
+        "One session of 100 minutes",
+        "100 minutes the night before the exam",
+        "Reading for 100 minutes with music",
+        "Five sessions of 20 minutes on different days"
+      ],
+      "correctIndex": 3,
+      "explanation": "Spaced practice works better than one long session.",
+      "sourcePage": 2,
+      "supportingQuote": "Five sessions of 20 minutes usually help you to remember more than one session of 100 minutes."
+    },
+    {
+      "question": "What does interleaving train you to do?",
+      "choices": [
+        "Choose the right method",
+        "Write faster",
+        "Read without a break",
+        "Learn only one kind of problem"
+      ],
+      "correctIndex": 0,
+      "explanation": "Mixed problems make you think about which method fits.",
+      "sourcePage": 3,
+      "supportingQuote": "It trains you to choose the right method, which is what an exam asks you to do."
+    },
+    {
+      "question": "What does the forgetting curve describe?",
+      "choices": [
+        "How fast we can read",
+        "How long we should sleep",
+        "How we forget what we learned",
+        "How many cards we need"
+      ],
+      "correctIndex": 2,
+      "explanation": "Without use, we forget quickly.",
+      "sourcePage": 2,
+      "supportingQuote": "We forget quickly when we do not use what we learned."
+    },
+    {
+      "question": "How can you find out if you really know a topic?",
+      "choices": [
+        "Read it once more",
+        "Trust the feeling that you know it",
+        "Test yourself",
+        "Count the pages"
+      ],
+      "correctIndex": 2,
+      "explanation": "A feeling of knowing can mislead you.",
+      "sourcePage": 4,
+      "supportingQuote": "A feeling of knowing a topic can mislead you, so test yourself before you decide that you are finished."
+    },
+    {
+      "question": "What often happens when you study all night before an exam?",
+      "choices": [
+        "It costs more than it gives",
+        "You remember everything",
+        "It replaces spaced practice",
+        "It has no effect on memory"
+      ],
+      "correctIndex": 0,
+      "explanation": "Without sleep, the brain stores new memories less well.",
+      "sourcePage": 5,
+      "supportingQuote": "Studying all night before an exam often costs more than it gives."
+    },
+    {
+      "question": "Which statement about reading notes again and again is true?",
+      "choices": [
+        "It is the best way to learn",
+        "It is a kind of retrieval practice",
+        "It works only for maths",
+        "It feels easy but is one of the weaker ways to learn"
+      ],
+      "correctIndex": 3,
+      "explanation": "It feels good, but you do not practise remembering.",
+      "sourcePage": 1,
+      "supportingQuote": "This feels easy, but it is one of the weaker ways to learn."
+    },
+    {
+      "question": "When are mistakes most useful?",
+      "choices": [
+        "When you ignore them",
+        "When you check them soon",
+        "When you check them after the exam",
+        "When nobody sees them"
+      ],
+      "correctIndex": 1,
+      "explanation": "Quick feedback shows you what to learn next.",
+      "sourcePage": 4,
+      "supportingQuote": "Mistakes are useful when you check them soon."
+    }
+  ]
+}

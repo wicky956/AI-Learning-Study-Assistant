@@ -142,7 +142,7 @@ fun repository(context: Context, clock: Clock, services: StudyServices = FakeSer
     db = Room.inMemoryDatabaseBuilder(context, StudyDatabase::class.java).allowMainThreadQueries().build(),
     services = services,
     isPro = { store.pro.value != null },
-    sampleJson = { context.assets.open("sample_set.json").bufferedReader().use { it.readText() } },
+    sampleJson = { file -> context.assets.open("samples/$file.json").bufferedReader().use { it.readText() } },
     background = CoroutineScope(Dispatchers.Unconfined),
     clock = clock,
 )

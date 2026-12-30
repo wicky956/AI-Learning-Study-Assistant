@@ -74,7 +74,7 @@ class LearnsteadApp : Application() {
                 .build(),
             services = build.services(server),
             isPro = { store.pro.value != null },
-            sampleJson = { assets.open("sample_set.json").bufferedReader().use { it.readText() } },
+            sampleJson = { file -> assets.open("samples/$file.json").bufferedReader().use { it.readText() } },
             background = scope,
             clock = build.clock,
         )

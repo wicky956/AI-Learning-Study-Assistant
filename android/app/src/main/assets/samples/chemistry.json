@@ -1,0 +1,224 @@
+{
+  "title": "Atomic Structure & Bonding",
+  "sourceName": "Chemistry Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "An atom has a small, dense nucleus that contains protons and neutrons, with electrons around it. A proton has a charge of +1, an electron has a charge of -1, and a neutron has no charge. The atomic number is the number of protons in the nucleus, and it decides which element the atom is. The mass number is the number of protons plus the number of neutrons."
+    },
+    {
+      "pageNumber": 2,
+      "text": "Isotopes are atoms of the same element with different numbers of neutrons. Carbon-12 has 6 neutrons and carbon-14 has 8 neutrons, but both have 6 protons. Isotopes of an element react in nearly the same way because they have the same number of electrons."
+    },
+    {
+      "pageNumber": 3,
+      "text": "In a simple model, electrons fill shells around the nucleus. The first shell holds up to 2 electrons, and the second shell holds up to 8. Sodium has 11 electrons, so its arrangement is 2, 8, 1. Noble gases are very unreactive because their outer shells are full."
+    },
+    {
+      "pageNumber": 4,
+      "text": "An ionic bond is the attraction between oppositely charged ions. It usually forms when a metal gives electrons to a non-metal. In sodium chloride, each sodium atom loses one electron to become Na+, and each chlorine atom gains one electron to become Cl-. Solid sodium chloride does not conduct electricity, but it conducts when it is melted or dissolved, because the ions can then move."
+    },
+    {
+      "pageNumber": 5,
+      "text": "A covalent bond is a shared pair of electrons between two atoms. It usually forms between non-metals. In a water molecule, one oxygen atom shares a pair of electrons with each of two hydrogen atoms. Simple molecular substances often have low boiling points because the forces between their molecules are weak."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Inside the Atom",
+      "bullets": [
+        "The nucleus contains protons (+1) and neutrons (no charge); electrons (-1) are around it.",
+        "Atomic number = protons; mass number = protons + neutrons."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Isotopes",
+      "bullets": [
+        "Same number of protons, different number of neutrons.",
+        "They react in nearly the same way because the electrons are the same."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Electron Shells",
+      "bullets": [
+        "The first shell holds up to 2 electrons, the second up to 8.",
+        "Noble gases are unreactive because their outer shells are full."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Ionic Bonding",
+      "bullets": [
+        "A metal gives electrons to a non-metal; the opposite ions attract.",
+        "Sodium chloride conducts only when melted or dissolved."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "Covalent Bonding",
+      "bullets": [
+        "Two atoms share a pair of electrons, usually between non-metals.",
+        "Weak forces between molecules give low boiling points."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What does the atomic number tell you?",
+      "back": "The number of protons in the nucleus.",
+      "sourcePage": 1,
+      "supportingQuote": "The atomic number is the number of protons in the nucleus"
+    },
+    {
+      "front": "How do you work out the mass number?",
+      "back": "Protons plus neutrons.",
+      "sourcePage": 1,
+      "supportingQuote": "The mass number is the number of protons plus the number of neutrons."
+    },
+    {
+      "front": "What are isotopes?",
+      "back": "Atoms of the same element with different numbers of neutrons.",
+      "sourcePage": 2,
+      "supportingQuote": "Isotopes are atoms of the same element with different numbers of neutrons."
+    },
+    {
+      "front": "What is the electron arrangement of sodium?",
+      "back": "2, 8, 1",
+      "sourcePage": 3,
+      "supportingQuote": "Sodium has 11 electrons, so its arrangement is 2, 8, 1."
+    },
+    {
+      "front": "Why are noble gases very unreactive?",
+      "back": "Their outer shells are full.",
+      "sourcePage": 3,
+      "supportingQuote": "Noble gases are very unreactive because their outer shells are full."
+    },
+    {
+      "front": "What is an ionic bond?",
+      "back": "The attraction between oppositely charged ions.",
+      "sourcePage": 4,
+      "supportingQuote": "An ionic bond is the attraction between oppositely charged ions."
+    },
+    {
+      "front": "What is a covalent bond?",
+      "back": "A shared pair of electrons between two atoms.",
+      "sourcePage": 5,
+      "supportingQuote": "A covalent bond is a shared pair of electrons between two atoms."
+    },
+    {
+      "front": "Why do simple molecular substances often have low boiling points?",
+      "back": "The forces between their molecules are weak.",
+      "sourcePage": 5,
+      "supportingQuote": "Simple molecular substances often have low boiling points because the forces between their molecules are weak."
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "Which particle has no charge?",
+      "choices": [
+        "Proton",
+        "Neutron",
+        "Electron",
+        "Ion"
+      ],
+      "correctIndex": 1,
+      "explanation": "Protons are positive, electrons are negative and neutrons are neutral.",
+      "sourcePage": 1,
+      "supportingQuote": "a neutron has no charge"
+    },
+    {
+      "question": "How many neutrons does carbon-14 have?",
+      "choices": [
+        "6",
+        "12",
+        "14",
+        "8"
+      ],
+      "correctIndex": 3,
+      "explanation": "The mass number is 14 and carbon has 6 protons, so 14 - 6 = 8.",
+      "sourcePage": 2,
+      "supportingQuote": "Carbon-12 has 6 neutrons and carbon-14 has 8 neutrons"
+    },
+    {
+      "question": "How many electrons can the first shell hold?",
+      "choices": [
+        "2",
+        "1",
+        "8",
+        "18"
+      ],
+      "correctIndex": 0,
+      "explanation": "The first shell is the smallest and is full with 2 electrons.",
+      "sourcePage": 3,
+      "supportingQuote": "The first shell holds up to 2 electrons"
+    },
+    {
+      "question": "What happens to a sodium atom when sodium chloride forms?",
+      "choices": [
+        "It gains one electron",
+        "It shares two electrons",
+        "It loses one electron",
+        "It loses one proton"
+      ],
+      "correctIndex": 2,
+      "explanation": "Losing the single outer electron turns sodium into Na+.",
+      "sourcePage": 4,
+      "supportingQuote": "each sodium atom loses one electron to become Na+"
+    },
+    {
+      "question": "When does sodium chloride conduct electricity?",
+      "choices": [
+        "Only when it is solid",
+        "Always",
+        "When it is melted or dissolved",
+        "Never"
+      ],
+      "correctIndex": 2,
+      "explanation": "The ions must be free to move to carry a current.",
+      "sourcePage": 4,
+      "supportingQuote": "it conducts when it is melted or dissolved, because the ions can then move"
+    },
+    {
+      "question": "Between which elements do covalent bonds usually form?",
+      "choices": [
+        "Non-metals",
+        "Metals",
+        "A metal and a noble gas",
+        "Two noble gases"
+      ],
+      "correctIndex": 0,
+      "explanation": "Non-metal atoms share electrons with each other.",
+      "sourcePage": 5,
+      "supportingQuote": "It usually forms between non-metals."
+    },
+    {
+      "question": "Why do isotopes of an element react in nearly the same way?",
+      "choices": [
+        "They have the same mass",
+        "They have the same number of neutrons",
+        "They have no charge in the nucleus",
+        "They have the same number of electrons"
+      ],
+      "correctIndex": 3,
+      "explanation": "Chemical reactions depend on the electrons.",
+      "sourcePage": 2,
+      "supportingQuote": "Isotopes of an element react in nearly the same way because they have the same number of electrons."
+    },
+    {
+      "question": "What decides which element an atom is?",
+      "choices": [
+        "The number of neutrons",
+        "The number of protons",
+        "The mass number",
+        "The number of shells"
+      ],
+      "correctIndex": 1,
+      "explanation": "The number of protons is the atomic number, and each element has its own.",
+      "sourcePage": 1,
+      "supportingQuote": "The atomic number is the number of protons in the nucleus, and it decides which element the atom is."
+    }
+  ]
+}

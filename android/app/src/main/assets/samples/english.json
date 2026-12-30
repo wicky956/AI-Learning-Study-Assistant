@@ -1,0 +1,224 @@
+{
+  "title": "Literary Devices & Essay Paragraphs",
+  "sourceName": "English Sample Notes.pdf",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "text": "Writers use figurative language to say more than the literal meaning of the words. A simile compares two things with the word like or as, such as her smile was as bright as the sun. A metaphor says that one thing is another, such as the classroom was a zoo. Both devices help the reader to picture an idea."
+    },
+    {
+      "pageNumber": 2,
+      "text": "Personification gives human qualities to something that is not human, such as the wind whispered through the trees. Alliteration repeats the same consonant sound at the start of nearby words, such as Peter Piper picked. Onomatopoeia is a word that sounds like what it describes, such as buzz or crash."
+    },
+    {
+      "pageNumber": 3,
+      "text": "The tone of a text is the attitude of the writer towards the subject. The mood is the feeling that the text creates in the reader. Writers build tone and mood through word choice, details and the rhythm of sentences. Short sentences can create tension, while long sentences can slow the reader down."
+    },
+    {
+      "pageNumber": 4,
+      "text": "Point of view is the position from which a story is told. A first-person narrator uses I and is a character in the story. A third-person limited narrator follows the thoughts of one character. An omniscient narrator knows the thoughts and feelings of every character."
+    },
+    {
+      "pageNumber": 5,
+      "text": "A strong essay paragraph makes one clear point. Many students use the PEEL pattern: point, evidence, explanation and link. The evidence is often a short quotation from the text. The explanation shows how the evidence supports the point, and it is usually the most important part. The link connects the paragraph back to the question."
+    }
+  ],
+  "notes": [
+    {
+      "heading": "Simile and Metaphor",
+      "bullets": [
+        "A simile compares two things with like or as.",
+        "A metaphor says that one thing is another."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "heading": "Sound and Personification",
+      "bullets": [
+        "Personification gives human qualities to something that is not human.",
+        "Alliteration repeats a consonant sound; onomatopoeia sounds like what it describes."
+      ],
+      "sourcePage": 2
+    },
+    {
+      "heading": "Tone and Mood",
+      "bullets": [
+        "Tone is the attitude of the writer; mood is the feeling of the reader.",
+        "Word choice, details and sentence rhythm build both."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "heading": "Point of View",
+      "bullets": [
+        "First person uses I; third-person limited follows one character.",
+        "An omniscient narrator knows everything about every character."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "heading": "The PEEL Paragraph",
+      "bullets": [
+        "Point, evidence, explanation and link.",
+        "The explanation is usually the most important part."
+      ],
+      "sourcePage": 5
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "What is a simile?",
+      "back": "A comparison of two things with the word like or as.",
+      "sourcePage": 1,
+      "supportingQuote": "A simile compares two things with the word like or as"
+    },
+    {
+      "front": "What is a metaphor?",
+      "back": "It says that one thing is another.",
+      "sourcePage": 1,
+      "supportingQuote": "A metaphor says that one thing is another"
+    },
+    {
+      "front": "What is personification?",
+      "back": "Giving human qualities to something that is not human.",
+      "sourcePage": 2,
+      "supportingQuote": "Personification gives human qualities to something that is not human"
+    },
+    {
+      "front": "What is alliteration?",
+      "back": "The same consonant sound at the start of nearby words.",
+      "sourcePage": 2,
+      "supportingQuote": "Alliteration repeats the same consonant sound at the start of nearby words"
+    },
+    {
+      "front": "What is the tone of a text?",
+      "back": "The attitude of the writer towards the subject.",
+      "sourcePage": 3,
+      "supportingQuote": "The tone of a text is the attitude of the writer towards the subject."
+    },
+    {
+      "front": "What is the mood of a text?",
+      "back": "The feeling that the text creates in the reader.",
+      "sourcePage": 3,
+      "supportingQuote": "The mood is the feeling that the text creates in the reader."
+    },
+    {
+      "front": "What does an omniscient narrator know?",
+      "back": "The thoughts and feelings of every character.",
+      "sourcePage": 4,
+      "supportingQuote": "An omniscient narrator knows the thoughts and feelings of every character."
+    },
+    {
+      "front": "What does PEEL stand for?",
+      "back": "Point, evidence, explanation and link.",
+      "sourcePage": 5,
+      "supportingQuote": "Many students use the PEEL pattern: point, evidence, explanation and link."
+    }
+  ],
+  "quizQuestions": [
+    {
+      "question": "Which device is used in \"The classroom was a zoo\"?",
+      "choices": [
+        "Simile",
+        "Metaphor",
+        "Alliteration",
+        "Onomatopoeia"
+      ],
+      "correctIndex": 1,
+      "explanation": "It says that the classroom is a zoo, without like or as.",
+      "sourcePage": 1,
+      "supportingQuote": "A metaphor says that one thing is another, such as the classroom was a zoo."
+    },
+    {
+      "question": "Which device is used in \"The wind whispered through the trees\"?",
+      "choices": [
+        "Simile",
+        "Onomatopoeia only",
+        "Omniscient narration",
+        "Personification"
+      ],
+      "correctIndex": 3,
+      "explanation": "Whispering is something that people do.",
+      "sourcePage": 2,
+      "supportingQuote": "such as the wind whispered through the trees"
+    },
+    {
+      "question": "Which word is an example of onomatopoeia?",
+      "choices": [
+        "Buzz",
+        "Bright",
+        "Because",
+        "Beautiful"
+      ],
+      "correctIndex": 0,
+      "explanation": "The word buzz sounds like the noise it describes.",
+      "sourcePage": 2,
+      "supportingQuote": "Onomatopoeia is a word that sounds like what it describes, such as buzz or crash."
+    },
+    {
+      "question": "Which effect can short sentences have?",
+      "choices": [
+        "They always make a text funny",
+        "They remove the mood",
+        "They can create tension",
+        "They turn a story into an essay"
+      ],
+      "correctIndex": 2,
+      "explanation": "Short sentences speed up the rhythm.",
+      "sourcePage": 3,
+      "supportingQuote": "Short sentences can create tension"
+    },
+    {
+      "question": "A story is told with \"I\" by one of its characters. What is the point of view?",
+      "choices": [
+        "Third-person limited",
+        "Omniscient",
+        "First person",
+        "Third-person plural"
+      ],
+      "correctIndex": 2,
+      "explanation": "A first-person narrator is part of the story.",
+      "sourcePage": 4,
+      "supportingQuote": "A first-person narrator uses I and is a character in the story."
+    },
+    {
+      "question": "What does the link in a PEEL paragraph do?",
+      "choices": [
+        "It connects the paragraph back to the question",
+        "It gives a quotation",
+        "It starts a new topic",
+        "It lists all the characters"
+      ],
+      "correctIndex": 0,
+      "explanation": "The link keeps the essay on the question.",
+      "sourcePage": 5,
+      "supportingQuote": "The link connects the paragraph back to the question."
+    },
+    {
+      "question": "What is the evidence in a paragraph about a text, most often?",
+      "choices": [
+        "The opinion of a friend",
+        "The title of the essay",
+        "A summary of the whole book",
+        "A short quotation from the text"
+      ],
+      "correctIndex": 3,
+      "explanation": "A short quotation shows exactly what your point is based on.",
+      "sourcePage": 5,
+      "supportingQuote": "The evidence is often a short quotation from the text."
+    },
+    {
+      "question": "Whose thoughts does a third-person limited narrator follow?",
+      "choices": [
+        "Those of every character",
+        "Those of one character",
+        "Those of the reader",
+        "Nobody's"
+      ],
+      "correctIndex": 1,
+      "explanation": "The word limited tells you that the narrator stays with one character.",
+      "sourcePage": 4,
+      "supportingQuote": "A third-person limited narrator follows the thoughts of one character."
+    }
+  ]
+}

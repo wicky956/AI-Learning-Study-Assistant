@@ -1,5 +1,6 @@
 package app.learnstead
 
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +22,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The volume keys then change the volume of the app's sounds, also while none is playing.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         val parts = app.parts(onTimeChanged = model::refresh)
         setContent { LearnsteadUi(model, parts) }
     }
