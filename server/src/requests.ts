@@ -41,8 +41,16 @@ export const LEVELS = ['school', 'college', 'university', 'masters'] as const;
 export const SKILLS = ['beginner', 'intermediate', 'advanced'] as const;
 export const AIMS = ['pass', 'top_grade'] as const;
 
+/** What the student is in: it decides what to teach. */
+export const STAGES = ['class_8', 'class_9', 'class_10', 'class_11', 'class_12', 'college', 'university', 'masters', 'work', 'exam', 'myself'] as const;
+/** How to explain, by age: from 13, from 16, or for adults. */
+export const STYLES = ['young', 'student', 'adult'] as const;
+
 /** Who the material is for. Only these fixed words are accepted, so nothing here can carry instructions to the AI. */
 export interface Learner {
+  /** App versions before 0.17.0 send neither of these two. */
+  stage?: (typeof STAGES)[number];
+  style?: (typeof STYLES)[number];
   level: (typeof LEVELS)[number];
   skill: (typeof SKILLS)[number];
   aim: (typeof AIMS)[number];
@@ -87,6 +95,8 @@ export interface PathRequest extends Sender {
   subject: string;
   examBoard: string;
   syllabus: string;
+  /** The student knows something already, so a few questions find the place to begin. */
+  check: boolean;
 }
 
 export interface StartTestRequest extends Sender {
@@ -175,6 +185,8 @@ function sender(json: any): Sender {
 function learner(value: any): Learner {
   const pick = <T extends string>(all: readonly T[], choice: unknown, otherwise: T) => all.find((one) => one === choice) ?? otherwise;
   return {
+    stage: STAGES.find((one) => one === value?.stage),
+    style: STYLES.find((one) => one === value?.style),
     level: pick(LEVELS, value?.level, 'school'),
     skill: pick(SKILLS, value?.skill, 'intermediate'),
     aim: pick(AIMS, value?.aim, 'pass'),
@@ -278,7 +290,7 @@ const titles = (value: unknown): string[] =>
 
 export function parsePath(body: string): PathRequest {
   const json = parse(body);
-  return { ...course(json), syllabus: shortText(json.syllabus, MAX_SYLLABUS) };
+  return { ...course(json), syllabus: shortText(json.syllabus, MAX_SYLLABUS), check: json.check === true };
 }
 
 export function parseStartTest(body: string): StartTestRequest {

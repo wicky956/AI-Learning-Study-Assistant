@@ -1,11 +1,14 @@
 package app.learnstead
 
+import app.learnstead.core.Board
+import app.learnstead.core.Drawing
 import app.learnstead.core.Learner
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
 import app.learnstead.data.Course
 import app.learnstead.data.DraftCard
 import app.learnstead.data.DraftNote
+import app.learnstead.data.DraftWord
 import app.learnstead.data.GradedAnswer
 import app.learnstead.data.Grading
 import app.learnstead.data.LessonRequest
@@ -18,6 +21,7 @@ import app.learnstead.data.StartQuestion
 import app.learnstead.data.StudyServices
 import app.learnstead.data.StudySetContent
 import app.learnstead.data.TopicDraft
+import app.learnstead.data.TopicList
 import app.learnstead.data.TutorMode
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
@@ -43,7 +47,24 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
             },
             cards = gaps.take(30).map { DraftCard("Fill in: ${it.text}", it.word, it.page) },
             questions = questions(gaps, 20),
+            words = gaps.distinctBy { it.word.lowercase() }.take(6).map { DraftWord(it.word.replaceFirstChar(Char::uppercase), it.sentence.take(90), it.page) },
+            boards = pages.mapIndexedNotNull { i, page -> board(i, page)?.let { page.pageNumber to it } }.toMap(),
         )
+    }
+
+    /** Shows a different shape on each page, with words of that page. */
+    private fun board(at: Int, page: SourcePage): Board? {
+        val sentences = sentences(page.text).ifEmpty { return null }
+        val words = words(page.text).take(6)
+        val title = page.text.lineSequence().first().take(28)
+        val drawing = when {
+            words.size < 6 -> null
+            at % 4 == 0 -> Drawing.of("steps", title, emptyList(), words.take(4), emptyList())
+            at % 4 == 1 -> Drawing.of("compare", title, words.take(2), words.subList(2, 4), words.subList(4, 6))
+            at % 4 == 2 -> Drawing.of("cycle", title, emptyList(), words.take(4), emptyList())
+            else -> Drawing.of("graph", title, words.take(2), listOf("peak"), words.subList(2, 3))
+        }
+        return Board(sentences.take(2).joinToString(" ").take(240), "Test words. In short: ${sentences.minBy { it.length }}", drawing)
     }
 
     override suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion> {
@@ -68,20 +89,30 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
         return TutorReply(text, listOf(page.pageNumber))
     }
 
-    override suspend fun makeTopics(course: Course, syllabus: String): List<TopicDraft> {
+    override suspend fun makeTopics(course: Course, syllabus: String, check: Boolean): TopicList {
         delay(delayMillis)
         val own = syllabus.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val titles = own.ifEmpty { listOf("The basics", "Important terms", "How it works", "Causes and effects", "Common problems", "Real examples", "Review of the course") }
-        return titles.map { TopicDraft(it.take(120), "Test topic for ${course.subject}.") }
+        val topics = when {
+            own.isNotEmpty() -> own.map { TopicDraft(it.take(120), "Test topic for ${course.subject}.") }
+            course.subject.equals("Biology", ignoreCase = true) -> PretendCourse.topics
+            else -> TOPICS.map { TopicDraft(it, "Test topic for ${course.subject}.", it) }
+        }
+        val questions = if (topics == PretendCourse.topics) PretendCourse.questions else questionsFor(topics.map { it.title }, 5)
+        return TopicList(topics, if (check) questions else emptyList())
+    }
+
+    private fun questionsFor(topics: List<String>, count: Int) = List(count) { i ->
+        StartQuestion(i % topics.size, "Test question ${i + 1} about ${topics[i % topics.size]}", listOf("Right", "Wrong", "Not this", "Nor this"), 0, "This is a test.")
     }
 
     override suspend fun makeStartTest(course: Course, topics: List<String>): List<StartQuestion> {
         delay(delayMillis)
-        return List(8) { i -> StartQuestion(i % topics.size, "Test question ${i + 1} about ${topics[i % topics.size]}", listOf("Right", "Wrong", "Not this", "Nor this"), 0, "This is a test.") }
+        return questionsFor(topics, 8)
     }
 
     override suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent {
         val name = request.topic.title
+        PretendCourse.lesson(name)?.takeIf { request.mistakes.isEmpty() }?.let { delay(delayMillis); return it }
         val pages = List(if (request.mistakes.isEmpty()) 4 else 1) { i ->
             SourcePage(
                 i + 1,
@@ -181,5 +212,9 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
                 supportingQuote = gap.sentence,
             )
         }
+    }
+
+    private companion object {
+        val TOPICS = listOf("Basics", "Key terms", "How it works", "Causes", "Problems", "Examples", "Methods", "History", "People", "Numbers", "Future", "Review")
     }
 }

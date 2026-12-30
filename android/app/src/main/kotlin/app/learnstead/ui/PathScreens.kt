@@ -1,9 +1,6 @@
 package app.learnstead.ui
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
@@ -27,21 +24,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -103,7 +97,9 @@ class PathSession(private val repository: StudyRepository, private val scope: Co
     }
 
     fun tryAgain() = again()
-    fun makeTopics(examBoard: String, syllabus: String) = work(PathWork.TOPICS) { repository.makePath(examBoard.trim(), syllabus.trim()); PathState() }
+
+    /** With [check] a few questions come with the topics. They find the place to begin. */
+    fun makeTopics(examBoard: String, syllabus: String, check: Boolean = false) = work(PathWork.TOPICS) { PathState(test = repository.makePath(examBoard.trim(), syllabus.trim(), check)) }
     fun makeTest() = work(PathWork.TEST) { PathState(test = repository.makeStartTest()) }
     fun start(topic: PathTopic) = work(PathWork.LESSON) { PathState(ready = OpenLesson(repository.startTopic(topic.id))) }
     fun extra(topic: MistakeTopic) = work(PathWork.EXTRA) { PathState(ready = OpenLesson(topic.setId, repository.addExtraLesson(topic))) }
@@ -112,6 +108,7 @@ class PathSession(private val repository: StudyRepository, private val scope: Co
     fun opened() = state.update { it.copy(ready = null, error = null) }
     fun skipTest() = scope.launch { repository.skipStartTest() }
     fun closeTest() { state.value = PathState() }
+    fun forget() = state.update { it.copy(error = null) }
 
     fun answer(choice: Int, path: List<PathTopic>) {
         val now = state.value
@@ -139,6 +136,8 @@ fun PathScreen(
     state: StudyState,
     session: PathSession,
     contents: Contents,
+    /** Opens with the form for the student's own book. */
+    match: Boolean,
     onPhotos: (List<Uri>) -> Unit,
     onContentsUsed: () -> Unit,
     onLearner: (Learner) -> Unit,
@@ -147,9 +146,9 @@ fun PathScreen(
     onTest: () -> Unit,
     onUpgrade: () -> Unit,
     onBack: () -> Unit,
-) = SubPage("AI Study Path", onBack) {
+) = SubPage("Topics", onBack) {
     val now by session.state.collectAsStateWithLifecycle()
-    var form by rememberSaveable { mutableStateOf<PathForm?>(null) }
+    var form by rememberSaveable { mutableStateOf(if (match && state.path.isNotEmpty()) PathForm.MATCH else null) }
     when {
         now.work == PathWork.TOPICS -> {
             PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
@@ -268,7 +267,6 @@ private fun PathList(
         RunBar(state.topicsDone.toFloat() / state.path.size, Kind.CARDS.bright)
         Text(pathProgress(state))
     }
-    TipCard(Tip.PATH)
 
     if (!state.subject.topicsMatched) {
         Panel {
@@ -388,7 +386,7 @@ fun AiNote() = Hint("Lessons are written by AI and checked by AI a second time. 
 
 /** The AI writes a lesson. It opens by itself when the student is still here. */
 @Composable
-fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBack: () -> Unit) = SubPage("AI Study Path", onBack) {
+fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBack: () -> Unit) = SubPage("Your next lesson", onBack) {
     val now by session.state.collectAsStateWithLifecycle()
     val sounds = LocalSounds.current
     LaunchedEffect(now.ready) {
@@ -412,12 +410,12 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
 
 /** The test before the first lesson. It shows no right answers, because it only finds out what to teach first. */
 @Composable
-fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit) = SubPage("Start test", onBack) {
+fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit) = SubPage("Where do we begin?", onBack) {
     val now by session.state.collectAsStateWithLifecycle()
     val question = now.test.getOrNull(now.answers.size)
     when {
         now.work == PathWork.TEST -> {
-            PanelHead("Making 8 questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.art_target)
+            PanelHead("Making the questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.art_target)
             MakingScene(Kind.QUIZ)
         }
         now.error != null -> {
@@ -434,7 +432,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
                 percent = right * 100 / now.test.size, points = 0, celebrate = false,
             )
             now.newSkill?.let { Panel { PanelHead("Your skill is now ${it.label}", "The lessons are written for it.", Kind.CARDS, R.drawable.art_medal) } }
-            MainButton("See my path") { session.closeTest(); onBack() }
+            MainButton("To my class") { session.closeTest(); onBack() }
         }
         question != null -> {
             RunBar(now.answers.size.toFloat() / now.test.size, Kind.QUIZ.bright)
@@ -449,9 +447,11 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
                 now.test.getOrNull(at)?.let { shown ->
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("Question ${at + 1} of ${now.test.size}", style = MaterialTheme.typography.labelLarge, color = Kind.QUIZ.text)
-                        Text(shown.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Board(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth().heightIn(min = 110.dp).padding(18.dp), Alignment.CenterStart) { Chalk(shown.question, 27f, Modifier.semantics { heading() }, wait = 120) }
+                        }
                         // A tap on the question that slides out must not answer the next one.
-                        shown.choices.forEachIndexed { i, choice -> Choice(i, choice, ChoiceLook.OPEN) { if (at == session.state.value.answers.size) session.answer(i, state.path) } }
+                        shown.choices.forEachIndexed { i, choice -> Choice(choice, ChoiceLook.OPEN) { if (at == session.state.value.answers.size) session.answer(i, state.path) } }
                         TextButton({ if (at == session.state.value.answers.size) session.answer(-1, state.path) }) { Text("I don't know") }
                     }
                 }
@@ -460,59 +460,16 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
     }
 }
 
-/** The lesson itself, one page at a time. */
+/** The whole lesson as text, for students who want to read it in one go. */
 @Composable
-fun LessonScreen(
-    full: FullSet,
-    firstPage: Int,
-    onReport: (Page) -> Unit,
-    onDone: () -> Unit,
-    onCards: (() -> Unit)?,
-    onQuiz: () -> Unit,
-    onBack: () -> Unit,
-) = SubPage(full.set.title, onBack) {
-    val pages = full.pages.sortedBy { it.number }
-    var index by rememberSaveable { mutableIntStateOf(pages.indexOfFirst { it.number == firstPage }.coerceAtLeast(0)) }
+fun LessonScreen(full: FullSet, onReport: (Page) -> Unit, onBack: () -> Unit) = SubPage(full.set.title, onBack) {
     var reported by rememberSaveable { mutableStateOf(listOf<Int>()) }
-    val page = pages.getOrNull(index)
-    if (page == null) {
-        LaunchedEffect(Unit) { onDone() }
-        ResultHero(
-            "You finished the lesson", "Now make it stay. Practise it while it is fresh.",
-            percent = null, points = 0, celebrate = pages.isNotEmpty(), sound = Sound.READY,
-        )
-        if (onCards != null) MainButton("Review the flashcards", shine = true, onClick = onCards)
-        if (full.usableQuestions.isNotEmpty()) {
-            if (onCards == null) MainButton("Take a short quiz", shine = true, onClick = onQuiz) else SecondButton("Take a short quiz", onClick = onQuiz)
-        }
-        SecondButton("Read again") { index = 0 }
-        return@SubPage
-    }
-    RunBar((index + 1f) / pages.size, Kind.TUTOR.bright)
-    AnimatedContent(
-        index,
-        transitionSpec = {
-            val side = if (targetState > initialState) 1 else -1
-            (slideInHorizontally(arrival()) { side * it / 3 } + fadeIn(tween(200, 60))) togetherWith
-                (slideOutHorizontally(tween(180)) { -side * it / 4 } + fadeOut(tween(140))) using SizeTransform(clip = false)
-        },
-        label = "page",
-    ) { i ->
-        pages.getOrNull(i)?.let { shown ->
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                val heading = shown.text.substringBefore('\n')
-                Text("Page ${shown.number} of ${pages.last().number}. Written by AI", style = MaterialTheme.typography.labelLarge, color = Kind.TUTOR.text)
-                Text(heading, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                shown.text.substringAfter('\n', "").split('\n').filter { it.isNotBlank() }.forEach {
-                    Text(it.trim(), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
+    full.pages.sortedBy { it.number }.forEach { page ->
+        Panel {
+            Text(page.text.substringBefore('\n'), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            page.text.substringAfter('\n', "").split('\n').filter { it.isNotBlank() }.forEach { Text(it.trim(), style = MaterialTheme.typography.bodyLarge) }
+            if (page.number in reported) Hint("Thank you, we will check this page.") else SmallLink("Report a mistake") { reported = reported + page.number; onReport(page) }
         }
     }
-    MainButton(if (index == pages.lastIndex) "Finish" else "Next page") { index++ }
-    Row {
-        if (index > 0) TextButton({ index-- }) { Text("Back one page") }
-        if (page.number in reported) Hint("Thank you, we will check this page.", Modifier.padding(12.dp))
-        else TextButton({ reported = reported + page.number; onReport(page) }) { Text("Report a mistake") }
-    }
+    AiNote()
 }

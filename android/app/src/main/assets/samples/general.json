@@ -220,5 +220,100 @@
       "sourcePage": 4,
       "supportingQuote": "Mistakes are useful when you check them soon."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "Reading again feels easy, but it is one of the weaker ways. Try to remember without looking: that makes it easier the next time.",
+      "simpler": "You don't learn to swim by watching. You learn it in the water.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two ways to study",
+        "labels": [
+          "Read again",
+          "Recall it"
+        ],
+        "items": [
+          "feels easy",
+          "weaker"
+        ],
+        "details": [
+          "feels harder",
+          "stronger"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "What we don't use, we forget quickly. So study a little on several days instead of everything at once.",
+      "simpler": "Plants grow with a little water each day, not with one bucket a month.",
+      "drawing": {
+        "shape": "graph",
+        "title": "The forgetting curve",
+        "labels": [
+          "time",
+          "memory"
+        ],
+        "items": [
+          "fall"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 3,
+      "say": "Mix different kinds of problems in one session. It feels harder, but you learn to choose the right method.",
+      "simpler": "In a real football match you don't know which ball comes next. So train with all kinds.",
+      "drawing": {
+        "shape": "compare",
+        "title": "One kind or mixed",
+        "labels": [
+          "One kind",
+          "Mixed"
+        ],
+        "items": [
+          "feels easier",
+          "no choice needed"
+        ],
+        "details": [
+          "feels harder",
+          "you pick the method"
+        ]
+      }
+    },
+    {
+      "page": 4,
+      "say": "A mistake is useful when you check it soon. Find out why it was wrong, and try a similar question later.",
+      "simpler": "When you take a wrong turn, you look at the map and remember it the next time.",
+      "drawing": {
+        "shape": "cycle",
+        "title": "Learning from a mistake",
+        "labels": [],
+        "items": [
+          "try it",
+          "wrong answer",
+          "ask why",
+          "similar question"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 5,
+      "say": "Sleep helps your brain to store what you learned. Put the phone away, work for a short time, and then take a break.",
+      "simpler": "Your brain is like a phone: it saves everything while it charges at night.",
+      "drawing": {
+        "shape": "steps",
+        "title": "A good evening",
+        "labels": [],
+        "items": [
+          "Phone away",
+          "Short, fixed time",
+          "A break",
+          "Sleep"
+        ],
+        "details": []
+      }
+    }
   ]
 }

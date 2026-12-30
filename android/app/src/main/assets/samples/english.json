@@ -220,5 +220,110 @@
       "sourcePage": 4,
       "supportingQuote": "A third-person limited narrator follows the thoughts of one character."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "A simile says that one thing is like another. A metaphor says that it is the other thing.",
+      "simpler": "A simile holds two pictures side by side. A metaphor puts one on top of the other.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two ways to compare",
+        "labels": [
+          "Simile",
+          "Metaphor"
+        ],
+        "items": [
+          "uses like or as",
+          "smile like the sun"
+        ],
+        "details": [
+          "says it is so",
+          "the class was a zoo"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "These three devices bring a text to life. One makes things act like people, one repeats a sound, and one sounds like what it says.",
+      "simpler": "Listen to a comic book: things crash and buzz, and even the wind can whisper.",
+      "drawing": {
+        "shape": "tree",
+        "title": "Devices with sound and life",
+        "labels": [
+          "devices"
+        ],
+        "items": [
+          "personification",
+          "alliteration",
+          "onomatopoeia"
+        ],
+        "details": [
+          "the wind whispered",
+          "Peter Piper picked",
+          "buzz, crash"
+        ]
+      }
+    },
+    {
+      "page": 3,
+      "say": "Tone is what the writer feels about the subject. Mood is what you feel while you read.",
+      "simpler": "Tone is the voice of someone who tells a story. Mood is how the room feels when they tell it.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Tone and mood",
+        "labels": [
+          "Tone",
+          "Mood"
+        ],
+        "items": [
+          "of the writer",
+          "an attitude"
+        ],
+        "details": [
+          "in the reader",
+          "a feeling"
+        ]
+      }
+    },
+    {
+      "page": 4,
+      "say": "Ask who tells the story and how much they know. A first-person narrator is in the story, and an omniscient one knows everyone's thoughts.",
+      "simpler": "It is like cameras: one in a player's hand, one behind a single player, one above the whole field.",
+      "drawing": {
+        "shape": "tree",
+        "title": "Who tells the story?",
+        "labels": [
+          "narrator"
+        ],
+        "items": [
+          "first person",
+          "limited",
+          "omniscient"
+        ],
+        "details": [
+          "says I",
+          "one mind",
+          "all minds"
+        ]
+      }
+    },
+    {
+      "page": 5,
+      "say": "A PEEL paragraph makes one point, proves it, explains it, and links it back to the question. The explanation is usually the most important part.",
+      "simpler": "It is like in court: say it, show it, explain it, and say why it matters.",
+      "drawing": {
+        "shape": "steps",
+        "title": "PEEL",
+        "labels": [],
+        "items": [
+          "Point",
+          "Evidence",
+          "Explanation",
+          "Link"
+        ],
+        "details": []
+      }
+    }
   ]
 }

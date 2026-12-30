@@ -12,7 +12,7 @@ import {
   parseStartTest, parseStudySet, parseTutor, parseWrittenTest,
   type Sender, type Session,
 } from './requests.ts';
-import { keepSupported, quoteCheck } from './studySet.ts';
+import { keepBoards, keepSupported, quoteCheck } from './studySet.ts';
 
 const MAX_BODY_BYTES = 500_000;
 /** For photos. The app makes them smaller first. */
@@ -82,7 +82,8 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
 
     'POST /api/study-sets/generate': route(parseStudySet, (request, user) =>
       counted('sets', user, async () => {
-        const material = keepSupported(await ai.makeSet(request), request.pages);
+        const { boards, ...made } = await ai.makeSet(request);
+        const material = { ...keepSupported(made, request.pages), boards: keepBoards(boards ?? [], request.pages) };
         if (material.flashcards.length === 0 && material.quizQuestions.length === 0) {
           throw new UserError(422, "We couldn't find enough to study in these pages. Try different pages.");
         }
@@ -92,7 +93,7 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
 
     'POST /api/practice-exams/generate': route(parseExam, (request, user) =>
       counted('exams', user, async () => {
-        const made = { notes: [], flashcards: [], quizQuestions: await ai.makeExam(request) };
+        const made = { words: [], notes: [], flashcards: [], quizQuestions: await ai.makeExam(request) };
         const { quizQuestions } = keepSupported(made, request.pages);
         if (quizQuestions.length < FEWEST_EXAM_QUESTIONS) {
           throw new UserError(422, 'There is too little material for a practice exam. Add more to this subject.');
@@ -102,7 +103,7 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
     ),
 
     'POST /api/study-path/topics': route(parsePath, (request, user) =>
-      counted('paths', user, async () => ({ topics: await ai.makeTopics(request, user.pro) })),
+      counted('paths', user, () => ai.makeTopics(request, user.pro)),
     ),
 
     'POST /api/study-path/start-test': route(parseStartTest, (request, user) =>
@@ -111,10 +112,10 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
 
     'POST /api/study-path/lesson': route(parseLesson, (request, user) => {
       const write = async () => {
-        const { pages, material } = await ai.makeLesson(request);
+        const { pages, boards, material } = await ai.makeLesson(request);
         const kept = keepSupported(material, pages);
         if (kept.quizQuestions.length === 0) throw new UserError(503, "The lesson didn't turn out well. Please try again.");
-        return { title: request.topic, pages, ...kept };
+        return { title: request.topic, pages, boards: keepBoards(boards, pages), ...kept };
       };
       if (request.mistakes.length > 0) return counted('extras', user, write);
       // The free lesson is also one of the free sets, so it adds little to the cost of a free user.

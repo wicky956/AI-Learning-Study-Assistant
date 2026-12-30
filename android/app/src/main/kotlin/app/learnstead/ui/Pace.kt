@@ -129,6 +129,9 @@ fun Pace(
     doing: Doing = if (mood == Mood.CALM && size >= 60.dp) Doing.READ else Doing.STAND,
     @DrawableRes prop: Int? = null,
 ) {
+    val scale = LocalLook.current.pace
+    if (scale == 0f) return
+    val size = size * if (size > 60.dp) scale else 1f
     val lids by blink()
     val held = prop?.let { painterResource(it) }
     val move = remember(mood) { Animatable(0f) }

@@ -7,12 +7,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.unit.dp
 import app.learnstead.core.Learner
 import app.learnstead.core.Skill
 import app.learnstead.core.StudyAim
+import app.learnstead.core.Stage
 import app.learnstead.core.StudyLevel
+import app.learnstead.core.TeachStyle
 
 val StudyLevel.label
     get() = when (this) {
@@ -35,9 +36,34 @@ val StudyAim.label
         StudyAim.TOP_GRADE -> "Get a top grade"
     }
 
-val StudyLevel.art
-    get() = LEVEL_ART[ordinal % LEVEL_ART.size]
-private val LEVEL_ART = listOf(R.drawable.art_backpack, R.drawable.art_college, R.drawable.art_cap, R.drawable.art_laptop)
+val Stage.label
+    get() = when (this) {
+        Stage.CLASS_8 -> "Class 8"
+        Stage.CLASS_9 -> "Class 9"
+        Stage.CLASS_10 -> "Class 10"
+        Stage.CLASS_11 -> "Class 11"
+        Stage.CLASS_12 -> "Class 12"
+        Stage.COLLEGE -> "College"
+        Stage.UNIVERSITY -> "University"
+        Stage.MASTERS -> "Master's or higher"
+        Stage.WORK -> "For my work"
+        Stage.EXAM -> "For an exam"
+        Stage.MYSELF -> "For myself"
+    }
+
+val TeachStyle.label
+    get() = when (this) {
+        TeachStyle.YOUNG -> "School"
+        TeachStyle.STUDENT -> "Student"
+        TeachStyle.ADULT -> "Adult"
+    }
+
+val TeachStyle.hint
+    get() = when (this) {
+        TeachStyle.YOUNG -> "Easy words, short steps and examples from everyday life"
+        TeachStyle.STUDENT -> "The words of the subject, with a little more depth"
+        TeachStyle.ADULT -> "Straight to the point, with examples from work and life"
+    }
 
 val Skill.art
     get() = when (this) {
@@ -59,42 +85,20 @@ val StudyAim.art
 val StudyAim.hint
     get() = if (this == StudyAim.PASS) "The topics that matter most." else "Everything, and harder questions."
 
-val FirstLearner = Learner(StudyLevel.COLLEGE, Skill.INTERMEDIATE, StudyAim.PASS)
-
-val LearnerSaver = listSaver<Learner, String>(
-    save = { listOf(it.level.name, it.skill.name, it.aim.name) },
-    restore = { Learner(StudyLevel.valueOf(it[0]), Skill.valueOf(it[1]), StudyAim.valueOf(it[2])) },
-)
-
 /** The three choices that new material is written for. */
 @Composable
 fun LearnerForm(learner: Learner, skillHint: String, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    LevelChoice(learner, onChange)
-    SkillChoice(learner, onChange)
-    Hint(skillHint)
-    AimChoice(learner, onChange)
-}
-
-@Composable
-fun LevelChoice(learner: Learner, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    PanelTitle("Study level")
-    Choices(StudyLevel.entries, learner.level, { it.label }) { onChange(learner.copy(level = it)) }
-}
-
-@Composable
-fun SkillChoice(learner: Learner, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    PanelTitle("I am in")
+    Choices(Stage.entries, learner.stage ?: Stage.of(learner.level), { it.label }) { onChange(learner.copy(stage = it, level = it.level)) }
     PanelTitle("Your skill in this subject")
     Choices(Skill.entries, learner.skill, { it.label }) { onChange(learner.copy(skill = it)) }
-}
-
-@Composable
-fun AimChoice(learner: Learner, onChange: (Learner) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Hint(skillHint)
     PanelTitle("Your aim")
     Choices(StudyAim.entries, learner.aim, { it.label }) { onChange(learner.copy(aim = it)) }
 }
 
 @Composable
-private fun <T> Choices(all: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) =
+fun <T> Choices(all: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         all.forEach { FilterChip(it == selected, { onSelect(it) }, { Text(label(it)) }) }
     }

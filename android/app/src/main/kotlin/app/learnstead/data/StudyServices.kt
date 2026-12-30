@@ -43,7 +43,10 @@ enum class ReportKind { QUESTION, TUTOR, LESSON, SOLUTION, GRADING, PODCAST }
 /** What the AI writes a course for. */
 data class Course(val subject: String, val examBoard: String, val learner: Learner)
 
-data class TopicDraft(val title: String, val summary: String)
+data class TopicDraft(val title: String, val summary: String, /** For a small button. Older servers send none. */ val short: String = "")
+
+/** With [questions] that find the place to begin, when the student knows something already. */
+data class TopicList(val topics: List<TopicDraft>, val questions: List<StartQuestion> = emptyList())
 
 /** One question of the test before the first lesson. [topic] is a position in the topic list. */
 data class StartQuestion(val topic: Int, val question: String, val choices: List<String>, val correctIndex: Int, val explanation: String)
@@ -62,7 +65,7 @@ interface StudyServices {
     suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner): StudySetContent
     suspend fun makeExam(title: String, pages: List<SourcePage>, learner: Learner): List<QuizQuestion>
     suspend fun askTutor(question: TutorQuestion): TutorReply
-    suspend fun makeTopics(course: Course, syllabus: String): List<TopicDraft>
+    suspend fun makeTopics(course: Course, syllabus: String, check: Boolean = false): TopicList
     suspend fun makeStartTest(course: Course, topics: List<String>): List<StartQuestion>
 
     /** The pages of the result are the lesson itself. */
@@ -120,15 +123,18 @@ class ServerServices(
         return TutorReply(answer.optString("reply").trim(), List(pages.length()) { pages.getInt(it) }, answer.optBoolean("safety"))
     }
 
-    override suspend fun makeTopics(course: Course, syllabus: String): List<TopicDraft> =
-        post("study-path/topics", toJson(course).put("syllabus", syllabus)).objects("topics")
-            .map { TopicDraft(it.optString("title").trim(), it.optString("summary").trim()) }
-            .filter { it.title.isNotEmpty() }
+    override suspend fun makeTopics(course: Course, syllabus: String, check: Boolean): TopicList {
+        val answer = post("study-path/topics", toJson(course).put("syllabus", syllabus).put("check", check))
+        val topics = answer.objects("topics").map { TopicDraft(it.optString("title").trim(), it.optString("summary").trim(), it.optString("short").trim()) }.filter { it.title.isNotEmpty() }
+        return TopicList(topics, startQuestions(answer, topics.size))
+    }
 
     override suspend fun makeStartTest(course: Course, topics: List<String>): List<StartQuestion> =
-        post("study-path/start-test", toJson(course).put("topics", JSONArray(topics))).objects("questions")
-            .map { StartQuestion(it.optInt("topic", -1), it.optString("question"), it.strings("choices"), it.optInt("correctIndex", -1), it.optString("explanation")) }
-            .filter { it.topic in topics.indices && it.choices.size == 4 && it.correctIndex in 0..3 }
+        startQuestions(post("study-path/start-test", toJson(course).put("topics", JSONArray(topics))), topics.size)
+
+    private fun startQuestions(answer: JSONObject, topics: Int): List<StartQuestion> =
+        answer.objects("questions").map { StartQuestion(it.optInt("topic", -1), it.optString("question"), it.strings("choices"), it.optInt("correctIndex", -1), it.optString("explanation")) }
+            .filter { it.topic in 0 until topics && it.choices.size == 4 && it.correctIndex in 0..3 }
 
     override suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent {
         val answer = post(
@@ -206,6 +212,7 @@ class ServerServices(
 
     private fun toJson(learner: Learner) = JSONObject()
         .put("level", learner.level.name.lowercase()).put("skill", learner.skill.name.lowercase()).put("aim", learner.aim.name.lowercase())
+        .put("stage", learner.stage?.name?.lowercase()).put("style", learner.style?.name?.lowercase())
 
     private fun toJson(pages: List<SourcePage>) =
         JSONArray(pages.map { JSONObject().put("pageNumber", it.pageNumber).put("text", it.text) })

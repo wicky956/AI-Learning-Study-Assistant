@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,12 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
@@ -51,6 +52,7 @@ import app.learnstead.ads.Ads
 import app.learnstead.core.BONUS_REPLIES
 import app.learnstead.data.Message
 import app.learnstead.data.MistakeTopic
+import app.learnstead.data.Page
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.TutorMode
@@ -71,6 +73,8 @@ data class TutorState(
     val topic: String? = null,
     /** Key of the topic that the tutor has just explained. */
     val explained: String? = null,
+    /** The page that the student was looking at. It goes with the next questions. */
+    val here: Page? = null,
 )
 
 /** The chat with the tutor. The messages themselves are saved with the subject. */
@@ -78,6 +82,13 @@ class TutorSession(private val repository: StudyRepository, private val scope: C
     val state = MutableStateFlow(TutorState())
 
     fun write(text: String) = state.update { it.copy(draft = text) }
+    /** A question from a topic page. The chat then opens with its answer. */
+    fun askAbout(text: String, page: Page?) {
+        state.update { it.copy(here = page, mistakesOpen = false) }
+        ask(text, TutorMode.GUIDE)
+    }
+    fun leavePage() = state.update { it.copy(here = null) }
+
     fun setDeep(deep: Boolean) = state.update { it.copy(deep = deep) }
 
     fun send() = ask(state.value.draft.trim(), TutorMode.GUIDE)
@@ -94,7 +105,7 @@ class TutorSession(private val repository: StudyRepository, private val scope: C
         state.update { it.copy(draft = if (mode == TutorMode.GUIDE) "" else draft, waiting = true, error = null) }
         scope.launch {
             try {
-                repository.askTutor(text, mode, state.value.deep, topic)
+                repository.askTutor(text, mode, state.value.deep, topic, state.value.here)
                 state.update {
                     if (topic == null) it.copy(waiting = false)
                     else it.copy(waiting = false, mistakesOpen = true, topic = topic.key, explained = topic.key)
@@ -134,6 +145,8 @@ fun TutorScreen(
     onUpgrade: (UpgradeReason) -> Unit,
     onRetry: (MistakeTopic) -> Unit,
     onExtra: (MistakeTopic) -> Unit,
+    onSolve: () -> Unit,
+    onPaper: () -> Unit,
     /** Set when the chat was opened from a question and not from its tab. */
     onBack: (() -> Unit)? = null,
 ) {
@@ -154,25 +167,30 @@ fun TutorScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
-            Box(Modifier.size(52.dp).background(Kind.TUTOR.wash, CircleShape), Alignment.Center) { PaceFace(52.dp, back = Color.Transparent, mood = if (chat.waiting) Mood.THINK else Mood.CALM) }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("Tutor", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Hint(count(state.repliesLeft, "reply", "replies") + " left this month")
+            if (LocalLook.current.showsPace) Box(Modifier.size(46.dp).background(Kind.TUTOR.wash, CircleShape), Alignment.Center) { PaceFace(46.dp, back = Color.Transparent, mood = if (chat.waiting) Mood.THINK else Mood.CALM) }
+            Column(Modifier.weight(1f).padding(start = if (LocalLook.current.showsPace) 12.dp else 0.dp)) {
+                Text("Ask Pace", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("${state.subject.name}, ${state.stageText}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.messages.isNotEmpty()) TextButton({ clear = true }) { Text("Clear chat") }
+        }
+        if (onBack == null) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(10.dp)) {
+                Tool(R.drawable.art_solve, "Solve photo", onSolve)
+                Tool(R.drawable.art_grade, "Check work", onPaper)
+            }
         }
         LazyColumn(Modifier.weight(1f), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Hint(
                     if (state.sets.isEmpty()) {
-                        "The tutor explains your own study material. Add some to start."
+                        "I explain what is in your class. Open your first topic, or add your own pages."
                     } else {
                         "Ask about anything in your ${state.subject.name} material. The tutor is an AI and can be wrong, so check the page it names."
                     },
                     Modifier.padding(vertical = 8.dp),
                 )
             }
-            if (state.sets.isNotEmpty()) item { TipCard(if (state.mistakes.isEmpty() || LocalTips.current.isNew(Tip.TUTOR)) Tip.TUTOR else Tip.MISTAKES) }
             items(state.messages, key = { it.id }) { message ->
                 Bubble(message, state, speak = message.id > oldest, Modifier.animateItem()) { session.report(message) }
             }
@@ -218,7 +236,7 @@ fun TutorScreen(
         }
 
         if (state.sets.isEmpty()) {
-            MainButton("Add material", onClick = onAdd)
+            MainButton("Add my own pages", modifier = Modifier.padding(bottom = 12.dp), onClick = onAdd)
             return@Column
         }
         if (state.repliesLeft == 0) {
@@ -253,18 +271,25 @@ fun TutorScreen(
                 { Text(if (state.isPro) "Deeper answers" else "Deeper answers (Pro)") },
             )
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                chat.draft, session::write, Modifier.weight(1f), label = { Text("Your question") }, maxLines = 4, shape = MaterialTheme.shapes.medium,
-            )
-            Push(
-                { session.send() }, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.vivid, content = MaterialTheme.colorScheme.onTertiary, sound = Sound.SWIPE,
-                enabled = chat.draft.isNotBlank() && !chat.waiting,
-            ) { Text("Send", Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontWeight = FontWeight.Bold) }
-        }
+        Text(
+            count(state.repliesLeft, if (state.isPro) "question" else "free question") + " left this month",
+            Modifier.fillMaxWidth().padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+        AskField(chat.draft, "Ask about ${state.subject.name}", !chat.waiting, session::write, { session.send() }, lines = 4)
         Box(Modifier.size(8.dp))
     }
     if (clear) ConfirmDialog("Clear this chat?", "All messages in this subject will be removed.", "Clear", { session.clear() }) { clear = false }
+}
+
+@Composable
+private fun RowScope.Tool(art: Int, name: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onClick, Modifier.weight(1f), edge = colors.outlineVariant.darker(0.06f), line = colors.outlineVariant, radius = 14.dp) {
+        Row(Modifier.heightIn(min = 46.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Art(art, 25.dp)
+            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
 }
 
 fun missedText(topic: MistakeTopic) = "You missed ${count(topic.questions.size, "question")} on ${topic.title}."
@@ -318,7 +343,7 @@ private fun Bubble(message: Message, state: StudyState, speak: Boolean, modifier
         Surface(
             Modifier.widthIn(max = 320.dp),
             shape = if (message.fromStudent) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp),
-            color = if (message.fromStudent) colors.vivid.darker(0.08f) else colors.surfaceContainerLow,
+            color = if (message.fromStudent) LocalLook.current.board else colors.surfaceContainerLow,
             contentColor = if (message.fromStudent) Color.White else colors.onSurface,
         ) {
             val space = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)

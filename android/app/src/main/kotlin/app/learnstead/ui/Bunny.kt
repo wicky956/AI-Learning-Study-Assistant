@@ -99,7 +99,7 @@ enum class PacePart(@param:DrawableRes private val picture: Int, val x: Int, val
     }
 }
 
-private val Line = Color(0xFF22121C)
+private val OutLine = Color(0xFF22121C)
 private val Lip = Color(0xFF3A1C28)
 private val Fold = Color(0xFF5F6FD6)
 
@@ -199,8 +199,8 @@ private fun DrawScope.face(pose: Pose, unit: Float) {
         val x = side * 94f
         val closed = if (mood == Mood.SLEEP) 1f else pose.lids
         when {
-            mood == Mood.CHEER -> drawPath(Path().apply { moveTo(x - 36f, 32f); quadraticTo(x, -24f, x + 36f, 32f) }, Line, style = Stroke(13f, cap = StrokeCap.Round))
-            closed > 0.8f -> drawPath(Path().apply { moveTo(x - 36f, 26f); quadraticTo(x, 60f, x + 36f, 26f) }, Line, style = Stroke(12f, cap = StrokeCap.Round))
+            mood == Mood.CHEER -> drawPath(Path().apply { moveTo(x - 36f, 32f); quadraticTo(x, -24f, x + 36f, 32f) }, OutLine, style = Stroke(13f, cap = StrokeCap.Round))
+            closed > 0.8f -> drawPath(Path().apply { moveTo(x - 36f, 26f); quadraticTo(x, 60f, x + 36f, 26f) }, OutLine, style = Stroke(12f, cap = StrokeCap.Round))
             else -> withTransform({
                 translate(x + pose.gaze.x * 10f, 20f + pose.gaze.y * 7f + closed * 23f)
                 scale(1f, 1f - closed * 0.75f, Offset.Zero)

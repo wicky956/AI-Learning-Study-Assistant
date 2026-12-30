@@ -1,5 +1,7 @@
 package app.learnstead.data
 
+import app.learnstead.core.Board
+import app.learnstead.core.Drawing
 import app.learnstead.core.Material
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
@@ -10,13 +12,20 @@ data class DraftNote(val heading: String, val bullets: List<String>, val sourceP
 
 data class DraftCard(val front: String, val back: String, val sourcePage: Int)
 
+data class DraftWord(val word: String, val meaning: String, val sourcePage: Int)
+
 data class StudySetContent(
     val title: String,
     val pages: List<SourcePage>,
     val notes: List<DraftNote>,
     val cards: List<DraftCard>,
     val questions: List<QuizQuestion>,
+    val words: List<DraftWord> = emptyList(),
+    /** What to say and draw, by page number. */
+    val boards: Map<Int, Board> = emptyMap(),
 ) {
+    fun board(page: Int): String = boards[page]?.let(Boards::write).orEmpty()
+
     companion object {
         /**
          * Reads the server's answer. Any card or question whose quote is not on the page it
@@ -44,12 +53,37 @@ data class StudySetContent(
                     supportingQuote = it.optString("supportingQuote").trim(),
                 )
             }.filter { Material.isUsable(it, pages) }
-            return StudySetContent(json.optString("title").trim(), pages, notes, cards, questions)
+            val words = json.objects("words").filter {
+                Material.isSupported(it.optString("supportingQuote"), it.optInt("sourcePage"), pages)
+            }.map { DraftWord(it.optString("word").trim(), it.optString("meaning").trim(), it.optInt("sourcePage")) }
+                .filter { it.word.isNotEmpty() && it.meaning.isNotEmpty() }.distinctBy { it.word.lowercase() }
+            val boards = json.objects("boards").filter { it.optInt("page") in pageNumbers }.mapNotNull { one -> Boards.read(one)?.let { one.optInt("page") to it } }.toMap()
+            return StudySetContent(json.optString("title").trim(), pages, notes, cards, questions, words, boards)
         }
 
         fun parsePages(json: JSONObject): List<SourcePage> =
             json.objects("pages").map { SourcePage(it.optInt("pageNumber"), it.optString("text")) }
     }
+}
+
+/** Boards as JSON, the way the server sends them and the database keeps them. */
+object Boards {
+    fun read(json: JSONObject): Board? {
+        val say = json.optString("say").trim()
+        if (say.isEmpty()) return null
+        val drawing = json.optJSONObject("drawing")?.let { Drawing.of(it.optString("shape"), it.optString("title"), it.strings("labels"), it.strings("items"), it.strings("details")) }
+        return Board(say, json.optString("simpler").trim(), drawing)
+    }
+
+    fun read(text: String): Board? = if (text.isEmpty()) null else read(JSONObject(text))
+
+    fun write(board: Board): String = JSONObject().put("say", board.say).put("simpler", board.simpler).put(
+        "drawing",
+        board.drawing?.let {
+            JSONObject().put("shape", it.shape.name.lowercase()).put("title", it.title)
+                .put("labels", JSONArray(it.labels)).put("items", JSONArray(it.items)).put("details", JSONArray(it.details))
+        },
+    ).toString()
 }
 
 internal fun JSONObject.objects(key: String): List<JSONObject> {

@@ -92,9 +92,9 @@ class ServerServicesTest {
 
     @Test
     fun asksTheTutorWithTheChatAndThePassages() = runBlocking {
-        server.enqueue(MockResponse().setBody("""{"topics":[{"title":"Cells","summary":"Parts"},{"title":" ","summary":""}]}"""))
+        server.enqueue(MockResponse().setBody("""{"topics":[{"title":"Cells","short":"Cells","summary":"Parts"},{"title":" ","summary":""}]}"""))
         val course = Course("Biology", "AQA", learner)
-        assertEquals(listOf(TopicDraft("Cells", "Parts")), api.makeTopics(course, "Unit 1"))
+        assertEquals(listOf(TopicDraft("Cells", "Parts", "Cells")), api.makeTopics(course, "Unit 1").topics)
         val asked = JSONObject(server.takeRequest().body.readUtf8())
         assertEquals("AQA" to "Unit 1", asked.getString("examBoard") to asked.getString("syllabus"))
 

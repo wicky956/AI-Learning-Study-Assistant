@@ -16,6 +16,12 @@ enum class Sound(@RawRes val file: Int) {
     POP(R.raw.sound_pop),
     FLIP(R.raw.sound_flip),
     SWIPE(R.raw.sound_swipe),
+    /** Chalk writes on the board. */
+    CHALK(R.raw.sound_chalk),
+    /** The board is wiped for the next idea. */
+    WIPE(R.raw.sound_wipe),
+    /** The grade lands on the board. */
+    STAMP(R.raw.sound_stamp),
     /** Pace hops. */
     JUMP(R.raw.sound_jump),
     /** Points are counted. */

@@ -262,5 +262,117 @@
       "sourcePage": 1,
       "supportingQuote": "glucose is oxidized (loses electrons) while oxygen is reduced (gains electrons)."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "A cell burns glucose with oxygen, slowly and in small steps. Carbon dioxide and water come out, and the energy is stored in ATP.",
+      "simpler": "Think of a stove: fuel and air go in, and heat comes out. The cell does the same, but it charges small batteries called ATP.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Into and out of the cell",
+        "labels": [
+          "Goes in",
+          "Comes out"
+        ],
+        "items": [
+          "glucose",
+          "oxygen"
+        ],
+        "details": [
+          "CO2 and water",
+          "ATP and heat"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "Glycolysis splits one glucose in the cytosol, without oxygen. The cell first pays 2 ATP and then earns 4, so it keeps 2.",
+      "simpler": "It is like a small shop: you spend 2 coins to open it and earn 4. At the end you have 2 more.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Splitting glucose",
+        "labels": [],
+        "items": [
+          "1 glucose, 6 carbons",
+          "Pay 2 ATP",
+          "Earn 4 ATP, 2 NADH",
+          "2 pyruvate"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 3,
+      "say": "In the matrix, acetyl-CoA joins a molecule with 4 carbons and makes citrate. The cycle turns citrate back again and fills NADH and FADH2 on the way.",
+      "simpler": "It is like a roundabout: something enters, gives away its energy, and the road begins again.",
+      "drawing": {
+        "shape": "cycle",
+        "title": "The citric acid cycle",
+        "labels": [],
+        "items": [
+          "acetyl-CoA joins",
+          "citrate",
+          "CO2 leaves",
+          "oxaloacetate"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "NADH and FADH2 give their electrons to the inner membrane. The electrons move along to oxygen, and their energy pumps protons to the other side.",
+      "simpler": "Picture people passing buckets along a line. With each pass, some water is pumped up behind a dam.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Electrons on the move",
+        "labels": [],
+        "items": [
+          "NADH gives electrons",
+          "Complexes pass them on",
+          "Protons are pumped out",
+          "Oxygen takes electrons"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 5,
+      "say": "The protons can only flow back through ATP synthase. The flow turns it like a turbine, and that makes ATP: about 30 to 32 for one glucose.",
+      "simpler": "Water behind a dam flows back through a wheel. The wheel turns and makes electricity.",
+      "drawing": {
+        "shape": "steps",
+        "title": "The turbine",
+        "labels": [],
+        "items": [
+          "Many protons outside",
+          "They flow back",
+          "ATP synthase turns",
+          "ATP is made"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 6,
+      "say": "Without oxygen, fermentation makes NAD+ again, so that glycolysis can go on. Muscles make lactate, and yeast makes ethanol and carbon dioxide.",
+      "simpler": "In a fast sprint, your muscles have too little air. They use an emergency way that gives much less energy.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Without oxygen",
+        "labels": [
+          "Muscle",
+          "Yeast"
+        ],
+        "items": [
+          "makes lactate",
+          "no CO2"
+        ],
+        "details": [
+          "makes ethanol",
+          "releases CO2"
+        ]
+      }
+    }
   ]
 }

@@ -220,5 +220,103 @@
       "sourcePage": 1,
       "supportingQuote": "The atomic number is the number of protons in the nucleus, and it decides which element the atom is."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "An atom has a tiny nucleus with protons and neutrons. The electrons are around it. The number of protons tells you which element it is.",
+      "simpler": "Think of a pea in the middle of a stadium. The pea is the nucleus, and the electrons are far out in the seats.",
+      "drawing": {
+        "shape": "parts",
+        "title": "Inside an atom",
+        "labels": [
+          "atom"
+        ],
+        "items": [
+          "protons",
+          "neutrons",
+          "electrons"
+        ],
+        "details": [
+          "charge +1",
+          "no charge",
+          "charge -1, outside"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "Isotopes are the same element with a different number of neutrons. They have the same electrons, so they react in nearly the same way.",
+      "simpler": "Two brothers look and behave the same, but one is a little heavier.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two kinds of carbon",
+        "labels": [
+          "Carbon-12",
+          "Carbon-14"
+        ],
+        "items": [
+          "6 protons",
+          "6 neutrons"
+        ],
+        "details": [
+          "6 protons",
+          "8 neutrons"
+        ]
+      }
+    },
+    {
+      "page": 3,
+      "say": "Electrons fill the shells from the inside. The first shell takes 2, the second up to 8. Sodium has 11, so one is left for the third.",
+      "simpler": "Seats in a cinema fill from the front row. When it is full, the next person sits in the row behind.",
+      "drawing": {
+        "shape": "steps",
+        "title": "11 electrons of sodium",
+        "labels": [],
+        "items": [
+          "First shell: 2",
+          "Second shell: 8",
+          "Third shell: 1"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "A sodium atom gives one electron to a chlorine atom. Now one is positive and one is negative, and they pull each other together.",
+      "simpler": "One friend has a coin too many, and the other needs one. After the gift they stay together.",
+      "drawing": {
+        "shape": "steps",
+        "title": "How salt is made",
+        "labels": [],
+        "items": [
+          "Na loses an electron",
+          "Cl gains it",
+          "Na+ and Cl- attract"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 5,
+      "say": "In a covalent bond, two atoms share a pair of electrons. In water, one oxygen shares with two hydrogens.",
+      "simpler": "Two people hold the same umbrella. Neither of them gives it away.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two kinds of bonds",
+        "labels": [
+          "Ionic",
+          "Covalent"
+        ],
+        "items": [
+          "electrons are given",
+          "metal, non-metal"
+        ],
+        "details": [
+          "electrons are shared",
+          "two non-metals"
+        ]
+      }
+    }
   ]
 }

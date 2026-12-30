@@ -220,5 +220,97 @@
       "sourcePage": 5,
       "supportingQuote": "Demand is elastic when the size of this number is greater than 1."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "We want more than we can have, so we have to choose. The opportunity cost is the best thing that you give up for it.",
+      "simpler": "You have money for a book or a cinema ticket. If you buy the book, the film is the price of your choice.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Why every choice costs",
+        "labels": [],
+        "items": [
+          "Wants without end",
+          "Few resources",
+          "You must choose",
+          "You give something up"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 2,
+      "say": "When the price rises, people buy less. When it falls, they buy more. That is the law of demand.",
+      "simpler": "When mangoes get cheap, you take two kilos home. When they are dear, you take none.",
+      "drawing": {
+        "shape": "graph",
+        "title": "Demand",
+        "labels": [
+          "quantity",
+          "price"
+        ],
+        "items": [
+          "fall"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 3,
+      "say": "When the price rises, sellers want to sell more. That is the law of supply, and its curve goes up.",
+      "simpler": "When people pay more for lemonade, more children open a stand.",
+      "drawing": {
+        "shape": "graph",
+        "title": "Supply",
+        "labels": [
+          "quantity",
+          "price"
+        ],
+        "items": [
+          "line"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "At the equilibrium price, buyers want just as much as sellers offer. Above it things stay unsold, and below it there is too little.",
+      "simpler": "A market seller lowers the price of tomatoes in the evening until all of them are sold.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Away from equilibrium",
+        "labels": [
+          "Price too high",
+          "Price too low"
+        ],
+        "items": [
+          "surplus",
+          "price tends to fall"
+        ],
+        "details": [
+          "shortage",
+          "price tends to rise"
+        ]
+      }
+    },
+    {
+      "page": 5,
+      "say": "Elasticity says how strongly buyers react to a price. When the change in quantity is larger than the change in price, demand is elastic.",
+      "simpler": "When one brand of chips gets dearer, you take another. When medicine gets dearer, you still buy it.",
+      "drawing": {
+        "shape": "formula",
+        "title": "Elasticity",
+        "labels": [
+          "E = %ΔQ / %ΔP"
+        ],
+        "items": [
+          "%ΔQ: change in quantity",
+          "%ΔP: change in price",
+          "size over 1: elastic"
+        ],
+        "details": []
+      }
+    }
   ]
 }

@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -238,29 +236,7 @@ val CardLevel.bright
 
 fun levelsOf(cards: List<Card>): Map<CardLevel, Int> = CardLevel.entries.associateWith { level -> cards.count { StudyRules.cardLevel(it.memory()) == level } }
 
-/** How well the cards are known: a number and a bar in its own color for each level. */
-@Composable
-fun LevelRows(levels: Map<CardLevel, Int>) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-    val total = levels.values.sum().coerceAtLeast(1)
-    val ink = MaterialTheme.colorScheme.onSurface
-    levels.forEach { (level, n) ->
-        val part by grow(n.toFloat() / total)
-        Row(
-            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${level.label}: ${count(n, "card")}" },
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-        ) {
-            Text("$n", Modifier.width(30.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-            Box(Modifier.weight(1f)) {
-                Box(
-                    Modifier.widthIn(min = 92.dp).fillMaxWidth(0.34f + 0.66f * part).background(level.bright.copy(alpha = 0.2f), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                ) { Text(level.label, style = MaterialTheme.typography.labelLarge, color = lerp(level.bright, ink, 0.45f), maxLines = 1) }
-            }
-        }
-    }
-}
-
-/** The same in one bar. */
+/** How well the cards are known, in one bar. */
 @Composable
 fun LevelBar(levels: Map<CardLevel, Int>, modifier: Modifier = Modifier) {
     val total = levels.values.sum()
@@ -276,22 +252,6 @@ fun LevelBar(levels: Map<CardLevel, Int>, modifier: Modifier = Modifier) {
                     if (percent >= 14) Text("$percent%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (level == CardLevel.LEARNING) Ink else Color.White, maxLines = 1)
                 }
             }
-        }
-    }
-}
-
-/** Levels as small labels, for the top of a session. */
-@Composable
-fun LevelChips(levels: Map<CardLevel, Int>, now: CardLevel?) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    levels.forEach { (level, n) ->
-        val on = level == now
-        Row(
-            Modifier.weight(1f).background(level.bright.copy(alpha = if (on) 0.32f else 0.14f), CircleShape).padding(horizontal = 6.dp, vertical = 5.dp)
-                .clearAndSetSemantics { contentDescription = "${level.label}: $n" },
-            Arrangement.Center, Alignment.CenterVertically,
-        ) {
-            Text("$n ${level.label}", style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = lerp(level.bright, ink, 0.5f), maxLines = 1)
         }
     }
 }

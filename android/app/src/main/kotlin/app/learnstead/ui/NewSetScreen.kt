@@ -24,9 +24,10 @@ import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.core.FREE_LECTURE_MINUTES
 import app.learnstead.core.MAX_PAGES_PER_SET
-import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Material
+import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.data.PageReader
+import app.learnstead.data.PathTopic
 
 private val FILE_TYPES = arrayOf(
     "application/pdf",
@@ -38,7 +39,7 @@ private val FILE_TYPES = arrayOf(
 
 /** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
-fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, lecturesLeft: Int, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
+fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that these pages teach. */ topic: PathTopic?, setsLeft: Int, lecturesLeft: Int, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit) = SubPage("Add my pages", onBack) {
     var way by rememberSaveable { mutableStateOf(first) }
     var notes by rememberSaveable { mutableStateOf("") }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readFile) }
@@ -64,12 +65,12 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, lecturesLeft: Int,
         opened = true
     }
 
-    var title by rememberSaveable(form.sourceName) { mutableStateOf(form.title) }
+    var title by rememberSaveable(form.sourceName) { mutableStateOf(topic?.title ?: form.title) }
     var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
     if (form.creating) {
-        PanelHead("Making your study set", "This can take a minute.", Kind.CARDS)
+        PanelHead("Making your lesson", "This can take a minute.", Kind.CARDS)
         MakingScene(Kind.CARDS)
-        Waiting("Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the set is made, it works without the internet.")
+        Waiting("Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the lesson is made, it works without the internet.")
         return@SubPage
     }
 
@@ -82,7 +83,6 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, lecturesLeft: Int,
             }
         }
         AddWay.LECTURE.let { PickRow(it.art, it.title, Modifier.rise(), it.hint) { way = it } }
-        PickRow(R.drawable.art_spark, "Let the AI write it", Modifier.rise(), "No material? The AI plans your course.", onClick = onPath)
         Hint("${count(setsLeft, "new set")} left this month")
         return@SubPage
     }
@@ -146,6 +146,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, lecturesLeft: Int,
                 if (now == AddWay.NOTES) "Typed notes" else form.sourceName,
                 pages.filter { it.pageNumber in chosen.firstPage..chosen.lastPage },
                 lecture = now == AddWay.LECTURE,
+                topicId = topic?.id,
             )
         }
         Hint("Only the text ${if (now == AddWay.LECTURE) "of the lecture" else "of these pages"} is sent to make your set. The ${if (now == AddWay.LECTURE) "recording" else "file"} stays on your phone.")

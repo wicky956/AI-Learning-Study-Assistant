@@ -50,12 +50,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(
     profile: Profile,
-    isPro: Boolean,
     ads: Ads?,
     privacyUrl: String,
     onChange: (Profile) -> Unit,
-    onHelp: () -> Unit,
-    onUpgrade: () -> Unit,
     export: suspend () -> String,
     onDeleteAll: () -> Unit,
     /** The panel for saving progress with a Google account. */
@@ -63,7 +60,7 @@ fun SettingsScreen(
     signedIn: Boolean,
     testPanel: @Composable () -> Unit,
     onBack: () -> Unit,
-) = SubPage("Profile and settings", onBack) {
+) = SubPage("Settings", onBack) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -116,19 +113,6 @@ fun SettingsScreen(
             silent?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
         SwitchRow("Vibration", "A light touch when you answer or swipe a card.", profile.vibrationOn) { onChange(profile.copy(vibrationOn = it)) }
-    }
-    Panel {
-        PanelHead("How Learnstead works", "Every feature in a few words, and the first steps again.", Kind.TUTOR, R.drawable.art_spark)
-        SecondButton("Open the guide", onClick = onHelp)
-    }
-    Panel {
-        PanelHead(
-            if (isPro) "Learnstead Pro is active" else "Learnstead Pro",
-            if (isPro) "See what is included or manage your plan." else "More sets, tutor replies and practice exams, and no ads.",
-            Kind.CARDS,
-            R.drawable.art_crown,
-        )
-        SecondButton(if (isPro) "Your plan" else "See Pro", onClick = onUpgrade)
     }
     accountPanel()
     Panel {

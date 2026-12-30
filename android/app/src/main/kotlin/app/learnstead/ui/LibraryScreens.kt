@@ -1,32 +1,26 @@
 package app.learnstead.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -47,28 +42,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.core.CardLevel
+import app.learnstead.core.KeyTerms
 import app.learnstead.core.StudyRules
 import app.learnstead.data.FullSet
+import app.learnstead.data.Note
 import app.learnstead.data.Question
 import app.learnstead.sound.Sound
-import kotlin.math.roundToInt
 
+/** The student's own pages. They stay apart from the class, and the tutor and the quizzes know them too. */
 @Composable
-fun LibraryScreen(state: StudyState, top: TopLinks, onOpen: (String) -> Unit, onCards: (FullSet) -> Unit, onQuiz: (FullSet) -> Unit, onTutor: (FullSet) -> Unit, onAdd: () -> Unit, onPath: () -> Unit) = TabPage(state, top) {
-    Text("Your study sets", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    PathBanner(state, onPath)
-    if (state.sets.isEmpty()) {
-        Panel {
-            PanelHead("Nothing here yet", "Photos of pages, a file or your notes become notes, flashcards and a quiz.", Kind.CARDS, R.drawable.art_library)
-            MainButton("Add material", shine = true, onClick = onAdd)
-        }
+fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet) -> Unit, onSample: () -> Unit) = TabPage("My notes", "Your own pages become a lesson and a quiz") {
+    AddWay.entries.filter { it != AddWay.PHOTOS }.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth().rise(), Arrangement.spacedBy(10.dp)) { pair.forEach { AddTile(it) { onAdd(it) } } }
+    }
+    Hint(if (state.setsLeft == 0) "No new sets left this month. More on the 1st." else "${count(state.setsLeft, "new set")} left this month")
+    val own = state.ownSets
+    GroupHead("Made from my pages", if (own.isEmpty()) null else "${own.size}")
+    if (own.isEmpty()) {
+        WayList(listOf(Way(R.drawable.art_lesson, "See a sample chapter", "It shows what your pages turn into", onClick = onSample)))
+        return@TabPage
     }
     var search by rememberSaveable { mutableStateOf("") }
     var order by rememberSaveable { mutableStateOf(SetOrder.NEWEST) }
     var folder by rememberSaveable { mutableStateOf("") }
     // A folder without sets is gone.
     val open = folder.takeIf { it in state.folders }.orEmpty()
-    if (state.sets.size > 1) {
+    if (own.size > 4) {
         OutlinedTextField(
             search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search your sets") }, singleLine = true, shape = MaterialTheme.shapes.medium,
             trailingIcon = if (search.isEmpty()) null else ({ TextButton({ search = "" }) { Text("Clear") } }),
@@ -78,9 +77,28 @@ fun LibraryScreen(state: StudyState, top: TopLinks, onOpen: (String) -> Unit, on
     if (state.folders.isNotEmpty()) {
         Chips(listOf("All") + state.folders, state.folders.indexOf(open) + 1, { if (it == 0) null else R.drawable.art_folder }) { folder = if (it == 0) "" else state.folders[it - 1] }
     }
-    val shown = findSets(state.sets, search, open, order, state.mastery)
-    if (shown.isEmpty() && state.sets.isNotEmpty()) Hint("No set has \"${search.trim()}\" in it.")
-    shown.forEach { full -> key(full.set.id) { SetCard(full, { onOpen(full.set.id) }, { onCards(full) }, { onQuiz(full) }, { onTutor(full) }) } }
+    val shown = findSets(own, search, open, order, state.mastery)
+    if (shown.isEmpty()) Hint("No set has \"${search.trim()}\" in it.")
+    else WayList(
+        shown.map { full ->
+            val known = levelsOf(full.cards).let { it.getValue(CardLevel.FAMILIAR) + it.getValue(CardLevel.MASTERED) }
+            val parts = listOfNotNull(
+                full.set.folder.ifEmpty { null }?.let { "In $it" }, count(full.cards.size, "card"), if (known > 0) "$known known well" else null, if (full.set.covered) "done" else null,
+            )
+            Way(if (full.set.covered) R.drawable.art_done else subjectArt(full.set.title), full.set.title, parts.joinToString()) { onOpen(full) }
+        },
+    )
+}
+
+@Composable
+private fun RowScope.AddTile(way: AddWay, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onClick, Modifier.weight(1f).semantics { contentDescription = way.title }, edge = colors.outlineVariant.darker(0.06f), line = colors.outlineVariant, radius = 14.dp, align = Alignment.CenterStart, sound = Sound.POP) {
+        Row(Modifier.heightIn(min = 58.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Art(way.art, 28.dp)
+            Text(way.short, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
 
 enum class SetOrder(val label: String) { NEWEST("Newest"), NAME("A to Z"), WEAKEST("Least known") }
@@ -102,95 +120,24 @@ internal fun findSets(sets: List<FullSet>, search: String, folder: String, order
     }
 }
 
-/** One set with how well its cards are known, and every way to study it. */
+/** The notes, cards and questions of a set, where all of them can be changed. */
 @Composable
-private fun SetCard(full: FullSet, onOpen: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Push(onOpen, Modifier.fillMaxWidth().rise(), edge = colors.outlineVariant.darker(0.06f), line = colors.outlineVariant, radius = 24.dp, align = Alignment.CenterStart) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Art(if (full.set.aiWritten) R.drawable.art_spark else subjectArt(full.set.title), 36.dp)
-                Column(Modifier.weight(1f)) {
-                    PanelTitle(full.set.title)
-                    if (full.set.folder.isNotEmpty()) Hint("In ${full.set.folder}")
-                    Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + if (full.set.aiWritten) ". Written by AI" else "")
-                }
-                if (full.set.covered) Art(R.drawable.art_done, 28.dp, Modifier.semantics { contentDescription = "Covered" })
-            }
-            if (full.cards.isNotEmpty()) LevelRows(levelsOf(full.cards))
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                Way(R.drawable.art_notes, "Notes", onOpen)
-                if (full.cards.isNotEmpty()) Way(R.drawable.art_cards, "Cards", onCards)
-                if (full.usableQuestions.isNotEmpty()) Way(R.drawable.art_quiz, "Quiz", onQuiz)
-                Way(R.drawable.art_tutor, "Tutor", onTutor)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.Way(art: Int, name: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Push(onClick, Modifier.weight(1f), colors.background, colors.outlineVariant.darker(0.06f), radius = 14.dp, lip = 3.dp, line = colors.outlineVariant) {
-        Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Art(art, 26.dp)
-            Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-        }
-    }
-}
-
-/** Leads to the AI Study Path, with its progress once there is one. */
-@Composable
-private fun PathBanner(state: StudyState, onPath: () -> Unit) = PickRow(
-    R.drawable.art_spark, "AI Study Path", Modifier.rise(),
-    if (state.path.isEmpty()) "No material? The AI plans your course and writes the lessons." else pathProgress(state), onClick = onPath,
-)
-
-@Composable
-fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit, onBlanks: () -> Unit, onMatch: () -> Unit, onWritten: () -> Unit, onPodcast: () -> Unit, folders: List<String>, onBack: () -> Unit) = SubPage(
+fun SetScreen(full: FullSet, model: StudyViewModel, onCards: () -> Unit, onQuiz: () -> Unit, folders: List<String>, onBack: () -> Unit, onDeleted: () -> Unit) = SubPage(
     full.set.title, onBack,
-    actions = { SetMenu(full, folders, model, onBack) },
+    actions = { SetMenu(full, folders, model, onDeleted) },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    if (isNew) {
-        Celebration(confetti = true) {
-            Pace(Mood.CHEER, 104.dp)
-            Text("Your study set is ready", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Applause(Sound.READY)
-        }
-    }
-    val levels = levelsOf(full.cards)
-    if (full.cards.isNotEmpty()) {
+    if (full.cards.any { it.lastReview != null }) {
         Panel {
-            PanelTitle(if (levels.getValue(CardLevel.NEW) == full.cards.size) "${count(full.cards.size, "card")} to learn" else "How well you know this")
-            if (levels.values.count { it > 0 } > 1) LevelBar(levels)
-            LevelRows(levels)
-        }
-    }
-    if (tab == 0 && full.notes.any { it.bullets.isNotEmpty() }) TipCard(Tip.NEW_SET)
-    if (full.set.aiWritten) SecondButton("Read the lesson", onClick = onLesson)
-    val hasBlanks = remember(full.notes, full.pages, full.cards) { blanksOf(full, kotlin.random.Random(1)).size >= 3 }
-    val hasMatch = remember(full.cards) { MatchSession.fitting(full.cards).size >= MatchSession.FEWEST }
-    if (hasBlanks || hasMatch) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
-            if (hasBlanks) PickTile(R.drawable.art_blank, "Fill in the blank", "Find the missing word", onClick = onBlanks)
-            if (hasMatch) PickTile(R.drawable.art_match, "Match", full.set.bestMatchSeconds?.let { "Best: ${count(it, "second")}" } ?: "Beat the clock", onClick = onMatch)
-        }
-    }
-    if (full.pages.any { it.text.isNotBlank() }) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
-            PickTile(R.drawable.art_written, "Written test", "Your own words, graded", onClick = onWritten)
-            PickTile(R.drawable.art_podcast, "Podcast", "Two voices explain it", onClick = onPodcast)
+            PanelTitle("How well you know the cards")
+            LevelBar(levelsOf(full.cards))
+            Hint(levelsOf(full.cards).filterValues { it > 0 }.entries.joinToString { "${it.value} ${it.key.label.lowercase()}" })
         }
     }
     ArtTabs(listOf("Notes" to R.drawable.art_notes, "Cards" to R.drawable.art_cards, "Quiz" to R.drawable.art_quiz), tab) { tab = it }
     when (tab) {
         0 -> {
-            if (full.notes.any { it.bullets.isNotEmpty() }) {
-                MainButton("Learn step by step", shine = true, onClick = onLearn)
-            } else {
-                Hint("This set has no short notes.")
-            }
+            if (full.notes.none { it.bullets.isNotEmpty() }) Hint("This set has no short notes.")
             full.notes.sortedBy { it.position }.forEachIndexed { at, note ->
                 key(note.id) {
                     Panel {
@@ -246,7 +193,6 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
             }
         }
     }
-    PickRow(R.drawable.art_tutor, "Ask the tutor about this", hint = "It explains your own pages.", onClick = onTutor)
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -351,3 +297,22 @@ private fun EditDialog(title: String, valid: Boolean, onSave: () -> Unit, onClos
     confirmButton = { TextButton(enabled = valid, onClick = { onSave(); onClose() }) { Text("Save") } },
     dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
 )
+
+/** One line of a note with its important words marked. */
+@Composable
+fun Point(text: String, note: Note, full: FullSet, kind: Kind, number: Int, wait: Int, big: Boolean = false) {
+    val places = remember(text, note.heading, full.cards) { KeyTerms.find(text, note.heading, full.cards.map { it.back }) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(if (big) 28.dp else 24.dp).background(kind.bright, CircleShape), Alignment.Center) {
+            Text("$number", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+        MarkedText(
+            text,
+            places,
+            kind.bright.copy(alpha = if (big) 0.42f else 0.3f),
+            Modifier.weight(1f),
+            if (big) MaterialTheme.typography.bodyLarge.run { copy(fontSize = fontSize * 1.12f, lineHeight = lineHeight * 1.15f) } else MaterialTheme.typography.bodyLarge,
+            wait,
+        )
+    }
+}

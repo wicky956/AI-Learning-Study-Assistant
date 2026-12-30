@@ -9,7 +9,7 @@ import kotlin.math.pow
 import kotlin.math.round
 
 /** The app shows three buttons. [grade] is the FSRS grade; 2 (Hard) is not offered. */
-enum class Rating(val grade: Int) { AGAIN(1), GOOD(3), EASY(4) }
+enum class Rating(val grade: Int) { AGAIN(1), HARD(2), GOOD(3), EASY(4) }
 
 enum class CardPhase { LEARNING, REVIEW, RELEARNING }
 
@@ -85,7 +85,7 @@ class Fsrs(
 
     private fun shortTermStability(stability: Double, rating: Rating): Double {
         var increase = exp(W[17] * (rating.grade - 3 + W[18])) * stability.pow(-W[19])
-        if (rating != Rating.AGAIN) increase = max(increase, 1.0)
+        if (rating >= Rating.GOOD) increase = max(increase, 1.0)
         return max(stability * increase, MIN_STABILITY)
     }
 
@@ -94,8 +94,8 @@ class Fsrs(
             val longTerm = W[11] * d.pow(-W[12]) * ((s + 1).pow(W[13]) - 1) * exp((1 - r) * W[14])
             min(longTerm, s / exp(W[17] * W[18]))
         } else {
-            val easyBonus = if (rating == Rating.EASY) W[16] else 1.0
-            s * (1 + exp(W[8]) * (11 - d) * s.pow(-W[9]) * (exp((1 - r) * W[10]) - 1) * easyBonus)
+            val bonus = if (rating == Rating.EASY) W[16] else if (rating == Rating.HARD) W[15] else 1.0
+            s * (1 + exp(W[8]) * (11 - d) * s.pow(-W[9]) * (exp((1 - r) * W[10]) - 1) * bonus)
         }
         return max(next, MIN_STABILITY)
     }

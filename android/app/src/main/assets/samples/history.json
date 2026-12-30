@@ -220,5 +220,111 @@
       "sourcePage": 4,
       "supportingQuote": "This made the Balkans one of the most unstable regions of Europe."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "Historians often put the long-term causes under four headings. Together, the first letters make the word MAIN.",
+      "simpler": "A fire needs dry wood, paper, wind and a match. One of them alone is not enough.",
+      "drawing": {
+        "shape": "tree",
+        "title": "Four long-term causes",
+        "labels": [
+          "causes"
+        ],
+        "items": [
+          "militarism",
+          "alliances",
+          "imperialism",
+          "nationalism"
+        ],
+        "details": [
+          "strong armies",
+          "two groups",
+          "empires",
+          "national pride"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "Europe had two groups of friends. When one country had a conflict, its partners could be drawn in.",
+      "simpler": "Two children argue, and soon both groups of friends stand in the yard.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two alliances",
+        "labels": [
+          "Alliance",
+          "Entente"
+        ],
+        "items": [
+          "Germany",
+          "Austria-Hungary",
+          "Italy"
+        ],
+        "details": [
+          "France",
+          "Russia",
+          "Britain"
+        ]
+      }
+    },
+    {
+      "page": 3,
+      "say": "Countries gave great importance to their forces. Britain and Germany tried to build the stronger navy, above all after 1906.",
+      "simpler": "When one neighbour builds a higher wall, the other builds one that is higher still.",
+      "drawing": {
+        "shape": "cycle",
+        "title": "The naval race",
+        "labels": [],
+        "items": [
+          "Britain builds ships",
+          "Germany builds ships",
+          "both feel unsafe"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "Powers argued over colonies. In the Balkans, many Slavs wanted to be free from Austria-Hungary, and Serbia supported them.",
+      "simpler": "Pull a rope from two sides for long enough, and it is under tension everywhere.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two causes",
+        "labels": [
+          "Imperialism",
+          "Nationalism"
+        ],
+        "items": [
+          "building an empire",
+          "rivalry over colonies"
+        ],
+        "details": [
+          "pride in one's nation",
+          "Slavs want freedom"
+        ]
+      }
+    },
+    {
+      "page": 5,
+      "say": "The shots in Sarajevo were the spark. In little more than a month, the alliances turned one crisis into a war of the great powers.",
+      "simpler": "One domino falls, and it takes the whole row with it.",
+      "drawing": {
+        "shape": "timeline",
+        "title": "Summer of 1914",
+        "labels": [],
+        "items": [
+          "28 June",
+          "28 July",
+          "4 August"
+        ],
+        "details": [
+          "shots in Sarajevo",
+          "war on Serbia",
+          "Britain joins"
+        ]
+      }
+    }
   ]
 }

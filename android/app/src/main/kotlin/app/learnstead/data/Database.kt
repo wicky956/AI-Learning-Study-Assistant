@@ -25,10 +25,12 @@ import app.learnstead.core.QuizQuestion
 import app.learnstead.core.QuizResult
 import app.learnstead.core.Skill
 import app.learnstead.core.SkillCheck
+import app.learnstead.core.Stage
 import app.learnstead.core.StudyAim
 import app.learnstead.core.StudyGoal
 import app.learnstead.core.StudyLevel
 import app.learnstead.core.StudyRules
+import app.learnstead.core.TeachStyle
 import app.learnstead.core.Tier
 import app.learnstead.core.TodayProgress
 import app.learnstead.core.Topic
@@ -70,9 +72,13 @@ data class Profile(
     @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
     @ColumnInfo(defaultValue = "1") val soundOn: Boolean = true,
     @ColumnInfo(defaultValue = "1") val vibrationOn: Boolean = true,
+    /** How Pace explains. Null in profiles from before 0.17.0, where the age decides. */
+    val style: TeachStyle? = null,
     /** What the student has seen once: tips, first steps, and reasons for which the upgrade screen opened by itself. */
     val promptsSeen: List<String> = emptyList(),
-)
+) {
+    val teachStyle get() = style ?: TeachStyle.of(age, null)
+}
 
 /** One subject with its own exam date, material and plan. */
 @Entity(tableName = "subjects")
@@ -96,8 +102,10 @@ data class Subject(
     @ColumnInfo(defaultValue = "0") val startTestDone: Boolean = false,
     /** The topic list follows a syllabus, or the student said that it fits their course. */
     @ColumnInfo(defaultValue = "0") val topicsMatched: Boolean = false,
+    /** The class, or the reason to learn. Null in subjects from before 0.17.0. */
+    val stage: Stage? = null,
 ) {
-    val learner get() = Learner(level, skill, aim)
+    val learner get() = Learner(level, skill, aim, stage)
     val skillCheck get() = SkillCheck(skill, skillAnswers, skillRight, skillChecked)
 
     fun with(check: SkillCheck) =
@@ -141,6 +149,8 @@ data class PathTopic(
     val setId: String? = null,
     /** From the start test. Null when it asked nothing about this topic. */
     val known: Boolean? = null,
+    /** One or two words for the button of the topic. Can be empty. */
+    @ColumnInfo(defaultValue = "") val short: String = "",
 )
 
 @Entity(
@@ -148,7 +158,27 @@ data class PathTopic(
     primaryKeys = ["setId", "number"],
     foreignKeys = [ForeignKey(StudySet::class, ["id"], ["setId"], onDelete = ForeignKey.CASCADE)],
 )
-data class Page(val setId: String, val number: Int, val text: String)
+data class Page(
+    val setId: String,
+    val number: Int,
+    val text: String,
+    /** What Pace says and draws about this page, as JSON. Empty when there is nothing. */
+    @ColumnInfo(defaultValue = "") val board: String = "",
+)
+
+/** A term of the subject with its meaning. */
+@Entity(
+    tableName = "words",
+    foreignKeys = [ForeignKey(StudySet::class, ["id"], ["setId"], onDelete = ForeignKey.CASCADE)],
+)
+data class Word(
+    @PrimaryKey val id: String,
+    @ColumnInfo(index = true) val setId: String,
+    val position: Int,
+    val word: String,
+    val meaning: String,
+    val sourcePage: Int,
+)
 
 @Entity(
     tableName = "notes",
@@ -338,6 +368,7 @@ data class FullSet(
     @Relation(parentColumn = "id", entityColumn = "setId") val notes: List<Note>,
     @Relation(parentColumn = "id", entityColumn = "setId") val cards: List<Card>,
     @Relation(parentColumn = "id", entityColumn = "setId") val questions: List<Question>,
+    @Relation(parentColumn = "id", entityColumn = "setId") val words: List<Word> = emptyList(),
 ) {
     val topic get() = Topic(set.id, set.title, set.covered)
     val usableQuestions get() = questions.filterNot { it.reported }
@@ -508,6 +539,9 @@ interface StudyDao {
     suspend fun insertPages(pages: List<Page>)
 
     @Insert
+    suspend fun insertWords(words: List<Word>)
+
+    @Insert
     suspend fun insertNotes(notes: List<Note>)
 
     @Insert
@@ -566,10 +600,10 @@ class Converters {
     entities = [
         Profile::class, StudySet::class, Page::class, Note::class, Card::class, Question::class,
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
-        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class, Work::class,
+        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class, Work::class, Word::class,
     ],
-    version = 9,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
+    version = 10,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

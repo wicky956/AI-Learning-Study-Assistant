@@ -220,5 +220,94 @@
       "sourcePage": 5,
       "supportingQuote": "Merge sort is a divide and conquer algorithm."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "Big O tells you how the number of steps grows when the input grows. With O(n^2), ten times more input needs a hundred times more steps.",
+      "simpler": "Greeting each guest takes n steps. When every guest greets every other guest, it takes far more.",
+      "drawing": {
+        "shape": "graph",
+        "title": "Growth of O(n^2)",
+        "labels": [
+          "input n",
+          "steps"
+        ],
+        "items": [
+          "faster"
+        ],
+        "details": [
+          "steeper and steeper"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "Linear search looks at one item after the other. It works on every list, but in the worst case it looks at all of them.",
+      "simpler": "You look for a sock in a drawer and take out one after the other until you have it.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Linear search",
+        "labels": [],
+        "items": [
+          "Look at an item",
+          "Is it the target?",
+          "If not, the next one",
+          "Stop at the end"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 3,
+      "say": "Binary search looks in the middle of a sorted list and drops the half that can't hold the target. So 1,000 items need at most 10 looks.",
+      "simpler": "You open a dictionary in the middle and see whether your word comes before or after.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Binary search",
+        "labels": [],
+        "items": [
+          "Look in the middle",
+          "Drop the wrong half",
+          "Do it again",
+          "Found"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "Bubble sort compares neighbours and swaps them when they are in the wrong order. After each pass, the largest one left is at the end.",
+      "simpler": "Children line up by height: two neighbours compare, and the taller one moves back.",
+      "drawing": {
+        "shape": "cycle",
+        "title": "One pass and the next",
+        "labels": [],
+        "items": [
+          "compare two",
+          "swap if needed",
+          "next pair",
+          "new pass"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 5,
+      "say": "Merge sort splits the list until every part has one item. Then it puts the parts together again in order.",
+      "simpler": "It is easier to sort two small piles of cards and join them than to sort one large pile.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Merge sort",
+        "labels": [],
+        "items": [
+          "Split into halves",
+          "Until 1 item is left",
+          "Merge in order",
+          "Sorted list"
+        ],
+        "details": []
+      }
+    }
   ]
 }

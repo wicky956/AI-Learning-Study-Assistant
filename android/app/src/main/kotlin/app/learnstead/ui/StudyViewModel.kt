@@ -13,6 +13,7 @@ import app.learnstead.core.Planner
 import app.learnstead.core.Rating
 import app.learnstead.core.Readiness
 import app.learnstead.core.SetPage
+import app.learnstead.core.Skill
 import app.learnstead.core.SkillCheck
 import app.learnstead.core.SourcePage
 import app.learnstead.core.StudyPath
@@ -36,6 +37,7 @@ import app.learnstead.data.StudyDay
 import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.Subject
+import app.learnstead.data.SubjectRecord
 import app.learnstead.data.Work
 import app.learnstead.data.WorkKind
 import app.learnstead.data.mistakeTopics
@@ -133,19 +135,19 @@ data class StudyState(
         StudyRules.predictReadiness(readinessHistory + (today to readiness.overall), today, it)
     }
 
-    val seen: List<String> = profile.promptsSeen
+    val record: SubjectRecord = data.recordOf(subject)
 
-    /** The set for the step by step notes in the first session. */
-    val firstNotes: FullSet? = sets.lastOrNull { set -> set.notes.any { it.bullets.isNotEmpty() } }
+    /** From 1 to 5 in this subject. Each badge is one step. */
+    val level: Int = levelWith(record.badges.size)
 
-    /** A set without notes, cards or questions must not stop the student, so its step counts as done. */
-    val stepsDone: Set<FirstStep> = if (sets.isEmpty()) emptySet() else buildSet {
-        add(FirstStep.MATERIAL)
-        if (Guide.NOTES_READ in seen || firstNotes == null) add(FirstStep.NOTES)
-        if (dueCards.isEmpty() || data.sets.any { set -> set.cards.any { it.lastReview != null } }) add(FirstStep.CARDS)
-        if (data.quizResults.isNotEmpty() || sets.all { it.usableQuestions.isEmpty() }) add(FirstStep.QUIZ)
-        if (data.messages.any { it.fromStudent }) add(FirstStep.TUTOR)
-    }
+    /** The first topic that is started and not done yet. */
+    val begun: FullSet? = path.firstNotNullOfOrNull { topic -> sets.firstOrNull { it.set.id == topic.setId && !it.set.covered } }
+
+    /** What the student brought in, without the lessons of the class. */
+    val ownSets: List<FullSet> = sets.filter { full -> !full.set.aiWritten && path.none { it.setId == full.set.id } }
+
+    /** A line under a name: the class, or the reason to learn. */
+    val stageText: String = subject.stage?.label ?: subject.level.label
 
     /** The one free exam should not go to the sample chapter, so only own material counts here. */
     val canMakeExam: Boolean = examsLeft > 0 && exams.isEmpty() && quizResults.isNotEmpty() && Material.hasEnoughForExam(
@@ -174,8 +176,8 @@ data class StudyState(
     }
 }
 
-/** Where the first study set comes from. */
-enum class FirstMaterial { OWN, AI, SAMPLE }
+const val TOP_LEVEL = 5
+fun levelWith(badges: Int) = (badges + 1).coerceAtMost(TOP_LEVEL)
 
 /** Why the upgrade screen is open, so that it can start with what the student needs. */
 enum class UpgradeReason(val text: String) {
@@ -194,7 +196,14 @@ enum class UpgradeReason(val text: String) {
     TWO_WEEKS_BEFORE("Your exam is less than two weeks away."),
 }
 
-data class CardSession(val queue: List<Card>, val total: Int, val remembered: Int = 0, val flipped: Boolean = false) {
+data class CardSession(
+    val queue: List<Card>,
+    val total: Int,
+    val remembered: Int = 0,
+    val flipped: Boolean = false,
+    /** Null for cards from several sets. */
+    val setId: String? = null,
+) {
     val card get() = queue.firstOrNull()
 }
 
@@ -316,41 +325,35 @@ class StudyViewModel(
         if (store.pro.value == null && repository.firstTime(reason.name + subjectId)) upgrade.value = reason
     }
 
-    /** Remembers that the student has seen a tip or finished a first step. */
-    fun markSeen(key: String) = viewModelScope.launch { repository.firstTime(key) }
-
-    /** Upgrade reasons stay, so that asking for the tips again does not bring those back. */
-    fun showGuideAgain() = updateProfile { profile ->
-        val guide = Tip.entries.map { it.key } + Guide.STEPS_CLOSED + Guide.NOTES_READ
-        profile.copy(promptsSeen = profile.promptsSeen - guide.toSet())
-    }
-
-    /** What to open after the welcome steps. */
-    val firstPage = MutableStateFlow<FirstMaterial?>(null)
-
-    fun start(profile: Profile, subject: Subject, first: FirstMaterial) = viewModelScope.launch {
-        firstPage.value = first
+    /** The first subject. The topics are made at once, so that the class can begin. */
+    fun start(profile: Profile, subject: Subject) = viewModelScope.launch {
         repository.createProfile(profile, subject)
-        if (first == FirstMaterial.SAMPLE) repository.addSample() else repository.startDay()
+        repository.startDay()
+        planTopics(subject)
     }
 
-    fun addSample() = viewModelScope.launch { repository.addSample() }
+    /** Someone who knows a little or a lot gets a few questions with the topics, to find the place to begin. */
+    private fun planTopics(subject: Subject) = path.makeTopics("", "", check = subject.skill != Skill.BEGINNER)
+    fun planTopics() { (screen.value as? Screen.Ready)?.let { planTopics(it.study.subject) } }
+
+    fun addSample(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repository.addSample()) }
     fun updateProfile(change: (Profile) -> Profile) = viewModelScope.launch { repository.updateProfile(change) }
     fun updateSubject(change: (Subject) -> Subject) = viewModelScope.launch { repository.updateSubject(change) }
 
-    fun addSubject(name: String, examDate: LocalDate?, dailyMinutes: Int, learner: Learner) = viewModelScope.launch {
-        repository.addSubject(newSubject(name, examDate, dailyMinutes, learner))
+    fun addSubject(subject: Subject) = viewModelScope.launch {
+        repository.addSubject(subject)
+        if ((screen.value as? Screen.Ready)?.study?.pathsLeft != 0) planTopics(subject)
     }
 
-    fun newSubject(name: String, examDate: LocalDate?, dailyMinutes: Int, learner: Learner) = Subject(
-        UUID.randomUUID().toString(), name.trim(), examDate, dailyMinutes, today, repository.clock.instant(),
-        learner.level, learner.skill, learner.aim,
+    fun newSubject(name: String, learner: Learner) = Subject(
+        UUID.randomUUID().toString(), name.trim(), null, DAILY_MINUTES[2], today, repository.clock.instant(),
+        learner.level, learner.skill, learner.aim, stage = learner.stage,
     )
 
     /** A skill that the student sets by hand is checked again with the next answers. */
     fun setLearner(learner: Learner) = updateSubject {
         val check = if (learner.skill == it.skill) it.skillCheck else SkillCheck(learner.skill)
-        it.copy(level = learner.level, aim = learner.aim).with(check)
+        it.copy(level = learner.level, aim = learner.aim, stage = learner.stage).with(check)
     }
 
     fun selectSubject(id: String) = viewModelScope.launch { repository.selectSubject(id) }
@@ -373,8 +376,14 @@ class StudyViewModel(
 
     // Flashcards
 
-    fun startCards(cards: List<Card>) {
-        this.cards.value = CardSession(cards, cards.size)
+    fun startCards(cards: List<Card>, setId: String? = null) {
+        this.cards.value = CardSession(cards, cards.size, setId = setId)
+    }
+
+    /** The cards of one set that are due, or the next ones when none is. */
+    fun startCards(set: FullSet) {
+        val (due, later) = set.cards.sortedBy { it.due }.partition { !it.due.isAfter(repository.clock.instant()) }
+        startCards(due.ifEmpty { later }.take(StudyRules.MAX_SESSION_CARDS), set.set.id)
     }
 
     fun flip() = cards.update { it?.copy(flipped = true) }
@@ -568,12 +577,12 @@ class StudyViewModel(
         }
     }
 
-    fun createSet(title: String, sourceName: String, pages: List<SourcePage>, lecture: Boolean = false) {
+    fun createSet(title: String, sourceName: String, pages: List<SourcePage>, lecture: Boolean = false, topicId: String? = null) {
         if (newSet.value.creating) return
         newSetWork = viewModelScope.launch {
             newSet.update { it.copy(creating = true, error = null) }
             try {
-                val id = repository.createSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT }, lecture)
+                val id = repository.createSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT }, lecture, topicId)
                 if (lecture && newSet.value.lecture == recorder?.audio) recorder?.discard()
                 newSet.value = NewSet(createdId = id)
                 if ((screen.value as? Screen.Ready)?.study?.setsLeft == 0) suggestUpgrade(UpgradeReason.SETS)

@@ -220,5 +220,100 @@
       "sourcePage": 3,
       "supportingQuote": "The quadratic formula solves every quadratic equation"
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "In a quadratic equation, the highest power of x is 2. The numbers a, b and c tell you everything about it, and a is never zero.",
+      "simpler": "It is like a form with three empty boxes. You only have to find what stands in each box.",
+      "drawing": {
+        "shape": "formula",
+        "title": "The standard form",
+        "labels": [
+          "ax^2 + bx + c = 0"
+        ],
+        "items": [
+          "a: goes with x^2",
+          "b: goes with x",
+          "c: stands alone"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 2,
+      "say": "Find two numbers that multiply to c and add to b. For 6 and -5 these are -2 and -3. Each bracket gives one root.",
+      "simpler": "It is a riddle: which two numbers give 6 when you multiply them and -5 when you add them?",
+      "drawing": {
+        "shape": "steps",
+        "title": "x^2 - 5x + 6 = 0",
+        "labels": [],
+        "items": [
+          "Multiply to 6, add to -5",
+          "-2 and -3",
+          "(x - 2)(x - 3) = 0",
+          "x = 2 or x = 3"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 3,
+      "say": "The formula solves every quadratic equation. Put in a, b and c, and work out the part under the root first.",
+      "simpler": "It is like a vending machine: you put in three numbers and get the answers.",
+      "drawing": {
+        "shape": "formula",
+        "title": "Solves every quadratic",
+        "labels": [
+          "x = (-b ± √D) / 2a"
+        ],
+        "items": [
+          "D: b^2 - 4ac",
+          "a, b, c: from the equation"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "The discriminant is the part under the root. It tells you how many real roots there are, before you work them out.",
+      "simpler": "It is like a look at the sky: before you go out, you know what is coming.",
+      "drawing": {
+        "shape": "tree",
+        "title": "D = b^2 - 4ac",
+        "labels": [
+          "discriminant"
+        ],
+        "items": [
+          "positive",
+          "zero",
+          "negative"
+        ],
+        "details": [
+          "two real roots",
+          "one real root",
+          "no real roots"
+        ]
+      }
+    },
+    {
+      "page": 5,
+      "say": "The graph is a curve called a parabola. When a is positive, it opens upwards and has a lowest point. It crosses the x-axis at the real roots.",
+      "simpler": "Throw a ball: its way through the air is a parabola that opens downwards.",
+      "drawing": {
+        "shape": "graph",
+        "title": "y = x^2 - 4x + 3",
+        "labels": [
+          "x",
+          "y"
+        ],
+        "items": [
+          "dip"
+        ],
+        "details": [
+          "turning point (2, -1)"
+        ]
+      }
+    }
   ]
 }

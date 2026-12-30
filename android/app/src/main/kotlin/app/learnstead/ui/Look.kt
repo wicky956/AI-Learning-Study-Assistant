@@ -22,12 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,9 +59,9 @@ import kotlinx.coroutines.delay
 
 /** Each activity has one color and one icon, the same on every screen. White is readable on all of them. */
 enum class Kind(@param:DrawableRes val icon: Int, @param:DrawableRes val art: Int, val bright: Color, val strong: Color, private val pale: Color) {
-    CARDS(R.drawable.ic_cards, R.drawable.art_cards, Color(0xFFF3541A), Color(0xFFB8340A), Color(0xFFFF9A73)),
+    CARDS(R.drawable.ic_cards, R.drawable.art_cards, Color(0xFFC77A0A), Color(0xFF8A5200), Color(0xFFFFC76B)),
     QUIZ(R.drawable.ic_quiz, R.drawable.art_quiz, Color(0xFF1083D4), Color(0xFF0A639F), Color(0xFF7CC7FF)),
-    TUTOR(R.drawable.ic_spark, R.drawable.art_tutor, Color(0xFF0F9D63), Color(0xFF0B7A4B), Color(0xFF5EE0A8)),
+    TUTOR(R.drawable.ic_spark, R.drawable.art_tutor, Color(0xFF15875A), Color(0xFF17604A), Color(0xFF86D9B4)),
     EXAM(R.drawable.ic_timer, R.drawable.art_exam, Color(0xFF6A46FE), Color(0xFF5430D8), Color(0xFFB3A0FF)),
     STREAK(R.drawable.ic_streak, R.drawable.art_flame, Color(0xFFD73986), Color(0xFFB8246C), Color(0xFFFF94C4)),
     ;
@@ -97,18 +95,13 @@ fun PanelHead(title: String, hint: String?, kind: Kind, @DrawableRes art: Int = 
         }
     }
 
-private val heroColor @Composable get() = MaterialTheme.colorScheme.vivid.darker(0.03f)
-private val onHero @Composable get() = MaterialTheme.colorScheme.onTertiary
+private val onHero = ChalkWhite
 
-/** The one strong block of color at the top of a page. */
+/** The board at the top of a page. */
 @Composable
-fun Hero(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    CompositionLocalProvider(LocalContentColor provides onHero) {
-        Column(
-            modifier.fillMaxWidth().rise().slab(heroColor, heroColor.darker(), radius = 28.dp, lip = 5.dp).padding(20.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally, content,
-        )
-    }
+fun Hero(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Board(modifier.fillMaxWidth().rise()) {
+    Column(Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally, content)
+}
 
 /** A stadium around [bounds], from the middle of the bottom straight and against the clock, as on a real running track. */
 private fun lap(bounds: Rect): Path = Path().apply {
@@ -158,15 +151,6 @@ fun Track(progress: () -> Float, modifier: Modifier = Modifier, content: @Compos
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
-}
-
-/** For the welcome screen: the runner keeps doing laps. */
-@Composable
-fun RunningTrack(content: @Composable ColumnScope.() -> Unit) {
-    val lap by rememberInfiniteTransition(label = "lap").animateFloat(
-        0.04f, 1f, infiniteRepeatable(tween(5_000, easing = LinearEasing)), label = "lap",
-    )
-    Track({ lap }, content = content)
 }
 
 /** A thick bar that fills up. */

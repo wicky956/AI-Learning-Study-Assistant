@@ -42,7 +42,7 @@ class Wins {
     fun update(data: StudyData) = update(
         buildMap {
             val level = StudyRules.level(data.profile?.points ?: 0)
-            put("level $level", "You reached level $level")
+            put("level $level", "You have $level stars now")
             data.badges.forEach { put("badge ${it.kind}", "New badge: ${it.kind.title}") }
             // The result page has its own panel for these.
             data.subjectBadges.forEach { put("${it.subjectId} ${it.tier}", null) }

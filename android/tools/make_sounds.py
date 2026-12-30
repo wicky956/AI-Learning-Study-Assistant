@@ -4,6 +4,7 @@ Needs numpy and ffmpeg. Most sounds are samples of SoundBox (Mirli), made with S
 C major and set to a level here. Their terms are the Stability AI Community License: free for people and companies with less than
 1 million US dollars of revenue a year, and an Enterprise License above that.
 The sound of a wrong answer is made here, because it has to be soft and must not sound like an alarm.
+The sounds of the board (chalk, wipe and stamp) are made here too. Without a folder, only the sounds that are made here are written.
 """
 import glob
 import os
@@ -66,6 +67,42 @@ def save(name, x, peak, fade=0.03):
     )
 
 
+def noise(seconds, seed, lowest, highest):
+    """Hiss between two pitches."""
+    return high(low(np.random.default_rng(seed).normal(0, 1, int(seconds * RATE)), highest), lowest)
+
+
+def chalk():
+    """Two short strokes on a board: a dry scratch that sticks and slips, and a tick where the chalk lands."""
+    parts = []
+    for at, seconds, pitch, volume in [(0, 0.075, 2_700, 0.8), (0.085, 0.12, 3_300, 1)]:
+        t = np.arange(int(seconds * RATE)) / RATE
+        grain = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 190 * t + 2 * np.sin(2 * np.pi * 31 * t)))
+        shape = np.minimum(1, t / 0.006) * np.exp(-t / (seconds * 0.6))
+        parts.append((at, volume, noise(seconds, pitch, pitch * 0.6, pitch * 1.5) * low(grain, 2_500) * shape))
+        parts.append((at, volume * 2.2, note(820 if at else 740, 0.03, 0.006, 1.5, 0.0008)))
+    return mix(parts)
+
+
+def wipe():
+    """A felt eraser that goes over the board: soft air that swells and fades twice."""
+    t = np.arange(int(0.46 * RATE)) / RATE
+    swell = np.sin(np.pi * np.minimum(1, t / 0.25)) ** 1.5 * (t < 0.25) + 0.8 * np.sin(np.pi * np.clip((t - 0.2) / 0.26, 0, 1)) ** 1.5
+    return noise(0.46, 5, 260, 1_500) * swell
+
+
+def stamp():
+    """The grade lands on the board: a soft wooden knock with a little ring."""
+    return mix([(0, 1, note(196.0, 0.3, 0.06, 1.6, 0.002)), (0, 0.5, note(523.25, 0.34, 0.12, 0.7, 0.003)), (0, 1.2, noise(0.03, 3, 300, 1_800) * np.linspace(1, 0, int(0.03 * RATE)) ** 2)])
+
+
+save("wrong", mix([(0, 1, note(440.0, 0.3, 0.09, 2.2, 0.01)), (0.11, 0.85, note(329.63, 0.34, 0.11, 2.2, 0.01))]), 0.6)
+save("chalk", chalk(), 0.34)
+save("wipe", wipe(), 0.4, 0.05)
+save("stamp", stamp(), 0.62, 0.1)
+if len(sys.argv) < 2:
+    sys.exit("The other sounds need a checkout of SoundBox.")
+
 marimba = "notif-marimba-triple"
 save("tap", low(sample("ui-tab-switch"), 3_500), 0.35, 0.012)
 save("pop", sample("notif-chat-message-pop"), 0.5, 0.02)
@@ -74,7 +111,6 @@ save("swipe", sample("ui-swipe-tick"), 0.45)
 save("jump", low(sample("powerup-double-jump"), 5_000), 0.4, 0.12)
 save("count", high(low(sample("ui-slider-detent"), 6_000), 150), 0.35)
 save("right", mix([(0, 1, sample("notif-ios-style-ping", speed=2 / 3)[: int(0.62 * RATE)]), (0, 0.3, sample("notif-chat-message-pop"))]), 0.7, 0.4)
-save("wrong", mix([(0, 1, note(440.0, 0.3, 0.09, 2.2, 0.01)), (0.11, 0.85, note(329.63, 0.34, 0.11, 2.2, 0.01))]), 0.6)
 save("ready", sample("powerup-stat-boost-chime"), 0.7, 0.25)
 save("finish", mix([(0, 1, sample(marimba)), (0.55, 0.16, sample("ui-success-chime-warm", speed=0.5)[: int(0.9 * RATE)])]), 0.8, 0.4)
 save("badge", mix([

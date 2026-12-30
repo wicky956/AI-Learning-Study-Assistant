@@ -9,6 +9,7 @@ import app.learnstead.core.Skill
 import app.learnstead.core.SourcePage
 import app.learnstead.core.StudyAim
 import app.learnstead.core.StudyLevel
+import app.learnstead.core.TeachStyle
 import app.learnstead.core.Tier
 import app.learnstead.core.Use
 import app.learnstead.data.BadgeKind
@@ -174,7 +175,7 @@ class StudyRepositoryTest {
     fun firstAnswersDecideTheSkillThatNewMaterialUses() = runBlocking {
         repository.createProfile(profile(), subject().copy(level = StudyLevel.UNIVERSITY))
         val id = repository.createSet("Cells", "Typed notes", pages)
-        assertEquals(Learner(StudyLevel.UNIVERSITY, Skill.INTERMEDIATE, StudyAim.PASS), services.learners.last())
+        assertEquals(Learner(StudyLevel.UNIVERSITY, Skill.INTERMEDIATE, StudyAim.PASS, null, TeachStyle.STUDENT), services.learners.last())
         val questions = data().sets.single().questions
         questions.take(10).forEach { repository.answerQuestion(it.id, it.correctIndex) }
         assertEquals(Outcome(Skill.ADVANCED, Tier.BRONZE), repository.finishQuiz(id, 10, 10))

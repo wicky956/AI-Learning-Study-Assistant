@@ -220,5 +220,107 @@
       "sourcePage": 2,
       "supportingQuote": "Convection in the mantle carries heat from deep inside the Earth towards the surface."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "The Earth has layers like an onion. The crust and the hard top of the mantle are broken into plates that move a few centimetres a year.",
+      "simpler": "Think of an egg with a cracked shell. The pieces of the shell are the plates.",
+      "drawing": {
+        "shape": "parts",
+        "title": "Layers of the Earth",
+        "labels": [
+          "Earth"
+        ],
+        "items": [
+          "inner core",
+          "outer core",
+          "mantle",
+          "crust"
+        ],
+        "details": [
+          "in the middle",
+          "around it",
+          "under the crust",
+          "broken into plates"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "Heat rises in the mantle and moves the plates. Where a plate sinks, its weight pulls the rest behind it. That is slab pull.",
+      "simpler": "When a tablecloth slides off the table, the part that hangs down pulls the rest along.",
+      "drawing": {
+        "shape": "steps",
+        "title": "Slab pull",
+        "labels": [],
+        "items": [
+          "A heavy plate",
+          "It sinks",
+          "It pulls the rest"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 3,
+      "say": "Plates can move apart, towards each other, or past each other. New crust forms where they move apart, and old crust sinks where they meet.",
+      "simpler": "Push two books on a table: apart, together, or side by side.",
+      "drawing": {
+        "shape": "tree",
+        "title": "Plate boundaries",
+        "labels": [
+          "boundaries"
+        ],
+        "items": [
+          "constructive",
+          "destructive",
+          "conservative"
+        ],
+        "details": [
+          "move apart",
+          "move together",
+          "slide past"
+        ]
+      }
+    },
+    {
+      "page": 4,
+      "say": "Stress builds up along a fault until it is suddenly released. It starts at the focus, and the epicentre is right above it on the surface.",
+      "simpler": "Bend a ruler slowly. Nothing happens, and then it snaps.",
+      "drawing": {
+        "shape": "steps",
+        "title": "How the ground shakes",
+        "labels": [],
+        "items": [
+          "Stress builds up",
+          "The fault slips",
+          "Focus, underground",
+          "Epicentre, above it"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 5,
+      "say": "Runny lava flows far and makes gentle slopes. Thick lava traps gas, and then the volcano can explode.",
+      "simpler": "Honey from a warm jar runs flat. Thick dough stays in a heap.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Two volcanoes",
+        "labels": [
+          "Shield",
+          "Composite"
+        ],
+        "items": [
+          "runny lava",
+          "gentle slopes"
+        ],
+        "details": [
+          "thick lava",
+          "steep slopes"
+        ]
+      }
+    }
   ]
 }

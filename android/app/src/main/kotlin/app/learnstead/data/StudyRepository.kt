@@ -271,15 +271,17 @@ class StudyRepository(
     // Study sets
 
     /** Returns the id of the new set. */
-    suspend fun createSet(title: String, sourceName: String, pages: List<SourcePage>, lecture: Boolean = false): String {
+    suspend fun createSet(title: String, sourceName: String, pages: List<SourcePage>, lecture: Boolean = false, topicId: String? = null): String {
         checkLeft(Use.SETS, "You have made all your sets for this month. You can still study them.")
         if (lecture) checkLeft(Use.LECTURES, "You have used your free lecture recording. Pro includes them.")
         val subject = openSubject() ?: error("No subject yet")
-        val content = services.makeSet(title.ifBlank { sourceName }, pages, subject.learner)
+        val content = services.makeSet(title.ifBlank { sourceName }, pages, learner(subject))
         if (content.cards.isEmpty() && content.questions.isEmpty()) {
             throw StudyException("There wasn't enough in these pages to make cards or questions. Try more pages.")
         }
         val id = save(subject.id, content, title.ifBlank { content.title }.ifBlank { "Study set" }, sourceName, sample = false)
+        // Pages of the student's own book can take the place of the AI's lesson.
+        topicId?.let { wanted -> dao.pathTopics(subject.id).firstOrNull { it.id == wanted } }?.let { dao.savePathTopics(listOf(it.copy(setId = id))) }
         countUse(Use.SETS)
         if (lecture) countUse(Use.LECTURES)
         startDay()
@@ -304,7 +306,8 @@ class StudyRepository(
         val now = clock.instant()
         db.withTransaction {
             dao.insertSet(StudySet(id, subjectId, title, sourceName, now, sample = sample, aiWritten = aiWritten))
-            dao.insertPages(content.pages.map { Page(id, it.pageNumber, it.text) })
+            dao.insertPages(content.pages.map { Page(id, it.pageNumber, it.text, content.board(it.pageNumber)) })
+            dao.insertWords(content.words.mapIndexed { i, w -> Word("$id-w$i", id, i, w.word, w.meaning, w.sourcePage) })
             dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$id-n$i", id, i, n.heading, n.bullets, n.sourcePage) })
             dao.insertCards(content.cards.mapIndexed { i, c -> Card("$id-c$i", id, i, c.front, c.back, c.sourcePage, due = now) })
             dao.insertQuestions(
@@ -319,31 +322,37 @@ class StudyRepository(
 
     // AI Study Path
 
-    private fun course(subject: Subject) = Course(subject.name, subject.examBoard, subject.learner)
+    /** The class comes from the subject, and the way to explain from the profile. */
+    private suspend fun learner(subject: Subject) = subject.learner.copy(style = dao.profile()?.teachStyle)
+
+    private suspend fun course(subject: Subject) = Course(subject.name, subject.examBoard, learner(subject))
 
     /**
      * Makes the list of topics for the open subject. An older list goes, but every lesson
      * stays: it moves to the new topic with the same name, or keeps its own place at the start.
      */
-    suspend fun makePath(examBoard: String, syllabus: String) {
+    /** With [check] it returns a few questions that find the place to begin. Their topics are positions in the new path. */
+    suspend fun makePath(examBoard: String, syllabus: String, check: Boolean = false): List<StartQuestion> {
         checkLeft(Use.PATHS, "You have used all your topic lists. You can still change the list you have.")
         updateSubject { it.copy(examBoard = examBoard) }
         val subject = openSubject() ?: error("No subject yet")
-        val topics = services.makeTopics(course(subject), syllabus)
+        val (topics, questions) = services.makeTopics(course(subject), syllabus, check)
         if (topics.isEmpty()) throw StudyException("The AI couldn't make topics for this subject. Check its name and try again.")
-        db.withTransaction {
+        val shift = db.withTransaction {
             val sets = dao.sets().map { it.set.id }.toSet()
             val begun = dao.pathTopics(subject.id).filter { it.setId in sets }.toMutableList()
             val new = topics.map { topic ->
                 val same = begun.firstOrNull { PassageSearch.sameTopic(it.title, topic.title) }?.also { begun -= it }
-                PathTopic(UUID.randomUUID().toString(), subject.id, 0, topic.title, topic.summary, same?.setId)
+                PathTopic(UUID.randomUUID().toString(), subject.id, 0, topic.title, topic.summary, same?.setId, short = topic.short)
             }
             dao.deletePath(subject.id)
             dao.savePathTopics((begun + new).mapIndexed { i, topic -> topic.copy(position = i) })
             dao.saveSubject((dao.subject(subject.id) ?: subject).copy(startTestDone = false, topicsMatched = syllabus.isNotBlank()))
             countUse(Use.PATHS)
+            begun.size
         }
         startDay()
+        return questions.map { it.copy(topic = it.topic + shift) }
     }
 
     suspend fun addPathTopic(title: String) {
@@ -427,7 +436,9 @@ class StudyRepository(
         val key = UUID.randomUUID().toString()
         val now = clock.instant()
         db.withTransaction {
-            dao.insertPages(content.pages.map { Page(full.set.id, it.pageNumber + shift, it.text) })
+            dao.insertPages(content.pages.map { Page(full.set.id, it.pageNumber + shift, it.text, content.board(it.pageNumber)) })
+            val words = full.words.maxOfOrNull { it.position + 1 } ?: 0
+            dao.insertWords(content.words.mapIndexed { i, w -> Word("$key-w$i", full.set.id, words + i, w.word, w.meaning, w.sourcePage + shift) })
             val notes = full.notes.maxOfOrNull { it.position + 1 } ?: 0
             dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$key-n$i", full.set.id, notes + i, n.heading, n.bullets, n.sourcePage + shift) })
             val cards = full.cards.maxOfOrNull { it.position + 1 } ?: 0
@@ -567,7 +578,7 @@ class StudyRepository(
         }
         // Several sets can have a page 1, so the pages get new numbers for the request.
         val numbered = Material.examPages(pages).mapIndexed { i, page -> i + 1 to page }.toMap()
-        val questions = services.makeExam(subject.name, numbered.map { (number, page) -> SourcePage(number, page.page.text) }, subject.learner)
+        val questions = services.makeExam(subject.name, numbered.map { (number, page) -> SourcePage(number, page.page.text) }, learner(subject))
         if (questions.size < MIN_EXAM_QUESTIONS) {
             throw StudyException("There is too little material for a practice exam. Add more to this subject.")
         }
@@ -637,7 +648,7 @@ class StudyRepository(
      * For [TutorMode.MISTAKES] a button writes it and [topic] says which mistakes to explain.
      * The other modes ask about the last answer, so the search also uses the last real question.
      */
-    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean, topic: MistakeTopic? = null) {
+    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean, topic: MistakeTopic? = null, here: Page? = null) {
         val subject = openSubject() ?: return
         val before = dao.messages().filter { it.subjectId == subject.id && !it.safety && !it.reported }
         val question = Message(subjectId = subject.id, fromStudent = true, text = text)
@@ -660,7 +671,9 @@ class StudyRepository(
             val current = pages.filter { "${it.page.pageNumber}:${it.setId}" in last }.take(1)
                 .map { PassageSearch.cut("$asked ${before.last { m -> !m.fromStudent }.text}", it) }
             val found = PassageSearch.find(asked, pages)
-            (found.take(PassageSearch.MAX_PASSAGES - 1) + current + found.drop(PassageSearch.MAX_PASSAGES - 1))
+            val open = pages.filter { it.setId == here?.setId && it.page.pageNumber == here.number }.map { PassageSearch.cut(asked, it) }
+            // The page that the student is looking at comes first.
+            (open + found.take(PassageSearch.MAX_PASSAGES - 1) + current + found.drop(PassageSearch.MAX_PASSAGES - 1))
                 .distinctBy { it.page.pageNumber }.take(PassageSearch.MAX_PASSAGES)
         }.ifEmpty { pages.distinctBy { it.page.pageNumber }.take(1) }
         if (passages.isEmpty()) throw StudyException("Add some study material first. The tutor explains your own pages.")
@@ -675,7 +688,7 @@ class StudyRepository(
         try {
             val reply = services.askTutor(
                 TutorQuestion(
-                    subject.name, subject.learner, mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES),
+                    subject.name, learner(subject), mode, deep && isPro(), (before + question).takeLast(MAX_TUTOR_MESSAGES),
                     passages.map { it.page }, mistakes.take(MAX_TUTOR_MISTAKES).map { it.toMistake() },
                 ),
             )
@@ -721,7 +734,7 @@ class StudyRepository(
     suspend fun solve(question: String, photo: String?): String {
         checkLeft(Use.SOLVES, "You have used all your solved questions for this month.")
         val subject = openSubject() ?: error("No subject yet")
-        val solution = services.solve(subject.name, subject.learner, question, photo)
+        val solution = services.solve(subject.name, learner(subject), question, photo)
         if (solution.steps.isEmpty()) throw StudyException("The question couldn't be solved. Try again.")
         val id = keep(subject, WorkKind.SOLUTION, solution.question.ifBlank { question }, solution.toJson())
         countUse(Use.SOLVES)
@@ -731,7 +744,7 @@ class StudyRepository(
     suspend fun makeWrittenTest(setId: String): String {
         checkLeft(Use.PAPERS, "You have used all your written tests for this month.")
         val (subject, title, pages) = materialOf(setId)
-        val questions = services.makeWrittenTest(title, pages, subject.learner)
+        val questions = services.makeWrittenTest(title, pages, learner(subject))
         if (questions.isEmpty()) throw StudyException("There is too little material for a written test. Try another set.")
         val id = keep(subject, WorkKind.WRITTEN_TEST, title, WrittenTest(questions, questions.map { "" }).toJson(), setId)
         countUse(Use.PAPERS)
@@ -751,7 +764,7 @@ class StudyRepository(
         if (test.grading != null) return
         val (subject, _, all) = materialOf(work.setId)
         val pages = all.filter { page -> test.questions.any { it.sourcePage == page.pageNumber } }.ifEmpty { all.take(1) }
-        val grading = services.gradeTest(subject.name, subject.learner, test, pages)
+        val grading = services.gradeTest(subject.name, learner(subject), test, pages)
         if (grading.answers.size != test.questions.size) throw StudyException("The test couldn't be graded. Try again.")
         db.withTransaction {
             dao.saveWork(work.copy(content = test.copy(grading = grading).toJson().toString()))
@@ -762,7 +775,7 @@ class StudyRepository(
     suspend fun gradePaper(task: String, text: String, photos: List<String>): String {
         checkLeft(Use.PAPERS, "You have used all your graded papers for this month.")
         val subject = openSubject() ?: error("No subject yet")
-        val grading = services.gradePaper(subject.name, subject.learner, task, text, photos)
+        val grading = services.gradePaper(subject.name, learner(subject), task, text, photos)
         if (grading.answers.isEmpty()) throw StudyException("We couldn't find any answers in this paper.")
         val id = keep(subject, WorkKind.PAPER, task.ifBlank { "My paper" }, grading.toJson())
         countUse(Use.PAPERS)
@@ -772,7 +785,7 @@ class StudyRepository(
     suspend fun makePodcast(setId: String): String {
         checkLeft(Use.PODCASTS, "You have used your podcasts.")
         val (subject, title, pages) = materialOf(setId)
-        val podcast = services.makePodcast(title, pages, subject.learner)
+        val podcast = services.makePodcast(title, pages, learner(subject))
         if (podcast.lines.isEmpty()) throw StudyException("There is too little material for a podcast. Try another set.")
         val id = keep(subject, WorkKind.PODCAST, title, podcast.toJson(), setId)
         countUse(Use.PODCASTS)
@@ -817,6 +830,9 @@ class StudyRepository(
                 .put("source", full.set.sourceName)
                 .put("notes", JSONArray(full.notes.sortedBy { it.position }.map {
                     JSONObject().put("heading", it.heading).put("bullets", JSONArray(it.bullets)).put("page", it.sourcePage)
+                }))
+                .put("words", JSONArray(full.words.sortedBy { it.position }.map {
+                    JSONObject().put("word", it.word).put("meaning", it.meaning).put("page", it.sourcePage)
                 }))
                 .put("cards", JSONArray(full.cards.sortedBy { it.position }.map {
                     JSONObject().put("front", it.front).put("back", it.back).put("page", it.sourcePage).put("due", it.due.toString())

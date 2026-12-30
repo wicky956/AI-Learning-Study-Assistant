@@ -9,6 +9,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -20,47 +23,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.learnstead.R
+import app.learnstead.core.TeachStyle
 
 private val Light = lightColorScheme(
-    background = Color(0xFFFBF7F2),
-    onBackground = Color(0xFF16181D),
-    surface = Color(0xFFFBF7F2),
-    onSurface = Color(0xFF16181D),
-    surfaceVariant = Color(0xFFF0E9E0),
-    onSurfaceVariant = Color(0xFF575B65),
+    background = Color(0xFFF4F8F5),
+    onBackground = Color(0xFF17261F),
+    surface = Color(0xFFF4F8F5),
+    onSurface = Color(0xFF17261F),
+    surfaceVariant = Color(0xFFDDEEE5),
+    onSurfaceVariant = Color(0xFF53645C),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
     surfaceContainer = Color.White,
     surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = Color(0xFFF0E9E0),
-    outline = Color(0xFF8E919A),
-    outlineVariant = Color(0xFFECE4DA),
-    error = Color(0xFFB91C1C),
+    surfaceContainerHighest = Color(0xFFDDEEE5),
+    outline = Color(0xFF7F8F87),
+    outlineVariant = Color(0xFFDCE5DF),
+    error = Color(0xFFB3352B),
 )
 
 private val Dark = darkColorScheme(
-    background = Color(0xFF0F0F0F),
-    onBackground = Color(0xFFF1F1F3),
-    surface = Color(0xFF0F0F0F),
-    onSurface = Color(0xFFF1F1F3),
-    surfaceVariant = Color(0xFF2E2D2C),
-    onSurfaceVariant = Color(0xFFB5B2AE),
-    surfaceContainerLowest = Color(0xFF1C1C1C),
-    surfaceContainerLow = Color(0xFF1C1C1C),
-    surfaceContainer = Color(0xFF1C1C1C),
-    surfaceContainerHigh = Color(0xFF242424),
-    surfaceContainerHighest = Color(0xFF2E2D2C),
-    outline = Color(0xFF7D7A76),
-    outlineVariant = Color(0xFF353433),
+    background = Color(0xFF0E1512),
+    onBackground = Color(0xFFEDF4F0),
+    surface = Color(0xFF0E1512),
+    onSurface = Color(0xFFEDF4F0),
+    surfaceVariant = Color(0xFF26332D),
+    onSurfaceVariant = Color(0xFFA9B8B0),
+    surfaceContainerLowest = Color(0xFF19221E),
+    surfaceContainerLow = Color(0xFF19221E),
+    surfaceContainer = Color(0xFF19221E),
+    surfaceContainerHigh = Color(0xFF202B26),
+    surfaceContainerHighest = Color(0xFF26332D),
+    outline = Color(0xFF75857D),
+    outlineVariant = Color(0xFF2D3A34),
+    error = Color(0xFFFF9C92),
 )
 
 /** Right and wrong are also told apart by words, never by colour alone. */
 val rightColor @Composable get() = if (isSystemInDarkTheme()) Color(0xFF6EE7B7) else Color(0xFF047857)
 
-/** Lexend was drawn to make reading easier. It carries titles, buttons and labels, and longer text stays in the phone's font. */
+/** Lexend was drawn to make reading easier. */
 @OptIn(ExperimentalTextApi::class)
-private val Lexend = FontFamily(
-    listOf(FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+internal val Lexend = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
         Font(R.font.lexend, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
     },
 )
@@ -70,18 +75,22 @@ private val Type = Typography().run {
     copy(
         displayMedium = displayMedium.lexend(), headlineMedium = headlineMedium.lexend(), headlineSmall = headlineSmall.lexend(),
         titleLarge = titleLarge.lexend(), titleMedium = titleMedium.lexend(), titleSmall = titleSmall.lexend(),
-        labelLarge = labelLarge.lexend(), labelMedium = labelMedium.lexend(),
+        labelLarge = labelLarge.lexend(), labelMedium = labelMedium.lexend(), labelSmall = labelSmall.lexend(),
+        bodyLarge = bodyLarge.lexend(), bodyMedium = bodyMedium.lexend(), bodySmall = bodySmall.lexend(),
     )
 }
 
-private val RoundShapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp))
+private val RoundShapes = Shapes(small = RoundedCornerShape(11.dp), medium = RoundedCornerShape(14.dp), large = RoundedCornerShape(18.dp))
 
-/** Colors that open with levels. They change the look only, never what the student can do. */
+/** The yellow of every main button, as if it was marked with chalk. */
+private val Yellow = Color(0xFFFFC928)
+
+/** Boards that open with points. They change the look only, never what the student can do. */
 enum class AppColor(
     val title: String,
     val level: Int,
-    /** Behind white text, on buttons and at the top of pages. */
-    val vivid: Long,
+    /** The face of the board. Chalk is readable on all of them. */
+    val board: Long,
     /** Text and lines on a light page. */
     private val strong: Long,
     /** Text and lines on a dark page. */
@@ -89,39 +98,69 @@ enum class AppColor(
     private val soft: Long,
     private val deep: Long,
 ) {
-    ORANGE("Orange", 1, 0xFFF3541A, 0xFFC2380A, 0xFFFF8F63, 0xFFFFE3D6, 0xFF5C2310),
-    GREEN("Green", 2, 0xFF0F9D63, 0xFF0B7A4B, 0xFF5EE0A8, 0xFFD3F5E5, 0xFF0B4A30),
-    PURPLE("Purple", 3, 0xFF6A46FE, 0xFF5430D8, 0xFFB3A0FF, 0xFFE8E2FF, 0xFF35228A),
-    BLUE("Blue", 4, 0xFF1753D7, 0xFF1753D7, 0xFF93B4FD, 0xFFDBE6FE, 0xFF173A85),
-    PINK("Pink", 5, 0xFFD73986, 0xFFB8246C, 0xFFFF94C4, 0xFFFFE0EF, 0xFF6E1845),
+    GREEN("Green board", 1, 0xFF1F5143, 0xFF17604A, 0xFF86D9B4, 0xFFDDEEE5, 0xFF1D3D32),
+    BLUE("Blue board", 2, 0xFF1F3F63, 0xFF1D5490, 0xFF9CC4F5, 0xFFDFEAF7, 0xFF1E3450),
+    PURPLE("Purple board", 3, 0xFF3B2F5E, 0xFF584299, 0xFFC3B4F2, 0xFFE9E4F6, 0xFF33294F),
+    PINK("Plum board", 4, 0xFF5B2A44, 0xFF8E3565, 0xFFF0AECB, 0xFFF6E3EC, 0xFF4A2438),
+    BLACK("Slate board", 5, 0xFF1F2C33, 0xFF33505E, 0xFFA9C6D3, 0xFFE0E9ED, 0xFF26363F),
     ;
 
     fun scheme(dark: Boolean): ColorScheme = if (dark) {
         Dark.copy(
-            primary = Color(pale), onPrimary = Color(0xFF1A0D08),
+            primary = Color(pale), onPrimary = Color(0xFF0E1512),
             primaryContainer = Color(deep), onPrimaryContainer = Color(soft),
             secondaryContainer = Color(deep), onSecondaryContainer = Color(soft),
-            tertiary = Color(vivid), onTertiary = Color.White,
+            tertiary = Yellow, onTertiary = ButtonInk,
         )
     } else {
         Light.copy(
             primary = Color(strong), onPrimary = Color.White,
             primaryContainer = Color(soft), onPrimaryContainer = Color(deep),
             secondaryContainer = Color(soft), onSecondaryContainer = Color(deep),
-            tertiary = Color(vivid), onTertiary = Color.White,
+            tertiary = Yellow, onTertiary = ButtonInk,
         )
     }
 
     companion object {
-        fun of(name: String) = entries.firstOrNull { it.name == name } ?: ORANGE
+        /** Null when the student chose none, and then the board of the way to teach is used. */
+        fun of(name: String) = entries.firstOrNull { it.name == name }
     }
 }
 
-/** The strong color of the app, always with white on it. */
+private val ButtonInk = Color(0xFF17261F)
+
+private val Chalk = FontFamily(Font(R.font.patrick_hand))
+
+/** How the class looks for one way to teach. The layout is the same for all of them. */
+@Immutable
+class ClassLook(
+    val style: TeachStyle,
+    val board: Color,
+    /** The wood around the board, or null for a plain one. */
+    val wood: Color?,
+    val font: FontFamily,
+    /** The chalk font is smaller than it says, so other fonts are made smaller. */
+    val type: Float,
+    /** How large Pace is. With 0 there is no picture of Pace. */
+    val pace: Float,
+)
+
+/** The three looks: a school board, a plain board, and a dark one for adults. */
+fun lookOf(style: TeachStyle, color: AppColor?): ClassLook = when (style) {
+    TeachStyle.YOUNG -> ClassLook(style, Color((color ?: AppColor.GREEN).board), Color(0xFFE3B071), Chalk, 1f, 1f)
+    TeachStyle.STUDENT -> ClassLook(style, if (color == null) Color(0xFF1B4A3E) else Color(color.board), null, Lexend, 0.8f, 0.7f)
+    TeachStyle.ADULT -> ClassLook(style, Color((color ?: AppColor.BLACK).board), null, Lexend, 0.8f, 0f)
+}
+
+val LocalLook = staticCompositionLocalOf { lookOf(TeachStyle.YOUNG, null) }
+
+/** The color of the main buttons. */
 val ColorScheme.vivid get() = tertiary
 
 @Composable
-fun LearnsteadTheme(color: AppColor = AppColor.ORANGE, content: @Composable () -> Unit) {
+fun LearnsteadTheme(style: TeachStyle = TeachStyle.YOUNG, color: AppColor? = null, content: @Composable () -> Unit) {
     PacePart.use(LocalContext.current)
-    MaterialTheme(color.scheme(isSystemInDarkTheme()), shapes = RoundShapes, typography = Type, content = content)
+    CompositionLocalProvider(LocalLook provides lookOf(style, color)) {
+        MaterialTheme((color ?: AppColor.GREEN).scheme(isSystemInDarkTheme()), shapes = RoundShapes, typography = Type, content = content)
+    }
 }

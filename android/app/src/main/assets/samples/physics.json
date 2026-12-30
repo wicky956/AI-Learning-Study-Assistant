@@ -220,5 +220,109 @@
       "sourcePage": 2,
       "supportingQuote": "A cyclist slows down after they stop pedalling because friction and air resistance act against the motion."
     }
+  ],
+  "boards": [
+    {
+      "page": 1,
+      "say": "A force is a push or a pull, with a size and a direction. Two equal forces in opposite directions add up to zero.",
+      "simpler": "In a tug of war with two equal teams, the rope stays where it is.",
+      "drawing": {
+        "shape": "compare",
+        "title": "What a force has",
+        "labels": [
+          "Size",
+          "Direction"
+        ],
+        "items": [
+          "how strong",
+          "in newtons (N)"
+        ],
+        "details": [
+          "where it pushes",
+          "drawn as an arrow"
+        ]
+      }
+    },
+    {
+      "page": 2,
+      "say": "Without a resultant force, a thing at rest stays at rest, and a moving thing keeps its velocity. A bike slows down only because of friction and air.",
+      "simpler": "A puck on ice slides on and on, because almost nothing stops it.",
+      "drawing": {
+        "shape": "compare",
+        "title": "No resultant force",
+        "labels": [
+          "At rest",
+          "Moving"
+        ],
+        "items": [
+          "stays at rest",
+          "a book on a table"
+        ],
+        "details": [
+          "keeps its velocity",
+          "a puck on ice"
+        ]
+      }
+    },
+    {
+      "page": 3,
+      "say": "A larger force gives more acceleration, and a larger mass gives less. With 10 N on 2 kg you get 5 m/s^2.",
+      "simpler": "An empty shopping cart moves off fast. A full one needs a harder push.",
+      "drawing": {
+        "shape": "formula",
+        "title": "Newton's second law",
+        "labels": [
+          "F = m x a"
+        ],
+        "items": [
+          "F: force in N",
+          "m: mass in kg",
+          "a: acceleration in m/s^2"
+        ],
+        "details": []
+      }
+    },
+    {
+      "page": 4,
+      "say": "When you push something, it pushes back just as strongly. The two forces act on different things, so they don't cancel out.",
+      "simpler": "Push a wall while you stand on a skateboard, and you roll backwards.",
+      "drawing": {
+        "shape": "compare",
+        "title": "A rocket",
+        "labels": [
+          "Action",
+          "Reaction"
+        ],
+        "items": [
+          "rocket pushes gas",
+          "downwards"
+        ],
+        "details": [
+          "gas pushes rocket",
+          "upwards"
+        ]
+      }
+    },
+    {
+      "page": 5,
+      "say": "Mass is how much matter there is, and it is the same everywhere. Weight is the pull of gravity, so it is smaller on the Moon.",
+      "simpler": "You are the same person on the Moon, but the scales would show much less.",
+      "drawing": {
+        "shape": "compare",
+        "title": "Mass and weight",
+        "labels": [
+          "Mass",
+          "Weight"
+        ],
+        "items": [
+          "matter, in kg",
+          "same on the Moon"
+        ],
+        "details": [
+          "a force, in N",
+          "less on the Moon"
+        ]
+      }
+    }
   ]
 }

@@ -1,14 +1,9 @@
 package app.learnstead.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,19 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import app.learnstead.core.Learner
-import java.time.LocalDate
 
 @Composable
-fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (UpgradeReason) -> Unit, onRecord: (String) -> Unit, onBack: () -> Unit) =
+fun SubjectsScreen(state: StudyState, model: StudyViewModel, onAdd: () -> Unit, onUpgrade: (UpgradeReason) -> Unit, onRecord: (String) -> Unit, onBack: () -> Unit) =
     SubPage("Subjects", onBack) {
         var delete by rememberSaveable { mutableStateOf<String?>(null) }
-        var adding by rememberSaveable { mutableStateOf(false) }
         val subjects = state.data.subjects
 
         subjects.forEach { subject ->
@@ -44,14 +32,8 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (Upgrade
             }
         }
 
-        if (!adding) {
-            MainButton("Add a subject") { if (state.isPro) adding = true else onUpgrade(UpgradeReason.SUBJECT) }
-        } else {
-            NewSubject(state) { name, date, learner ->
-                model.addSubject(name, date, state.subject.dailyMinutes, learner)
-                onBack()
-            }
-        }
+        MainButton("Add a subject") { if (state.isPro) onAdd() else onUpgrade(UpgradeReason.SUBJECT) }
+        if (!state.isPro) Hint("The free version has one subject.")
 
         subjects.firstOrNull { it.id == delete }?.let { subject ->
             ConfirmDialog(
@@ -63,19 +45,3 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (Upgrade
         }
     }
 
-@Composable
-private fun NewSubject(state: StudyState, onAdd: (String, LocalDate?, Learner) -> Unit) = Panel {
-    var name by rememberSaveable { mutableStateOf("") }
-    var date by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    var pick by rememberSaveable { mutableStateOf(false) }
-    // The level is mostly the same for all subjects of a student, but the skill is not.
-    var learner by rememberSaveable(stateSaver = LearnerSaver) {
-        mutableStateOf(FirstLearner.copy(level = state.subject.level, aim = state.subject.aim))
-    }
-    PanelTitle("New subject")
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Subject name") }, singleLine = true)
-    LearnerForm(learner, "A good guess is enough. Your first quiz will correct it.") { learner = it }
-    SecondButton(date?.let { "Exam on ${it.pretty()}" } ?: "Choose exam date") { pick = true }
-    MainButton("Save subject", enabled = name.isNotBlank()) { onAdd(name, date, learner) }
-    if (pick) ExamDateDialog(date, state.today, { date = it }) { pick = false }
-}

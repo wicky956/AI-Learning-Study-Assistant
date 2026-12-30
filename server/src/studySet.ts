@@ -1,3 +1,5 @@
+import { type Board, usableDrawing } from './board.ts';
+
 export interface Page {
   pageNumber: number;
   text: string;
@@ -33,7 +35,16 @@ export interface WrittenQuestion {
   supportingQuote: string;
 }
 
+/** A term of the subject with what it means. */
+export interface Word {
+  word: string;
+  meaning: string;
+  sourcePage: number;
+  supportingQuote: string;
+}
+
 export interface StudyMaterial {
+  words: Word[];
   notes: Note[];
   flashcards: Flashcard[];
   quizQuestions: QuizQuestion[];
@@ -57,12 +68,21 @@ export function keepSupported(material: StudyMaterial, pages: Page[]): StudyMate
   const known = new Set(pages.map((page) => page.pageNumber));
   const supported = quoteCheck(pages);
   return {
+    words: (material.words ?? []).filter((one) => one.word.trim() && one.meaning.trim() && supported(one)),
     notes: material.notes.filter((note) => note.bullets.length > 0 && known.has(note.sourcePage)),
     flashcards: material.flashcards.filter((card) => card.front.trim() && card.back.trim() && supported(card)),
     quizQuestions: material.quizQuestions.filter(
       (question) => hasValidChoices(question) && supported(question),
     ),
   };
+}
+
+/** Keeps one board for each page, without drawings that the app could not draw. */
+export function keepBoards(boards: Board[], pages: Page[]): Board[] {
+  const open = new Set(pages.map((page) => page.pageNumber));
+  return boards
+    .filter((board) => board.say.trim() && open.delete(board.page))
+    .map((board) => ({ page: board.page, say: board.say.trim(), simpler: board.simpler.trim(), drawing: usableDrawing(board.drawing) }));
 }
 
 function words(text: string): string {

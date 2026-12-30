@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.core.DayPhase
-import app.learnstead.core.Learner
 import app.learnstead.data.FullExam
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,13 +39,14 @@ fun PlanScreen(
     state: StudyState,
     onDate: (LocalDate?) -> Unit,
     onMinutes: (Int) -> Unit,
-    onLearner: (Learner) -> Unit,
     onRecord: () -> Unit,
     onNewExam: () -> Unit,
     onOpenExam: (FullExam) -> Unit,
     onUpgrade: () -> Unit,
+    onRecordExam: (result: String, next: LocalDate?) -> Unit,
+    onTeaching: () -> Unit,
     onBack: () -> Unit,
-) = SubPage("Your plan", onBack) {
+) = SubPage("My exam and plan", onBack) {
     val goal = state.subject
     var pick by rememberSaveable { mutableStateOf(false) }
     var allDays by rememberSaveable { mutableStateOf(false) }
@@ -55,6 +59,7 @@ fun PlanScreen(
         }
     }
 
+    if (state.daysLeft != null && state.daysLeft <= 0) ExamPanel(state, onRecordExam)
     Panel {
         PanelHead(
             goal.name, goal.examDate?.let { "Exam on ${it.pretty()}" } ?: "Studying without an exam date", Kind.QUIZ, R.drawable.art_calendar,
@@ -67,13 +72,16 @@ fun PlanScreen(
         MinutesPicker(goal.dailyMinutes, onMinutes)
     }
 
-    if (state.sets.isNotEmpty()) TipCard(Tip.READINESS)
     RecordPanel(state.data.recordOf(goal), onRecord)
 
-    Panel {
-        PanelHead("Made for you", "New sets, practice exams and the tutor use this.", Kind.CARDS, R.drawable.art_medal)
-        LearnerForm(goal.learner, "It changes by itself when your answers show more or less skill.", onLearner)
+    if (state.plan.extraMinutesNeededPerDay > 0) {
+        val needed = goal.dailyMinutes + state.plan.extraMinutesNeededPerDay
+        Panel {
+            PanelHead("Your topics need more time", "To cover everything before the exam, you need about $needed minutes a day. Your limit is ${goal.dailyMinutes}.", Kind.QUIZ, R.drawable.art_clock)
+            SecondButton("Change to $needed minutes") { onMinutes(needed) }
+        }
     }
+    WayList(listOf(Way(R.drawable.art_person, "How Pace teaches me", "${state.stageText}, ${goal.learner.skill.label.lowercase()}, ${goal.learner.aim.label.lowercase()}", onClick = onTeaching)))
 
     Panel {
         PanelHead("Readiness: ${state.readiness.overall}%", null, Kind.TUTOR, R.drawable.art_target)
@@ -191,4 +199,33 @@ fun Score(label: String, percent: Int, kind: Kind = Kind.TUTOR) = Column(vertica
         Text("$percent%", style = MaterialTheme.typography.labelLarge, color = kind.text)
     }
     Bar(percent / 100f, kind.bright)
+}
+
+@Composable
+private fun ExamPanel(state: StudyState, onRecordExam: (String, LocalDate?) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Panel {
+        PanelTitle(if (state.daysLeft == 0L) "Good luck today!" else "How did the exam go?")
+        Hint("After the exam, save your result and set the next date.")
+        MainButton("Record result") { open = true }
+    }
+    if (!open) return
+    var result by rememberSaveable { mutableStateOf("") }
+    var next by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var pick by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Exam result") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(result, { result = it }, label = { Text("Score or grade") }, singleLine = true)
+                SecondButton(next?.let { "Next exam: ${it.pretty()}" } ?: "Add next exam date") { pick = true }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = result.isNotBlank(), onClick = { onRecordExam(result.trim(), next); open = false }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+    )
+    if (pick) ExamDateDialog(next, state.today, { next = it }) { pick = false }
 }

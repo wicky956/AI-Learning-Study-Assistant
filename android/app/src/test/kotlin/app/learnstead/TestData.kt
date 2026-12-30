@@ -26,6 +26,7 @@ import app.learnstead.data.StudyServices
 import app.learnstead.data.StudySetContent
 import app.learnstead.data.Subject
 import app.learnstead.data.TopicDraft
+import app.learnstead.data.TopicList
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
 import app.learnstead.lecture.Heard
@@ -85,7 +86,9 @@ class FakeServices : StudyServices {
     }
 
     val lessons = mutableListOf<LessonRequest>()
-    override suspend fun makeTopics(course: Course, syllabus: String) = (syllabus.lines().filter { it.isNotBlank() }).map { TopicDraft(it, "About $it") }
+    override suspend fun makeTopics(course: Course, syllabus: String, check: Boolean) = syllabus.lines().filter { it.isNotBlank() }.map { TopicDraft(it, "About $it") }.let { topics ->
+        TopicList(topics, if (check) makeStartTest(course, topics.map { it.title }) else emptyList())
+    }
     override suspend fun makeStartTest(course: Course, topics: List<String>) =
         topics.indices.map { StartQuestion(it, "Know ${topics[it]}?", listOf("a", "b", "c", "d"), 0, "a") }
     override suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent {

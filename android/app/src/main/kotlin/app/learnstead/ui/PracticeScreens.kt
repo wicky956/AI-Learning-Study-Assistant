@@ -7,7 +7,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInCubic
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -20,36 +19,30 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,120 +62,116 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.learnstead.ads.Ads
 import app.learnstead.core.CardLevel
 import app.learnstead.core.Rating
-import app.learnstead.core.StudyRules
 import app.learnstead.data.Card
 import app.learnstead.data.FullSet
 import app.learnstead.data.Question
 import app.learnstead.data.StudyRepository
+import app.learnstead.data.lessonOf
 import app.learnstead.sound.Sound
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The cards of the whole subject that are due today. */
 @Composable
-fun CardsScreen(
+fun CardsScreen(session: CardSession?, sets: List<FullSet>, onFlip: () -> Unit, onRate: (Rating) -> Unit, onQuiz: (() -> Unit)?, ads: Ads?, onBack: () -> Unit) =
+    FixedPage("Cards", onBack, { if (session?.card != null) Counter(session.remembered + 1, session.total) }) { CardsPane(session, sets, onFlip, onRate, onQuiz, null, ads, onBack) }
+
+/** A question on the board. It turns over to the answer, and then the student says how it was. */
+@Composable
+fun ColumnScope.CardsPane(
     session: CardSession?,
     sets: List<FullSet>,
     onFlip: () -> Unit,
     onRate: (Rating) -> Unit,
     onQuiz: (() -> Unit)?,
+    onAgain: (() -> Unit)?,
     ads: Ads?,
-    onBack: () -> Unit,
-) = SubPage(
-    "Flashcards", onBack,
-    actions = { if (session?.card != null) Counter(session.remembered + 1, session.total) },
-    bottom = session?.card?.let { { CardButtons(session.flipped, onFlip, onRate) } },
+    onBack: (() -> Unit)? = null,
 ) {
     val card = session?.card
     if (session == null || card == null) {
         val remembered = session?.remembered ?: 0
-        ResultHero(
-            "Session done",
-            "You remembered ${count(remembered, "card")}. Each one comes back shortly before you would forget it.",
-            percent = null,
-            points = remembered * StudyRepository.POINTS_PER_CARD,
-            celebrate = remembered > 0,
-        )
-        ads?.Panel()
-        if (onQuiz != null) MainButton("Take a short quiz", onClick = onQuiz)
-        SecondButton("Continue learning", onClick = onBack)
-        return@SubPage
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+            if (session == null || session.total == 0) {
+                Hint("There are no cards here.")
+            } else {
+                ResultHero(
+                    "All cards done", "You remembered ${count(remembered, "card")}. Each one comes back shortly before you would forget it.",
+                    percent = null, points = remembered * StudyRepository.POINTS_PER_CARD, celebrate = remembered > 0,
+                )
+                ads?.Panel()
+            }
+        }
+        if (onQuiz != null) MainButton("Now the quiz", shine = true, onClick = onQuiz)
+        if (onAgain != null && session != null && session.total > 0) SecondButton("Practise again", onClick = onAgain)
+        if (onBack != null) SecondButton("Back to my class", onClick = onBack)
+        return
     }
-    TipCard(Tip.CARDS)
+    Bar(session.remembered.toFloat() / session.total, MaterialTheme.colorScheme.primary, wait = 0)
+    val sounds = LocalSounds.current
     // Where the open card goes: a remembered one leaves to the right, one that comes back leaves to the left.
     val before = remember { intArrayOf(session.remembered) }
     val known = session.remembered > before[0]
     SideEffect { before[0] = session.remembered }
-    RunBar(session.remembered.toFloat() / session.total, Kind.CARDS.bright)
-    sets.firstOrNull { it.set.id == card.setId }?.let { full ->
-        LevelChips(levelsOf(full.cards), full.cards.firstOrNull { it.id == card.id }?.let { StudyRules.cardLevel(it.memory()) })
-    }
-    val sounds = LocalSounds.current
-    val flip = { sounds.play(Sound.FLIP, 0); onFlip() }
     AnimatedContent(
         CardFace(card, session.flipped),
+        Modifier.weight(1f).fillMaxWidth(),
         transitionSpec = {
             val side = if (known) 1 else -1
-            (scaleIn(arrival(), 0.9f) + fadeIn(tween(140))) togetherWith
-                (slideOutHorizontally(tween(240, easing = EaseInCubic)) { it * side * 5 / 4 } + fadeOut(tween(240))) using SizeTransform(clip = false)
+            (scaleIn(arrival(), 0.92f) + fadeIn(tween(160, 60))) togetherWith (slideOutHorizontally(tween(260, easing = EaseInCubic)) { it * side * 5 / 4 } + fadeOut(tween(260))) using SizeTransform(clip = false)
         },
         contentKey = { it.card.id },
         label = "card",
     ) { face ->
-        FlipCard(face, more = session.queue.size > 1, flip, onKnown = { good -> onRate(if (good) Rating.GOOD else Rating.AGAIN) })
+        Box(Modifier.fillMaxSize(), Alignment.TopCenter) { FlipBoard(face, { sounds.play(Sound.FLIP, 0); onFlip() }) { good -> onRate(if (good) Rating.GOOD else Rating.AGAIN) } }
     }
-    if (session.flipped) {
-        Hint("You can also swipe the card: right if you knew it, left to see it again.")
-        SourceButton(sets.firstOrNull { it.set.id == card.setId }, card.sourcePage)
+    if (!session.flipped) {
+        MainButton("Turn the card", sound = null) { sounds.play(Sound.FLIP, 0); onFlip() }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+            Text("How was it?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            SourceButton(sets.firstOrNull { it.set.id == card.setId }, card.sourcePage)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            Answer("Forgot", CardLevel.NEW, Modifier.weight(1f).arrive(0)) { onRate(Rating.AGAIN) }
+            Answer("Hard", CardLevel.LEARNING, Modifier.weight(1f).arrive(50)) { onRate(Rating.HARD) }
+            Answer("Easy", CardLevel.MASTERED, Modifier.weight(1f).arrive(100)) { onRate(Rating.GOOD) }
+        }
+    }
+}
+
+@Composable
+private fun Answer(text: String, level: CardLevel, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onClick, modifier, edge = level.bright, line = level.bright, sound = Sound.SWIPE) {
+        Text(text, Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface)
     }
 }
 
 /** Such as 3 / 10, at the top of a session. */
 @Composable
 fun Counter(at: Int, of: Int) = Text(
-    "$at / $of", Modifier.padding(end = 16.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
+    "$at / $of", Modifier.padding(end = 8.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
 )
 
-/** Two clear answers at the end of the screen, where the thumb is. */
-@Composable
-private fun CardButtons(flipped: Boolean, onFlip: () -> Unit, onRate: (Rating) -> Unit) = Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp), Arrangement.spacedBy(6.dp)) {
-    val sounds = LocalSounds.current
-    if (!flipped) {
-        MainButton("Show answer", sound = null) { sounds.play(Sound.FLIP, 0); onFlip() }
-        return@Column
-    }
-    Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-        Verdict("Didn't know it", false, Modifier.weight(1f).fillMaxHeight()) { onRate(Rating.AGAIN) }
-        Verdict("I knew it", true, Modifier.weight(1f).fillMaxHeight()) { onRate(Rating.GOOD) }
-    }
-    TextButton({ onRate(Rating.EASY) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Too easy") }
-}
-
-@Composable
-private fun Verdict(text: String, good: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val color = if (good) CardLevel.MASTERED.bright else CardLevel.NEW.bright
-    Push(onClick, modifier, color, content = Ink, lip = 5.dp, sound = Sound.SWIPE) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
-            Mark(good, Ink, Modifier.size(30.dp))
-            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        }
-    }
-}
-
 private data class CardFace(val card: Card, val flipped: Boolean)
 
-/** The question in front and the answer on the back, on top of the rest of the deck. The open card can be swiped away. */
+/** The question in front and the answer on the back. The open card can be swiped away. */
 @Composable
-private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown: (Boolean) -> Unit) {
+private fun FlipBoard(face: CardFace, onFlip: () -> Unit, onKnown: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
@@ -198,15 +187,9 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown:
     val far = with(LocalDensity.current) { SWIPE_FAR.toPx() }
     val turn by animateFloatAsState(if (face.flipped) 180f else 0f, spring(0.78f, 260f), label = "flip")
     val back = turn > 90f
-    Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        if (more) {
-            val under = Kind.CARDS.wash.compositeOver(MaterialTheme.colorScheme.background)
-            Box(Modifier.matchParentSize().padding(horizontal = 24.dp).offset(y = 14.dp).background(under, RoundedCornerShape(28.dp)))
-            Box(Modifier.matchParentSize().padding(horizontal = 12.dp).offset(y = 7.dp).background(Kind.CARDS.bright.copy(alpha = 0.6f).compositeOver(under), RoundedCornerShape(28.dp)))
-        }
-        Surface(
-            onFlip,
-            Modifier.fillMaxWidth().draggable(
+    Box(Modifier.fillMaxWidth().heightIn(max = 430.dp).fillMaxHeight()) {
+        Board(
+            Modifier.fillMaxSize().draggable(
                 rememberDraggableState { by -> scope.launch { side.snapTo(side.value + by) } },
                 Orientation.Horizontal,
                 enabled = face.flipped && !decided,
@@ -220,37 +203,33 @@ private fun FlipCard(face: CardFace, more: Boolean, onFlip: () -> Unit, onKnown:
                         side.animateTo(0f, spring(Spring.DampingRatioMediumBouncy))
                     }
                 },
-            ).heightIn(min = 320.dp).graphicsLayer {
+            ).graphicsLayer {
                 rotationY = turn
-                // The card lifts from the deck while it turns.
-                val high = 1 + 0.05f * sin(turn.coerceIn(0f, 180f) * PI.toFloat() / 180f)
+                // The board lifts from the page while it turns.
+                val high = 1 + 0.04f * sin(turn.coerceIn(0f, 180f) * PI.toFloat() / 180f)
                 scaleX = high
                 scaleY = high
                 translationX = side.value
                 rotationZ = side.value / size.width * 9
                 cameraDistance = 14 * density
             },
-            enabled = !face.flipped,
-            shape = RoundedCornerShape(28.dp),
-            color = if (back) Kind.CARDS.wash.compositeOver(MaterialTheme.colorScheme.surfaceContainerLow) else MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(2.dp, Kind.CARDS.bright),
         ) {
             Column(
                 // The back is drawn mirrored by the turn, so it is mirrored once more to be readable.
-                Modifier.graphicsLayer { if (back) rotationY = 180f }.padding(24.dp),
-                Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                Modifier.fillMaxSize().graphicsLayer { if (back) rotationY = 180f }.clickable(!face.flipped, onClickLabel = "Turn the card", onClick = onFlip).verticalScroll(rememberScrollState()).padding(22.dp),
+                Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
-                Text(if (back) "Answer" else "Question", style = MaterialTheme.typography.labelLarge, color = Kind.CARDS.text)
                 if (back) {
-                    Text(face.card.front, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(face.card.back, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+                    Chalk(face.card.back, if (face.card.back.length > 90) 25f else 33f, color = ChalkYellow, align = TextAlign.Center, wait = 40)
+                    Chalk(face.card.front, 21f, align = TextAlign.Center)
                 } else {
-                    Text(face.card.front, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Chalk(face.card.front, if (face.card.front.length > 90) 26f else 33f, align = TextAlign.Center, wait = 200)
+                    Chalk("Say it first, then turn", 21f, color = ChalkWhite.copy(alpha = 0.75f), align = TextAlign.Center)
                 }
             }
         }
-        SwipeLabel("I knew it", Kind.TUTOR, Modifier.align(Alignment.TopStart)) { side.value / far }
-        SwipeLabel("Again", Kind.QUIZ, Modifier.align(Alignment.TopEnd)) { -side.value / far }
+        SwipeLabel("Easy", CardLevel.MASTERED, Modifier.align(Alignment.TopStart)) { side.value / far }
+        SwipeLabel("Forgot", CardLevel.NEW, Modifier.align(Alignment.TopEnd)) { -side.value / far }
     }
 }
 
@@ -258,93 +237,59 @@ private val SWIPE_FAR = 96.dp
 
 /** Says what letting go of the card will do. Screen readers use the buttons instead. */
 @Composable
-private fun SwipeLabel(text: String, kind: Kind, modifier: Modifier, amount: () -> Float) = Text(
+private fun SwipeLabel(text: String, level: CardLevel, modifier: Modifier, amount: () -> Float) = Text(
     text,
-    modifier.padding(16.dp).graphicsLayer {
+    modifier.padding(18.dp).graphicsLayer {
         val shown = amount().coerceIn(0f, 1f)
         alpha = shown
         scaleX = 0.7f + shown * 0.4f
         scaleY = scaleX
-    }.background(kind.bright, CircleShape).padding(horizontal = 18.dp, vertical = 8.dp).clearAndSetSemantics {},
+    }.background(level.bright, CircleShape).padding(horizontal = 18.dp, vertical = 8.dp).clearAndSetSemantics {},
     style = MaterialTheme.typography.titleMedium,
     fontWeight = FontWeight.Bold,
     color = Ink,
 )
 
+/** A quiz without a topic page, such as missed questions. */
 @Composable
-fun QuizScreen(
-    session: QuizSession?,
-    set: FullSet?,
-    onAnswer: (Int) -> Unit,
-    onNext: () -> Unit,
-    onReport: () -> Unit,
-    onAskTutor: (Question) -> Unit,
-    onRecord: () -> Unit,
-    /** Opens the tutor with the missed questions. Null when there are none in this set. */
-    onMistakes: (() -> Unit)?,
-    ads: Ads?,
-    onBack: () -> Unit,
-) = SubPage(
-    session?.title ?: "Quiz", onBack,
-    actions = { if (session?.question != null) Counter(session.index + 1, session.questions.size) },
-    bottom = session?.question?.let { { QuizFeedback(session, set, onNext, onAskTutor) } },
-) {
-    val question = session?.question
-    if (session == null || question == null) {
-        if (session != null && session.answered > 0) {
-            val percent = session.correct * 100 / session.answered
-            ResultHero(
-                "${session.correct} of ${session.answered} correct",
-                when {
-                    !session.retry -> "Questions you missed come back in the next quiz."
-                    session.correct == session.answered -> "Fixed! These questions are off your list."
-                    else -> "The right ones are off your list. The others stay until you get them."
-                },
-                percent,
-                points = session.correct * StudyRepository.POINTS_PER_CORRECT_ANSWER,
-                celebrate = percent >= CELEBRATE_FROM,
-            )
-            OutcomeNews(session.outcome, onRecord)
+fun QuizScreen(state: StudyState, session: QuizSession?, model: StudyViewModel, onAsk: (Question) -> Unit, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onBack: () -> Unit) =
+    FixedPage(session?.title ?: "Quiz", onBack, { if (session?.question != null) Counter(session.index + 1, session.questions.size) }) {
+        if (session?.question != null) {
+            QuizPane(session, state.sets, model::answer, model::nextQuestion, model::reportQuestion, onAsk)
         } else {
-            Panel { PanelTitle("No questions left in this set") }
+            GradePane(state, session, session?.title ?: "Quiz", onHome, onProfile, onMistakes, null)
         }
-        ads?.Panel()
-        val missed = session != null && session.correct < session.answered
-        if (onMistakes != null && (missed || session?.retry == true)) {
-            MainButton(if (missed) "Explain my mistakes" else "Fix the next topic", onClick = onMistakes)
-            SecondButton("Continue learning", onClick = onBack)
-        } else {
-            MainButton("Continue learning", onClick = onBack)
-        }
-        return@SubPage
     }
-    if (session.index == 0 && session.chosen == null) TipCard(Tip.QUIZ)
-    RunBar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size, Kind.QUIZ.bright)
+
+/** One question on the board with its answers. The explanation comes up from below. */
+@Composable
+fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (Int) -> Unit, onNext: () -> Unit, onReport: () -> Unit, onAsk: (Question) -> Unit) {
+    if (session?.question == null) return
+    Bar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size, MaterialTheme.colorScheme.primary, wait = 0)
     AnimatedContent(
         session,
+        Modifier.weight(1f),
         transitionSpec = {
-            (slideInHorizontally(arrival()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith
-                (slideOutHorizontally(tween(180, easing = EaseInCubic)) { -it / 4 } + fadeOut(tween(150))) using SizeTransform(clip = false)
+            (slideInHorizontally(arrival()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(tween(180, easing = EaseInCubic)) { -it / 4 } + fadeOut(tween(150)))
         },
         contentKey = { it.question?.id },
         label = "question",
     ) { shown -> shown.question?.let { QuizQuestionView(shown, it, onAnswer, onReport) } }
+    QuizFeedback(session, sets.firstOrNull { it.set.id == session.setId }, onNext, onAsk)
 }
 
 /** Percent of right answers that brings out the confetti. */
 const val CELEBRATE_FROM = 70
 
 @Composable
-private fun QuizQuestionView(
-    session: QuizSession,
-    question: Question,
-    onAnswer: (Int) -> Unit,
-    onReport: () -> Unit,
-) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer: (Int) -> Unit, onReport: () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
-    Text("Question ${session.index + 1} of ${session.questions.size}", style = MaterialTheme.typography.labelLarge, color = Kind.QUIZ.text)
-    Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+    Board(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(horizontal = 18.dp, vertical = 14.dp), Alignment.CenterStart) {
+            Chalk(question.question, if (question.question.length > 110) 22f else 26f, Modifier.semantics { heading() }, wait = 120)
+        }
+    }
     question.choices.forEachIndexed { i, choice ->
         val look = when {
             session.chosen == null -> ChoiceLook.OPEN
@@ -352,7 +297,7 @@ private fun QuizQuestionView(
             i == session.chosen -> ChoiceLook.WRONG
             else -> ChoiceLook.PASSED
         }
-        Choice(i, choice, look, Modifier.arrive(80 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
+        Choice(choice, look, Modifier.arrive(160 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
             val right = i == question.correctIndex
             touch.performHapticFeedback(if (right) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             // Each right answer in a row sounds a little higher.
@@ -360,28 +305,29 @@ private fun QuizQuestionView(
             onAnswer(i)
         }
     }
-    if (session.chosen != null && session.chosen != question.correctIndex) TipCard(Tip.WRONG_ANSWER)
-    TextButton(onReport) { Text("Report a mistake in this question") }
+    SmallLink("Report a mistake in this question", onReport)
 }
 
 /** Comes up from the end of the screen after an answer, so the way on is always in the same place. */
 @Composable
-private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit, onAskTutor: (Question) -> Unit) = AnimatedVisibility(
+private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit, onAsk: (Question) -> Unit) = AnimatedVisibility(
     session.chosen != null, enter = slideInVertically(spring(0.75f, 420f)) { it } + expandVertically() + fadeIn(), exit = ExitTransition.None,
 ) {
     val question = session.question
     if (question == null || session.chosen == null) return@AnimatedVisibility
     val right = session.chosen == question.correctIndex
     val bright = if (right) CardLevel.MASTERED.bright else CardLevel.NEW.bright
+    val step = if (right || set == null) null else remember(set, question.sourcePage) { lessonOf(set).firstOrNull { it.page == question.sourcePage } }
+    var board by rememberSaveable(question.id) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().background(bright.copy(alpha = 0.18f), RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().background(bright.copy(alpha = 0.16f), RoundedCornerShape(20.dp)).padding(14.dp),
         Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pace(if (right) Mood.CHEER else Mood.SORRY, 60.dp)
+            if (LocalLook.current.showsPace) Pace(if (right) Mood.CHEER else Mood.SORRY, 58.dp)
             Column(Modifier.weight(1f)) {
-                Text(if (right) "Correct" else "Not quite", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Hint(if (right) "+${StudyRepository.POINTS_PER_CORRECT_ANSWER} points" else "It will come back in your next quiz.")
+                Text(if (right) "Right!" else "Not quite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (!right) Text("It comes back in your next quiz.", style = MaterialTheme.typography.bodySmall)
             }
             if (session.inARow >= 3) {
                 Text(
@@ -392,14 +338,34 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
             }
         }
         // A long explanation scrolls, so the button stays where it is.
-        Column(Modifier.heightIn(max = 170.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
             Text(question.explanation, style = MaterialTheme.typography.bodyMedium)
             Row {
                 SourceButton(set, question.sourcePage, question.supportingQuote)
-                TextButton({ onAskTutor(question) }) { Text("Ask the tutor") }
+                TextButton({ onAsk(question) }) { Text("Ask Pace") }
             }
         }
-        MainButton(if (session.index + 1 == session.questions.size) "Finish" else "Next question", onClick = onNext)
+        val next = if (session.index + 1 == session.questions.size) "Finish" else "Next"
+        if (step == null) {
+            MainButton(next, onClick = onNext)
+        } else {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                SecondButton("See the board", modifier = Modifier.weight(0.5f)) { board = true }
+                MainButton(next, modifier = Modifier.weight(0.5f), onClick = onNext)
+            }
+        }
+    }
+    if (board && step != null) {
+        // The lesson again, without leaving the quiz.
+        Dialog({ board = false }, DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(
+                Modifier.padding(14.dp).widthIn(max = 560.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(24.dp)).padding(12.dp), Arrangement.spacedBy(10.dp),
+            ) {
+                StepBoard(step, Modifier.height(340.dp))
+                Say(step.simpler ?: step.say, Modifier.heightIn(max = 170.dp))
+                MainButton("Back to the quiz") { board = false }
+            }
+        }
     }
 }
 
@@ -412,7 +378,7 @@ enum class ChoiceLook(val label: String?) {
 }
 
 @Composable
-fun Choice(index: Int, text: String, look: ChoiceLook, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Choice(text: String, look: ChoiceLook, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = when (look) {
         ChoiceLook.SELECTED -> colors.primary
@@ -422,27 +388,16 @@ fun Choice(index: Int, text: String, look: ChoiceLook, modifier: Modifier = Modi
     }
     val border by animateColorAsState(accent ?: colors.outlineVariant, label = "border")
     val fill by animateColorAsState(accent?.copy(alpha = 0.12f)?.compositeOver(colors.surfaceContainerLow) ?: colors.surfaceContainerLow, label = "fill")
-    val letter by animateColorAsState(accent ?: colors.surfaceVariant, label = "letter")
     Push(
-        onClick, modifier.fillMaxWidth().react(look), fill, if (accent == null) colors.outlineVariant.darker(0.06f) else border.darker(0.1f),
+        onClick, modifier.fillMaxWidth().react(look), fill, if (accent == null) colors.outlineVariant.darker(0.06f) else border.darker(0.1f), radius = 14.dp,
         enabled = look == ChoiceLook.OPEN || look == ChoiceLook.SELECTED, fades = false, line = border, align = Alignment.CenterStart, sound = null, // Quizzes answer with right or wrong, exams stay quiet.
     ) {
-        Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).background(letter, RoundedCornerShape(12.dp)), Alignment.Center) {
-                if (look == ChoiceLook.RIGHT || look == ChoiceLook.WRONG) {
-                    Mark(look == ChoiceLook.RIGHT, colors.surfaceContainerLow, Modifier.size(28.dp))
-                } else Text(
-                    "${'A' + index}",
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                    color = if (accent == null) colors.onSurfaceVariant else colors.surfaceContainerLow,
-                )
-            }
+        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.bodyLarge)
-                if (look.label != null && accent != null) {
-                    Text(look.label, style = MaterialTheme.typography.labelMedium, color = accent)
-                }
+                Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (look.label != null && accent != null) Text(look.label, style = MaterialTheme.typography.labelMedium, color = accent)
             }
+            if (look == ChoiceLook.RIGHT || look == ChoiceLook.WRONG) Mark(look == ChoiceLook.RIGHT, accent!!, Modifier.size(28.dp))
         }
     }
 }
