@@ -62,6 +62,26 @@ class StudyRepositoryTest {
     }
 
     @Test
+    fun gamesFoldersAndFocusMinutesAreKept() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val id = repository.createSet("Cells", "Typed notes", pages)
+        repository.setFolder(id, "  Term 1 ")
+        assertEquals("Term 1", data().sets.single().set.folder)
+        repository.finishMatch(id, 5, 40)
+        repository.finishMatch(id, 5, 55)
+        assertEquals(40, data().sets.single().set.bestMatchSeconds)
+        repository.finishMatch(id, 5, 31)
+        assertEquals(31, data().sets.single().set.bestMatchSeconds)
+        val points = data().profile!!.points
+        repository.addFocus(25)
+        repository.addFocus(15)
+        assertEquals(40, today().focusMinutes)
+        assertEquals(points + 8, data().profile!!.points)
+        repository.setFolder(id, "")
+        assertEquals("", data().sets.single().set.folder)
+    }
+
+    @Test
     fun dayFinishesOnlyAfterAllDueCardsAndAQuiz() = runBlocking {
         repository.createProfile(profile(), subject())
         val id = repository.createSet("Cells", "Typed notes", pages)

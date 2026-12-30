@@ -8,13 +8,14 @@ import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.learnstead.account.SaveWorker
+import app.learnstead.focus.FocusNotice
 import app.learnstead.ui.LearnsteadUi
 import app.learnstead.ui.StudyViewModel
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LearnsteadApp
     private val model: StudyViewModel by viewModels {
-        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store, app.accounts) } }
+        viewModelFactory { initializer { StudyViewModel(app.repository, app.pageReader, app.store, app.accounts, app.focusTimer) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,8 +30,14 @@ class MainActivity : ComponentActivity() {
         model.refresh()
     }
 
+    override fun onStart() {
+        super.onStart()
+        FocusNotice.back(this)
+    }
+
     override fun onStop() {
         super.onStop()
+        FocusNotice.leave(this, app.focusTimer.focus.value)
         if (app.accounts?.session != null) SaveWorker.schedule(this)
     }
 }

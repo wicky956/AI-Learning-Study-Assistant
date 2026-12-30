@@ -19,8 +19,32 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/** Turns PDFs, photos and typed notes into page text, all on the phone. */
+/** Turns files, photos and typed notes into page text, all on the phone. */
 class PageReader(private val context: Context) {
+
+    /** Looks at the first bytes, because the name and the type that other apps give are often wrong. */
+    suspend fun readFile(uri: Uri): List<SourcePage> = withContext(Dispatchers.IO) {
+        fun open() = try {
+            context.contentResolver.openInputStream(uri)
+        } catch (e: IOException) {
+            throw StudyException("The file couldn't be opened. Choose it again.", e)
+        } ?: throw StudyException("The file couldn't be opened. Choose it again.")
+        val start = try {
+            open().use { input -> ByteArray(8).let { it.copyOf(input.read(it).coerceAtLeast(0)) } }
+        } catch (e: IOException) {
+            throw StudyException("The file couldn't be opened. Choose it again.", e)
+        }
+        fun startsWith(vararg bytes: Int) = start.size >= bytes.size && bytes.indices.all { start[it] == bytes[it].toByte() }
+        val pages = when {
+            startsWith('P'.code, 'K'.code) -> DocumentReader.read(open())
+            startsWith(0xD0, 0xCF, 0x11, 0xE0) -> throw StudyException("This is an old or locked Office file. Open it, save it as .docx, .pptx or PDF, and choose that one.")
+            else -> return@withContext readPdf(uri)
+        }
+        if (pages.none { it.text.length >= MIN_PAGE_TEXT }) {
+            throw StudyException("This file has no readable text, so it probably holds only pictures. Take photos of the pages instead.")
+        }
+        pages
+    }
 
     suspend fun readPdf(uri: Uri): List<SourcePage> = withContext(Dispatchers.IO) {
         PDFBoxResourceLoader.init(context)
@@ -77,7 +101,7 @@ class PageReader(private val context: Context) {
         val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
-        return name ?: "PDF"
+        return name ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { '.' in it } ?: "File"
     }
 
     companion object {

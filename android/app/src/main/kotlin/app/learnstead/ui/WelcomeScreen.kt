@@ -399,7 +399,7 @@ private fun PlanSummary(subject: String, level: String, aim: String, exam: Local
 private class Scene(val title: String, val text: String, val kind: Kind)
 
 private val SCENES = listOf(
-    Scene("Your pages become your lessons", "Add photos, a PDF or notes. You get short notes, flashcards and a quiz.", Kind.EXAM),
+    Scene("Your pages become your lessons", "Add photos, files or notes. You get short notes, flashcards and a quiz.", Kind.EXAM),
     Scene("Remember it with flashcards", "Each card comes back shortly before you would forget it.", Kind.CARDS),
     Scene("Find out what you know", "Quizzes explain every answer, and the tutor helps with mistakes.", Kind.QUIZ),
     Scene("Always know the next step", "One road leads you to your exam, a little every day.", Kind.TUTOR),

@@ -1,21 +1,15 @@
 package app.learnstead.ui
 
-import androidx.compose.foundation.layout.Box
-import app.learnstead.core.StudyRules
-import app.learnstead.core.CardLevel
-import app.learnstead.R
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
@@ -44,8 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.learnstead.R
+import app.learnstead.core.CardLevel
+import app.learnstead.core.StudyRules
 import app.learnstead.data.FullSet
 import app.learnstead.data.Question
 import app.learnstead.sound.Sound
@@ -57,11 +59,47 @@ fun LibraryScreen(state: StudyState, top: TopLinks, onOpen: (String) -> Unit, on
     PathBanner(state, onPath)
     if (state.sets.isEmpty()) {
         Panel {
-            PanelHead("Nothing here yet", "Photos of pages, a PDF or your notes become notes, flashcards and a quiz.", Kind.CARDS, R.drawable.art_library)
+            PanelHead("Nothing here yet", "Photos of pages, a file or your notes become notes, flashcards and a quiz.", Kind.CARDS, R.drawable.art_library)
             MainButton("Add material", shine = true, onClick = onAdd)
         }
     }
-    state.sets.forEach { full -> key(full.set.id) { SetCard(full, { onOpen(full.set.id) }, { onCards(full) }, { onQuiz(full) }, { onTutor(full) }) } }
+    var search by rememberSaveable { mutableStateOf("") }
+    var order by rememberSaveable { mutableStateOf(SetOrder.NEWEST) }
+    var folder by rememberSaveable { mutableStateOf("") }
+    // A folder without sets is gone.
+    val open = folder.takeIf { it in state.folders }.orEmpty()
+    if (state.sets.size > 1) {
+        OutlinedTextField(
+            search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search your sets") }, singleLine = true, shape = MaterialTheme.shapes.medium,
+            trailingIcon = if (search.isEmpty()) null else ({ TextButton({ search = "" }) { Text("Clear") } }),
+        )
+        Chips(SetOrder.entries.map { it.label }, order.ordinal) { order = SetOrder.entries[it] }
+    }
+    if (state.folders.isNotEmpty()) {
+        Chips(listOf("All") + state.folders, state.folders.indexOf(open) + 1, { if (it == 0) null else R.drawable.art_folder }) { folder = if (it == 0) "" else state.folders[it - 1] }
+    }
+    val shown = findSets(state.sets, search, open, order, state.mastery)
+    if (shown.isEmpty() && state.sets.isNotEmpty()) Hint("No set has \"${search.trim()}\" in it.")
+    shown.forEach { full -> key(full.set.id) { SetCard(full, { onOpen(full.set.id) }, { onCards(full) }, { onQuiz(full) }, { onTutor(full) }) } }
+}
+
+enum class SetOrder(val label: String) { NEWEST("Newest"), NAME("A to Z"), WEAKEST("Least known") }
+
+/** Looks in the title, the folder, the headings and the cards. Every word has to be there. */
+internal fun findSets(sets: List<FullSet>, search: String, folder: String, order: SetOrder, mastery: Map<String, Double>): List<FullSet> {
+    val words = search.lowercase().split(' ').filter { it.isNotBlank() }
+    return sets.filter { full ->
+        (folder.isEmpty() || full.set.folder == folder) && (
+            words.isEmpty() || (listOf(full.set.title, full.set.folder) + full.notes.map { it.heading } + full.cards.flatMap { listOf(it.front, it.back) })
+                .joinToString("\n").lowercase().let { text -> words.all { it in text } }
+            )
+    }.let { found ->
+        when (order) {
+            SetOrder.NEWEST -> found.sortedByDescending { it.set.createdAt }
+            SetOrder.NAME -> found.sortedBy { it.set.title.lowercase() }
+            SetOrder.WEAKEST -> found.sortedBy { mastery[it.set.id] ?: 0.0 }
+        }
+    }
 }
 
 /** One set with how well its cards are known, and every way to study it. */
@@ -74,6 +112,7 @@ private fun SetCard(full: FullSet, onOpen: () -> Unit, onCards: () -> Unit, onQu
                 Art(if (full.set.aiWritten) R.drawable.art_spark else subjectArt(full.set.title), 36.dp)
                 Column(Modifier.weight(1f)) {
                     PanelTitle(full.set.title)
+                    if (full.set.folder.isNotEmpty()) Hint("In ${full.set.folder}")
                     Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + if (full.set.aiWritten) ". Written by AI" else "")
                 }
                 if (full.set.covered) Art(R.drawable.art_done, 28.dp, Modifier.semantics { contentDescription = "Covered" })
@@ -108,9 +147,9 @@ private fun PathBanner(state: StudyState, onPath: () -> Unit) = PickRow(
 )
 
 @Composable
-fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit, onBack: () -> Unit) = SubPage(
+fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit, onBlanks: () -> Unit, onMatch: () -> Unit, folders: List<String>, onBack: () -> Unit) = SubPage(
     full.set.title, onBack,
-    actions = { SetMenu(full, model, onBack) },
+    actions = { SetMenu(full, folders, model, onBack) },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     if (isNew) {
@@ -130,6 +169,14 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
     }
     if (tab == 0 && full.notes.any { it.bullets.isNotEmpty() }) TipCard(Tip.NEW_SET)
     if (full.set.aiWritten) SecondButton("Read the lesson", onClick = onLesson)
+    val hasBlanks = remember(full.notes, full.pages, full.cards) { blanksOf(full, kotlin.random.Random(1)).size >= 3 }
+    val hasMatch = remember(full.cards) { MatchSession.fitting(full.cards).size >= MatchSession.FEWEST }
+    if (hasBlanks || hasMatch) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
+            if (hasBlanks) PickTile(R.drawable.art_blank, "Fill in the blank", "Find the missing word", onClick = onBlanks)
+            if (hasMatch) PickTile(R.drawable.art_match, "Match", full.set.bestMatchSeconds?.let { "Best: ${count(it, "second")}" } ?: "Beat the clock", onClick = onMatch)
+        }
+    }
     ArtTabs(listOf("Notes" to R.drawable.art_notes, "Cards" to R.drawable.art_cards, "Quiz" to R.drawable.art_quiz), tab) { tab = it }
     when (tab) {
         0 -> {
@@ -207,15 +254,18 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
 
 /** Things that are needed rarely stay out of the way. */
 @Composable
-private fun SetMenu(full: FullSet, model: StudyViewModel, onBack: () -> Unit) {
+private fun SetMenu(full: FullSet, folders: List<String>, model: StudyViewModel, onBack: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
+    var move by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { Text("⋮", Modifier.clearAndSetSemantics { contentDescription = "More" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         DropdownMenu(open, { open = false }) {
+            DropdownMenuItem({ Text("Move to a folder") }, { open = false; move = true })
             DropdownMenuItem({ Text("Delete this set", color = MaterialTheme.colorScheme.error) }, { open = false; delete = true })
         }
     }
+    if (move) FolderDialog(full.set.folder, folders, { model.setFolder(full.set.id, it) }) { move = false }
     if (delete) {
         ConfirmDialog("Delete this set?", "Its notes, cards and questions will be removed from this phone.", "Delete", {
             onBack()
@@ -223,6 +273,26 @@ private fun SetMenu(full: FullSet, model: StudyViewModel, onBack: () -> Unit) {
         }) { delete = false }
     }
 }
+
+@Composable
+private fun FolderDialog(now: String, folders: List<String>, onMove: (String) -> Unit, onClose: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Move to a folder") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                folders.forEach { PickRow(R.drawable.art_folder, it, chosen = it == now) { onMove(it); onClose() } }
+                if (now.isNotEmpty()) PickRow(null, "No folder") { onMove(""); onClose() }
+                OutlinedTextField(name, { name = it.take(MAX_FOLDER_NAME) }, Modifier.fillMaxWidth(), label = { Text("New folder") }, singleLine = true)
+            }
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onMove(name); onClose() }) { Text("Move") } },
+        dismissButton = { TextButton(onClose) { Text("Cancel") } },
+    )
+}
+
+private const val MAX_FOLDER_NAME = 30
 
 @Composable
 private fun EditButton(title: String, fields: List<Pair<String, String>>, label: String = "Edit", onSave: (List<String>) -> Unit) {

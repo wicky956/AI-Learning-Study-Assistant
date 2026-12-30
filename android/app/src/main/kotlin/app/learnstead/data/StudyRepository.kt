@@ -176,7 +176,7 @@ class StudyRepository(
         if (day != null && (day.cardsReviewed > 0 || day.quizzesFinished > 0)) return@withTransaction
         val sets = dao.sets().filter { it.set.subjectId == subject.id }
         val due = StudyRules.dueCards(sets.flatMap { it.cards }, clock.instant()) { it.due }
-        dao.saveDay(StudyDay(today, subject.id, due.session.size, quizNeeded = sets.any { it.usableQuestions.isNotEmpty() }))
+        dao.saveDay(StudyDay(today, subject.id, due.session.size, quizNeeded = sets.any { it.usableQuestions.isNotEmpty() }, focusMinutes = day?.focusMinutes ?: 0))
     }
 
     private suspend fun progress(points: Int, change: (StudyDay) -> StudyDay) {
@@ -500,6 +500,16 @@ class StudyRepository(
     /** Trying missed questions again gives points only. It must not raise the rating or finish the daily quiz. */
     suspend fun finishRetry(correct: Int) = db.withTransaction { progress(points = correct * POINTS_PER_CORRECT_ANSWER) { it } }
 
+    /** Games give points like answers do, and they leave the rating alone as well. */
+    suspend fun finishMatch(setId: String, pairs: Int, seconds: Int) = db.withTransaction {
+        dao.saveMatchTime(setId, seconds)
+        progress(points = pairs * POINTS_PER_CARD) { it }
+    }
+
+    suspend fun addFocus(minutes: Int) = db.withTransaction { progress(points = minutes / MINUTES_PER_POINT) { it.copy(focusMinutes = it.focusMinutes + minutes) } }
+
+    suspend fun setFolder(id: String, folder: String) = dao.setFolder(id, folder.trim())
+
     private suspend fun addResult(setId: String, correct: Int, total: Int, sample: Boolean = false) {
         val subject = openSubject() ?: return
         dao.addQuizResult(
@@ -723,6 +733,7 @@ class StudyRepository(
     companion object {
         const val AI_SOURCE = "AI Study Path"
         const val POINTS_PER_CARD = 1
+        const val MINUTES_PER_POINT = 5
         const val POINTS_PER_CORRECT_ANSWER = 2
         const val POINTS_PER_DAILY_PLAN = 20
         const val POINTS_PER_EXAM = 50

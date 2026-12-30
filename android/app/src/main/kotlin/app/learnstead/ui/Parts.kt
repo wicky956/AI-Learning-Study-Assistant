@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -40,6 +42,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -289,6 +292,26 @@ fun LevelChips(levels: Map<CardLevel, Int>, now: CardLevel?) = Row(Modifier.fill
             Arrangement.Center, Alignment.CenterVertically,
         ) {
             Text("$n ${level.label}", style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = lerp(level.bright, ink, 0.5f), maxLines = 1)
+        }
+    }
+}
+
+/** Short answers next to each other. They scroll sideways when they do not fit. */
+@Composable
+fun Chips(labels: List<String>, chosen: Int, art: (Int) -> Int? = { null }, onPick: (Int) -> Unit) = Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp),
+) {
+    val colors = MaterialTheme.colorScheme
+    labels.forEachIndexed { i, label ->
+        val on = i == chosen
+        Push(
+            { onPick(i) }, Modifier.semantics { if (on) selected = true }, if (on) colors.primary.copy(alpha = 0.14f).compositeOver(colors.surfaceContainerLow) else colors.surfaceContainerLow,
+            edge = if (on) colors.primary else colors.outlineVariant.darker(0.06f), line = if (on) colors.primary else colors.outlineVariant, radius = 16.dp, lip = 3.dp, sound = Sound.POP,
+        ) {
+            Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                art(i)?.let { Art(it, 22.dp) }
+                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
         }
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,6 +65,8 @@ import app.learnstead.ads.Ads
 import app.learnstead.core.DayPhase
 import app.learnstead.core.StudyRules
 import app.learnstead.data.MistakeTopic
+import app.learnstead.focus.Focus
+import app.learnstead.focus.Phase
 import app.learnstead.sound.Sound
 import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
@@ -85,6 +88,7 @@ class StudyLinks(
     val path: () -> Unit,
     val plan: () -> Unit,
     val exam: () -> Unit,
+    val focus: () -> Unit,
     val mistakes: (MistakeTopic) -> Unit,
     /** Null when the student is signed in already, or cannot sign in. */
     val save: (() -> Unit)?,
@@ -110,6 +114,8 @@ fun StudyScreen(
     links: StudyLinks,
     onChangeMinutes: (Int) -> Unit,
     onRecordExam: (result: String, next: LocalDate?) -> Unit,
+    focus: Focus,
+    millisLeft: () -> Long,
     ads: Ads?,
 ) = TabPage(state, top) {
     val left = state.daysLeft
@@ -119,6 +125,7 @@ fun StudyScreen(
     val ahead = if (state.sets.isEmpty()) emptyList() else daysAhead(state, links)
 
     RoadCard(state, stops, links.plan)
+    if (focus.phase != Phase.READY) FocusRow(focus, millisLeft, links.focus)
     if (left != null && left <= 0) ExamPanel(state, onRecordExam)
 
     if (state.sets.isEmpty()) {
@@ -159,7 +166,26 @@ fun StudyScreen(
         val close = LocalTips.current.markSeen
         TextButton({ close(Guide.STEPS_CLOSED) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Hide these steps") }
     }
+    if (focus.phase == Phase.READY && state.sets.isNotEmpty()) FocusRow(focus, millisLeft, links.focus)
     ads?.Panel()
+}
+
+/** Leads to the focus timer. While it runs, it is at the top of the page with the minutes that are left. */
+@Composable
+private fun FocusRow(focus: Focus, millisLeft: () -> Long, onOpen: () -> Unit) {
+    val minutes by produceState(1, focus) {
+        while (true) {
+            value = ((millisLeft() + 59_999) / 60_000).toInt()
+            delay(10_000)
+        }
+    }
+    val hint = when (focus.phase) {
+        Phase.READY -> "Study without a break, then rest"
+        Phase.FOCUS_DONE -> "Time is over. Take a break."
+        Phase.BREAK_DONE -> "Your break is over"
+        else -> (if (focus.phase == Phase.BREAK) "Break: " else "") + "${count(minutes, "minute")} left" + if (focus.endsAt == null) ", paused" else ""
+    }
+    PickRow(R.drawable.art_timer, "Focus timer", Modifier.rise(), hint, chosen = focus.active, onClick = onOpen)
 }
 
 private fun firstStops(state: StudyState, links: StudyLinks) = FirstStep.entries.map { step ->

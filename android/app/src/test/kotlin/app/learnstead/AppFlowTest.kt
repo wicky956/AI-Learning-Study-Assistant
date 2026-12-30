@@ -70,7 +70,7 @@ class AppFlowTest {
         androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() }
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
-        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts())
+        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts(), app.learnstead.focus.FocusTimer { clock.time.toEpochMilli() })
         newPhone.value = model
         ui.setContent { LearnsteadUi(newPhone.value!!, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
     }
@@ -338,6 +338,108 @@ class AppFlowTest {
         waitFor("Correct")
         assertTrue(heard.isEmpty())
     }
+
+    @Test
+    fun gamesFoldersSearchAndTheFocusTimer() {
+        onboard("20", "Try a sample chapter")
+        waitFor("1 of 5 done")
+        press("Add material")
+        addNotes("Photosynthesis", NOTES)
+
+        tap("Library")
+        ui.onNodeWithText("Cellular Respiration", substring = true).performScrollTo().performClick()
+        waitFor("Core Equation")
+        shot("30-set")
+        tap("Fill in the blank")
+        waitFor("Which word is missing?")
+        shot("30-blank")
+        val rounds = model.blanks.value!!.items.size
+        assertTrue(rounds >= 5)
+        repeat(rounds) { i ->
+            val item = model.blanks.value!!.item!!
+            when (i) {
+                0 -> tap(item.choices.first { it != item.answer })
+                1 -> {
+                    tap("Type the answer instead")
+                    ui.onNode(hasSetTextAction()).performTextInput(item.answer.uppercase())
+                    shot("30-type")
+                    tap("Check")
+                    waitFor("Correct")
+                    shot("30-typed")
+                }
+                else -> { ui.onNode(hasSetTextAction()).performTextInput(item.answer); tap("Check") }
+            }
+            if (i == 0) { waitFor("Not quite"); shot("30-blank-wrong") }
+            tap(if (i == rounds - 1) "Finish" else "Next")
+        }
+        waitFor("${rounds - 1} of $rounds correct")
+        shot("30-blank-done")
+        tap("Back to the set")
+
+        tap("Match")
+        waitFor("Tap a question, then its answer.")
+        val first = model.match.value!!
+        tap(first.question(first.left[0]))
+        tap(first.answer(first.right.first { it != first.left[0] }))
+        assertEquals(1, model.match.value!!.misses)
+        tap(first.question(first.left[1]))
+        tap(first.answer(first.left[1]))
+        tap(first.question(first.left[2]))
+        shot("30-match")
+        tap(first.answer(first.left[2]))
+        (listOf(first.left[0]) + first.left.drop(3)).forEach { tap(first.question(it)); tap(first.answer(it)) }
+        waitFor("All matched in")
+        shot("30-match-done")
+        tap("Back to the set")
+        waitFor("Best: ")
+
+        // A text field in a dialog never lets this test environment rest, so the name does not go through the dialog.
+        model.setFolder(model.study.sets.first { it.set.title.startsWith("Cellular") }.set.id, "Term 1")
+        back()
+        waitFor("In Term 1")
+        shot("31-library")
+        tap("Term 1")
+        waitUntilGone("Photosynthesis")
+        tap("All")
+        ui.onNodeWithText("Search your sets").performTextInput("photo")
+        waitUntilGone("Cellular Respiration")
+        tap("Clear")
+        tap("A to Z")
+        waitFor("Cellular Respiration")
+
+        tap("Study")
+        tap("Focus timer")
+        waitFor("How long do you want to study?")
+        shot("32-focus")
+        tap("25 minutes")
+        tap("Start")
+        waitForLabel("25 minutes left")
+        shot("32-running")
+        clock.advance(Duration.ofMinutes(10))
+        tap("Pause")
+        waitFor("Paused")
+        waitForLabel("15 minutes left")
+        back()
+        waitFor("15 minutes left, paused")
+        shot("32-study")
+        tap("Focus timer")
+        tap("Go on")
+        clock.advance(Duration.ofMinutes(16))
+        model.refresh()
+        waitFor("You studied for 25 minutes")
+        shot("32-done")
+        ui.waitUntil(5_000) { ui.waitForIdle(); model.study.day!!.focusMinutes == 25 }
+        tap("Take a 5 minute break")
+        waitForLabel("5 minutes left")
+        shot("32-break")
+        clock.advance(Duration.ofMinutes(6))
+        model.refresh()
+        waitFor("Your break is over")
+        tap("Done for now")
+        waitFor("Study without a break, then rest")
+    }
+
+    private fun waitForLabel(text: String) = ui.waitUntil(10_000) { ui.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun swipeCard(right: Boolean) {
         ui.onNodeWithText("Answer").performTouchInput { if (right) swipeRight(0f, 500f) else swipeLeft(500f, 0f) }

@@ -39,6 +39,7 @@ import app.learnstead.data.Subject
 import app.learnstead.data.mistakeTopics
 import app.learnstead.data.toCore
 import app.learnstead.data.withoutLesson
+import app.learnstead.focus.FocusTimer
 import app.learnstead.store.Store
 import java.time.Instant
 import java.time.LocalDate
@@ -79,6 +80,7 @@ data class StudyState(
     val extrasLeft: Int,
 ) {
     val sets: List<FullSet> = data.setsOf(subject.id)
+    val folders: List<String> = sets.map { it.set.folder }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
     val quizResults: List<QuizResultRow> = data.quizResults.filter { it.subjectId == subject.id }
     val exams: List<FullExam> = data.exams.filter { it.exam.subjectId == subject.id }
     val messages: List<Message> = data.messages.filter { it.subjectId == subject.id }
@@ -214,6 +216,7 @@ class StudyViewModel(
     private val store: Store,
     /** Null when this build cannot sign in with Google. */
     private val accounts: Accounts? = null,
+    val focusTimer: FocusTimer = FocusTimer(),
 ) : ViewModel() {
     val today: LocalDate get() = repository.today()
     private val now = MutableStateFlow(repository.clock.instant())
@@ -249,6 +252,8 @@ class StudyViewModel(
     val path = PathSession(repository, viewModelScope)
     val cards = MutableStateFlow<CardSession?>(null)
     val quiz = MutableStateFlow<QuizSession?>(null)
+    val blanks = MutableStateFlow<BlankSession?>(null)
+    val match = MutableStateFlow<MatchSession?>(null)
     val newSet = MutableStateFlow(NewSet())
     private var newSetWork: Job? = null
 
@@ -256,6 +261,7 @@ class StudyViewModel(
     fun refresh() {
         now.value = repository.clock.instant()
         store.refresh()
+        checkFocus()
         viewModelScope.launch {
             repository.startDay()
             val state = screen.first { it != Screen.Loading } as? Screen.Ready ?: return@launch
@@ -423,6 +429,35 @@ class StudyViewModel(
         viewModelScope.launch { suggestUpgrade(UpgradeReason.FIRST_QUIZ) }
     }
 
+    // Games
+
+    fun startBlanks(set: FullSet) { blanks.value = BlankSession(set.set.id, set.set.title, blanksOf(set)) }
+    fun answerBlank(text: String) = blanks.update { it?.answer(text) }
+
+    fun nextBlank() {
+        val before = blanks.value ?: return
+        val after = before.next()
+        blanks.value = after
+        if (before.item != null && after.item == null) viewModelScope.launch { repository.finishRetry(after.correct) }
+    }
+
+    fun startMatch(set: FullSet) { match.value = MatchSession.of(set, matchTime()) }
+    fun matchTime() = repository.clock.millis()
+
+    fun pickMatch(id: String, left: Boolean) {
+        val before = match.value ?: return
+        val after = before.pick(id, left, matchTime())
+        match.value = after
+        if (before.seconds == null && after.seconds != null) viewModelScope.launch { repository.finishMatch(after.setId, after.pairs.size, after.seconds) }
+    }
+
+    // Focus timer
+
+    /** Counts a session that has ended, also when that was while the app was closed. */
+    fun checkFocus() = countFocus(focusTimer.check())
+    fun stopFocus() = countFocus(focusTimer.stop())
+    private fun countFocus(minutes: Int) { if (minutes > 0) viewModelScope.launch { repository.addFocus(minutes) } }
+
     // New study set
 
     fun resetNewSet() {
@@ -430,9 +465,9 @@ class StudyViewModel(
         newSet.value = NewSet()
     }
 
-    fun readPdf(uri: Uri) = read {
+    fun readFile(uri: Uri) = read {
         val name = pageReader.fileName(uri)
-        NewSet(name.removeSuffix(".pdf").replace('_', ' '), name, pageReader.readPdf(uri))
+        NewSet(name.replace(Regex("""\.(pdf|docx|pptx)$""", RegexOption.IGNORE_CASE), "").replace('_', ' '), name, pageReader.readFile(uri))
     }
 
     fun readPhotos(uris: List<Uri>) = read {
@@ -485,6 +520,7 @@ class StudyViewModel(
     fun deleteQuestion(id: String) = viewModelScope.launch { repository.deleteQuestion(id) }
     fun updateNote(note: app.learnstead.data.Note) = viewModelScope.launch { repository.updateNote(note) }
     fun setCovered(id: String, covered: Boolean) = viewModelScope.launch { repository.setCovered(id, covered) }
+    fun setFolder(id: String, folder: String) = viewModelScope.launch { repository.setFolder(id, folder) }
     fun deleteSet(id: String) = viewModelScope.launch { repository.deleteSet(id) }
 
     fun recordExam(result: String, readiness: Int, nextExam: LocalDate?) =

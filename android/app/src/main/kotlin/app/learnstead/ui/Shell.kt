@@ -60,7 +60,7 @@ import app.learnstead.sound.Sound
 enum class AddWay(val title: String, val hint: String, @param:DrawableRes val art: Int, val kind: Kind) {
     CAMERA("Take photos", "Several pages, one after the other", R.drawable.art_camera, Kind.TUTOR),
     PHOTOS("Choose photos", "Pages you photographed before", R.drawable.art_photo, Kind.EXAM),
-    PDF("PDF file", "Lecture notes, slides or a chapter", R.drawable.art_pdf, Kind.QUIZ),
+    FILE("Choose a file", "PDF, Word or PowerPoint", R.drawable.art_pdf, Kind.QUIZ),
     NOTES("Type or paste notes", "Any text you have", R.drawable.art_text, Kind.CARDS),
 }
 

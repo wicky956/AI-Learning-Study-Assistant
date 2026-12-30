@@ -32,7 +32,7 @@ import app.learnstead.core.Use
 
 /** The first session, in the order that works best for learning. */
 enum class FirstStep(val title: String, val text: String, val button: String, val kind: Kind, @param:DrawableRes val art: Int = kind.art) {
-    MATERIAL("Add your material", "Photos of pages, a PDF or your notes become a study set.", "Add material", Kind.STREAK, R.drawable.art_pdf),
+    MATERIAL("Add your material", "Photos of pages, a file or your notes become a study set.", "Add material", Kind.STREAK, R.drawable.art_pdf),
     NOTES("Read the short notes", "One point at a time, with the important words marked.", "Read step by step", Kind.TUTOR, R.drawable.art_notes),
     CARDS("Practise with flashcards", "Turn each card and say how well you knew it.", "Open the flashcards", Kind.CARDS),
     QUIZ("Take a short quiz", "It shows what you know and what needs more work.", "Open the quiz", Kind.QUIZ),
@@ -117,12 +117,15 @@ private class HelpTopic(val title: String, val text: String, val kind: Kind, @pa
 private val HelpTopics = listOf(
     "Study every day" to listOf(
         HelpTopic("Your road", "The Study page shows what to do today as round buttons, one after the other. Pace stands at the next one. You can press any of them, in any order.", Kind.CARDS, R.drawable.art_target),
-        HelpTopic("Material", "Press + to add a PDF, photos of pages or typed notes. You can photograph up to 20 pages one after the other. The app writes short notes, flashcards and questions from it. Every item names its page, so you can check it.", Kind.STREAK, R.drawable.art_pdf),
+        HelpTopic("Material", "Press + to add a PDF, Word or PowerPoint file, photos of pages or typed notes. You can also use old .doc files after saving them as .docx. You can photograph up to 20 pages one after the other. The app writes short notes, flashcards and questions from it. Every item names its page, so you can check it.", Kind.STREAK, R.drawable.art_pdf),
         HelpTopic("AI Study Path", "No material? The AI lists the topics of your course for your level and aim, and writes a lesson for each topic you start. A photo of your book's contents page makes the list follow your own course. Cards, quizzes, exams and the tutor then use it. The lessons are checked by AI, but they can still be wrong.", Kind.TUTOR, R.drawable.art_spark),
         HelpTopic("Step by step notes", "Open a set in Library and read one point at a time. Say each note in your own words before you go on.", Kind.TUTOR, R.drawable.art_notes),
         HelpTopic("Flashcards", "Say the answer first, then turn the card. Each card comes back shortly before you would forget it.", Kind.CARDS),
         HelpTopic("New, Learning, Familiar, Mastered", "Every card moves up through these four levels when you know it. Familiar means you will most likely remember it for a week, and Mastered for three weeks.", Kind.CARDS, R.drawable.art_bars),
         HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. The ones you missed come back in the next quiz.", Kind.QUIZ),
+        HelpTopic("Fill in the blank and Match", "Open a set in Library for two quick games. In one you put the missing word back into a line of your notes. In the other you find the pairs of questions and answers against the clock.", Kind.EXAM, R.drawable.art_match),
+        HelpTopic("Focus timer", "Study for 15 to 60 minutes without a break, then rest. You find it at the end of the Study page. It can play rain, waves or a deep hum while it is open.", Kind.TUTOR, R.drawable.art_timer),
+        HelpTopic("Folders", "Open a set, press the three dots and choose \"Move to a folder\". Library then shows your folders, a search and three ways to sort.", Kind.QUIZ, R.drawable.art_folder),
         HelpTopic("Tutor", "Ask about anything in your own material. The tutor is an AI and can be wrong, so check the page it names.", Kind.TUTOR, R.drawable.art_tutor),
         HelpTopic("Fix your mistakes", "The tutor sees which quiz and practice exam questions you missed, sorted by topic. Let it explain them, then try them again. A right answer takes a question off the list.", Kind.TUTOR, R.drawable.art_target),
     ),

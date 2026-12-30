@@ -61,6 +61,7 @@ import app.learnstead.data.MistakeTopic
 import app.learnstead.reminders.Reminders
 import app.learnstead.sound.Sounds
 import app.learnstead.store.Store
+import kotlinx.coroutines.delay
 
 /** The parts of the app that differ between the release, a test build and the automated tests. */
 class AppParts(
@@ -124,6 +125,16 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     val cards by model.cards.collectAsStateWithLifecycle()
     val quiz by model.quiz.collectAsStateWithLifecycle()
     val newSet by model.newSet.collectAsStateWithLifecycle()
+    val blanks by model.blanks.collectAsStateWithLifecycle()
+    val match by model.match.collectAsStateWithLifecycle()
+    val focus by model.focusTimer.focus.collectAsStateWithLifecycle()
+    // The end of the time also counts on another page.
+    LaunchedEffect(focus) {
+        while (focus.endsAt != null) {
+            delay(model.focusTimer.millisLeft() + 50)
+            model.checkFocus()
+        }
+    }
 
     var menu by rememberSaveable { mutableStateOf(false) }
 
@@ -192,6 +203,9 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
         model.startCards(due.ifEmpty { later }.take(StudyRules.MAX_SESSION_CARDS))
         nav.navigate("cards")
     }
+
+    fun openBlanks(set: FullSet) { model.startBlanks(set); nav.navigate("blanks") { launchSingleTop = true } }
+    fun openMatch(set: FullSet) { model.startMatch(set); nav.navigate("match") { launchSingleTop = true } }
 
     fun askAbout(set: FullSet) {
         model.tutor.hideMistakes()
@@ -274,11 +288,14 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         path = ::openPath,
                         plan = ::openPlan,
                         exam = ::newExam,
+                        focus = { nav.navigate("focus") { launchSingleTop = true } },
                         mistakes = ::openMistakes,
                         save = if (account != null && account.email == null) ({ nav.navigate("profile"); activity?.let { model.signIn(it) } }) else null,
                     ),
                     onChangeMinutes = { m -> model.updateSubject { it.copy(dailyMinutes = m) } },
                     onRecordExam = { result, next -> model.recordExam(result, state.readiness.overall, next) },
+                    focus = focus,
+                    millisLeft = model.focusTimer::millisLeft,
                     ads = ads,
                 )
             }
@@ -381,10 +398,22 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         onCards = { openCards(full) },
                         onQuiz = { openQuiz(full) },
                         onTutor = { askAbout(full) },
+                        onBlanks = { openBlanks(full) },
+                        onMatch = { openMatch(full) },
+                        folders = state.folders,
                         onBack = back,
                     )
                 }
             }
+            composable("blanks") {
+                val set = state.sets.firstOrNull { it.set.id == blanks?.setId }
+                BlankScreen(blanks, set, model::answerBlank, model::nextBlank, { set?.let(model::startBlanks) }, ads, back)
+            }
+            composable("match") {
+                val set = state.sets.firstOrNull { it.set.id == match?.setId }
+                MatchScreen(match, model::matchTime, model::pickMatch, { set?.let(model::startMatch) }, ads, back)
+            }
+            composable("focus") { FocusScreen(model.focusTimer, focus, state.day?.focusMinutes ?: 0, { model.stopFocus() }, back) }
             composable("learn/{id}") { entry ->
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full ->
                     LearnScreen(

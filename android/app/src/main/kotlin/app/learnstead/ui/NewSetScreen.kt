@@ -26,18 +26,26 @@ import app.learnstead.core.MAX_PAGES_PER_SET
 import app.learnstead.core.Material
 import app.learnstead.data.PageReader
 
+private val FILE_TYPES = arrayOf(
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    // The old formats can be picked too, and the app then says how to save them again.
+    "application/msword", "application/vnd.ms-powerpoint",
+)
+
 /** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
 fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
     var way by rememberSaveable { mutableStateOf(first) }
     var notes by rememberSaveable { mutableStateOf("") }
-    val pdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readPdf) }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readFile) }
     val photos = rememberPagePhotos(MAX_PAGES_PER_SET) { model.resetNewSet() }
 
     fun open(chosen: AddWay) = when (chosen) {
         AddWay.CAMERA -> photos.take()
         AddWay.PHOTOS -> photos.choose()
-        AddWay.PDF -> pdf.launch(arrayOf("application/pdf"))
+        AddWay.FILE -> file.launch(FILE_TYPES)
         AddWay.NOTES -> Unit
     }
 
@@ -100,7 +108,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewMo
                 }
             }
         }
-        AddWay.PDF -> SecondButton(if (form.pages.isEmpty()) "Choose a PDF" else "Choose another PDF", !busy) { open(now) }
+        AddWay.FILE -> SecondButton(if (form.pages.isEmpty()) "Choose a file" else "Choose another file", !busy) { open(now) }
         AddWay.NOTES -> OutlinedTextField(
             notes, { notes = it }, Modifier.fillMaxWidth().heightIn(min = 180.dp),
             enabled = !busy, label = { Text("Paste or type your notes") }, shape = androidx.compose.material3.MaterialTheme.shapes.medium,

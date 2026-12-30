@@ -51,6 +51,10 @@ def lines(x, y, widths, color, gap=5.5, width=2.6):
 
 
 ART = {
+    "blank": solid(rect(5, 9, 38, 28, 6), BLUE) + [path("M11,17h8M11,30h26M35,17h2", line=WHITE, width=3), path(rect(22, 13, 10.5, 8.5, 2.5), YELLOW), path("M11,23.5h16", line=WHITE, width=3)],
+    "match": solid(rect(5, 7, 18, 15, 4), SKY) + solid(rect(25, 24, 18, 15, 4), GREEN) + solid(rect(25, 7, 18, 15, 4), PINK) + solid(rect(5, 24, 18, 15, 4), PINK) + [path("M27,20l-6,6", line=INK, width=3.2)],
+    "timer": [path("M24,4v6M19,4.5h10M37,11l3,3", line=INK, width=3.4)] + solid(circle(24, 26, 15), RED) + [path(circle(24, 26, 10.5), WHITE), path("M24,26v-10.500a10.500,10.500 0 0 1 9.100,15.750z", YELLOW), path(circle(24, 26, 2), INK)],
+    "folder": [path("M6,14a4,4 0 0 1 4,-4h8l4,5h16a4,4 0 0 1 4,4v4h-36z", shade(YELLOW, -0.2))] + solid(rect(6, 18, 36, 21, 4), YELLOW) + shine(12, 24, 12),
     "cards": solid(rect(8, 9, 22, 27, 5), YELLOW) + solid(rect(18, 13, 22, 27, 5), ORANGE) + shine(23, 18, 11) + [path(circle(29, 28, 4), WHITE)],
     "quiz": solid("M12,8h24a6,6 0 0 1 6,6v16a6,6 0 0 1 -6,6h-10l-9,6v-6h-5a6,6 0 0 1 -6,-6v-16a6,6 0 0 1 6,-6z", RED) + [path("M19.5,18.5a4.7,4.7 0 1 1 6.6,4.3q-2.1,0.9 -2.1,3.2", line=WHITE, width=3.4), path(circle(24, 30.6, 2.1), WHITE)],
     "notes": solid(rect(9, 7, 30, 33, 5), BLUE) + [path(rect(15, 12, 19, 23, 2.5), WHITE)] + lines(18.5, 18, [12, 12, 7], SKY) + [path(f"M9,{y}h4", line=INK, width=2.6) for y in (15, 23, 31)],
