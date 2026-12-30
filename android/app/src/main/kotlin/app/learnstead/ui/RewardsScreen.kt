@@ -75,7 +75,7 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onRecord: (Str
             Pace(Mood.CHEER, 92.dp)
         }
         Text("Level $level", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Kind.CARDS.bright)
+        Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Gold)
         Text("${count(StudyRules.POINTS_PER_LEVEL - inLevel, "point")} to level ${level + 1}. You earn points by studying.", textAlign = TextAlign.Center)
     }
     Panel {
@@ -96,7 +96,7 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onRecord: (Str
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 RadioButton(color == current, onClick = null, enabled = open)
-                Box(Modifier.size(20.dp).background(color.scheme(dark).primary, CircleShape))
+                Box(Modifier.size(20.dp).background(Color(color.vivid), CircleShape))
                 Text(color.title, Modifier.weight(1f))
                 if (!open) Hint("Level ${color.level}")
             }
@@ -112,7 +112,7 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onRecord: (Str
                     if (badge == null) MaterialTheme.colorScheme.surfaceVariant else kind.color.bright,
                     if (badge == null) Modifier else Modifier.pop(400 + i * 140).clip(RoundedCornerShape(16.dp)).shine(true),
                     size = 52.dp,
-                    tint = if (badge == null) MaterialTheme.colorScheme.outline else Color(0xFF14213D),
+                    tint = if (badge == null) MaterialTheme.colorScheme.outline else Color.White,
                 )
                 Column {
                     Text(kind.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -142,7 +142,7 @@ private fun Week(state: StudyState) {
                     if (done) Kind.STREAK.bright else MaterialTheme.colorScheme.surfaceVariant,
                     if (done) Modifier.pop(250 + i * 90) else Modifier,
                     size = 34.dp,
-                    tint = if (done) Color(0xFF14213D) else MaterialTheme.colorScheme.outline,
+                    tint = if (done) Color.White else MaterialTheme.colorScheme.outline,
                 )
                 Text(
                     name,

@@ -377,7 +377,7 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
             if (session.inARow >= 3) {
                 Text(
                     "${session.inARow} in a row",
-                    Modifier.pop(250).background(Kind.STREAK.bright, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
+                    Modifier.pop(250).background(Gold, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Ink,
                 )
             }

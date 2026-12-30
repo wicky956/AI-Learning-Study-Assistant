@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -357,10 +358,10 @@ private fun TopicRow(number: Int, topic: PathTopic, set: FullSet?, open: Boolean
     val colors = MaterialTheme.colorScheme
     Row(Modifier.padding(14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         if (set?.set?.covered == true) {
-            Box(Modifier.size(36.dp).background(Kind.TUTOR.bright, CircleShape), Alignment.Center) { Mark(right = true, Ink, Modifier.size(28.dp)) }
+            Box(Modifier.size(36.dp).background(Kind.TUTOR.bright, CircleShape), Alignment.Center) { Mark(right = true, Color.White, Modifier.size(28.dp)) }
         } else {
             Box(Modifier.size(36.dp).background(if (open) Kind.CARDS.bright else colors.surfaceVariant, CircleShape), Alignment.Center) {
-                Text("$number", fontWeight = FontWeight.Bold, color = if (open) Ink else colors.onSurfaceVariant)
+                Text("$number", fontWeight = FontWeight.Bold, color = if (open) Color.White else colors.onSurfaceVariant)
             }
         }
         Column(Modifier.weight(1f)) {

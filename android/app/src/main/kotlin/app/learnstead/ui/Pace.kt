@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -15,12 +16,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -44,7 +48,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -54,78 +58,12 @@ import kotlinx.coroutines.delay
 /** Pace is the runner of the app. The face always says the same as the words next to it. */
 enum class Mood { CALM, CHEER, SORRY, THINK, SLEEP }
 
-private val Skin = Color(0xFFFF8A3D)
-private val Shade = Color(0xFFF26A1B)
-private val Cheek = Color(0xFFFF5D73)
+/** What Pace does while nothing else happens. */
+enum class Doing { STAND, READ, WAVE }
 
-/**
- * Draws Pace around [center]. [lids] closes the eyes from 0 to 1, [step] swings the legs from -1 to 1, and [lift] raises
- * the body from the ground in units of [r].
- */
-fun DrawScope.drawPace(center: Offset, r: Float, mood: Mood, lids: Float = 0f, step: Float = 0f, lift: Float = 0f) {
-    val c = center - Offset(0f, lift * r)
-    val thick = Stroke(r * 0.2f, cap = StrokeCap.Round)
-
-    // Legs and shoes. They swing in opposite directions.
-    listOf(-1, 1).forEach { side ->
-        val hip = c + Offset(side * r * 0.32f, r * 0.85f)
-        val foot = Offset(c.x + side * r * 0.34f + side * step * r * 0.42f, center.y + r * 1.42f - lift * r * 0.8f - (side * step).coerceAtLeast(0f) * r * 0.22f)
-        drawLine(Shade, hip, foot, r * 0.17f, StrokeCap.Round)
-        drawLine(Kind.CARDS.bright, foot - Offset(r * 0.06f, 0f), foot + Offset(r * 0.2f, 0f), r * 0.26f, StrokeCap.Round)
-    }
-    // Arms.
-    listOf(-1, 1).forEach { side ->
-        val shoulder = c + Offset(side * r * 0.9f, r * 0.15f)
-        val hand = when (mood) {
-            Mood.CHEER -> c + Offset(side * r * 1.38f, -r * 0.62f)
-            Mood.THINK -> if (side == 1) c + Offset(r * 0.62f, r * 0.68f) else c + Offset(-r * 1.22f, r * 0.6f)
-            else -> c + Offset(side * r * 1.2f, r * (0.55f - side * step * 0.3f))
-        }
-        if (mood != Mood.THINK || side == -1) drawLine(Shade, shoulder, hand, r * 0.2f, StrokeCap.Round)
-    }
-
-    val body = Path().apply { addOval(Rect(c, r)) }
-    drawPath(body, Shade)
-    clipPath(body) {
-        drawCircle(Skin, r, c - Offset(r * 0.07f, r * 0.1f))
-        // The headband.
-        drawArc(Color.White, 200f, 140f, false, Offset(c.x - r * 1.3f, c.y - r * 0.72f), Size(r * 2.6f, r * 1.9f), style = Stroke(r * 0.26f))
-    }
-    if (mood == Mood.THINK) {
-        drawLine(Shade, c + Offset(r * 0.95f, r * 0.3f), c + Offset(r * 0.42f, r * 0.72f), r * 0.2f, StrokeCap.Round)
-    }
-
-    val look = when (mood) {
-        Mood.THINK -> Offset(r * 0.1f, -r * 0.1f)
-        Mood.SORRY -> Offset(0f, r * 0.05f)
-        else -> Offset(r * 0.05f, 0f)
-    }
-    val open = if (mood == Mood.SLEEP) 0f else 1 - lids
-    listOf(-1, 1).forEach { side ->
-        val eye = c + Offset(side * r * 0.34f, r * 0.02f) + look
-        if (mood == Mood.CHEER || open < 0.15f) {
-            // Smiling eyes curve up, sleeping eyes curve down.
-            val up = mood == Mood.CHEER
-            drawArc(Ink, if (up) 180f else 0f, 180f, false, eye - Offset(r * 0.15f, r * if (up) 0.08f else 0.18f), Size(r * 0.3f, r * 0.26f), style = Stroke(r * 0.1f, cap = StrokeCap.Round))
-        } else {
-            drawOval(Ink, eye - Offset(r * 0.13f, r * 0.19f * open), Size(r * 0.26f, r * 0.38f * open))
-            drawCircle(Color.White, r * 0.055f * open, eye + Offset(r * 0.04f, -r * 0.08f))
-        }
-        if (mood == Mood.SORRY) {
-            drawLine(Ink, eye + Offset(-side * r * 0.14f, -r * 0.36f), eye + Offset(side * r * 0.16f, -r * 0.26f), r * 0.08f, StrokeCap.Round)
-        }
-        if (mood != Mood.SORRY) drawCircle(Cheek, r * 0.12f, c + Offset(side * r * 0.62f, r * 0.33f), alpha = 0.55f)
-    }
-
-    val mouth = c + Offset(look.x, r * 0.42f)
-    when (mood) {
-        Mood.CHEER -> drawArc(Ink, 0f, 180f, true, mouth - Offset(r * 0.26f, r * 0.24f), Size(r * 0.52f, r * 0.5f))
-        Mood.CALM -> drawArc(Ink, 20f, 140f, false, mouth - Offset(r * 0.2f, r * 0.24f), Size(r * 0.4f, r * 0.34f), style = Stroke(thick.width / 2, cap = StrokeCap.Round))
-        Mood.SORRY -> drawArc(Ink, 200f, 140f, false, mouth - Offset(r * 0.16f, 0f), Size(r * 0.32f, r * 0.26f), style = Stroke(thick.width / 2, cap = StrokeCap.Round))
-        Mood.THINK -> drawCircle(Ink, r * 0.08f, mouth + Offset(-r * 0.06f, 0f))
-        Mood.SLEEP -> drawOval(Ink, mouth - Offset(r * 0.08f, r * 0.08f), Size(r * 0.16f, r * 0.2f))
-    }
-}
+/** The small Pace that walks along roads and bars. [lids], [step] and [lift] are as in [Pose]. */
+fun DrawScope.drawPace(center: Offset, r: Float, mood: Mood, lids: Float = 0f, step: Float = 0f, lift: Float = 0f) =
+    drawPace(center, r, Pose(mood, lids, step, lift, ears = step * 0.8f, smile = 0.6f))
 
 /** Closes the eyes for a moment every few seconds. Between two blinks nothing is drawn, which saves battery. */
 @Composable
@@ -141,16 +79,59 @@ fun blink(): State<Float> {
     return lids.asState()
 }
 
-/** Pace as a picture. The words next to it carry the meaning, so it has no description of its own. */
+/** One time through a book, in seconds: two lines, over with the page, one more line, then a smile at the student. */
+private const val READING = 7.6f
+
+private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+private fun reading(t: Float, mood: Mood, lids: Float): Pose {
+    val down = part(t, 0f, 0.5f) - part(t, 6f, 6.4f)
+    val line = when {
+        t < 1.9f -> part(t, 0.5f, 1.8f)
+        t < 3.4f -> part(t, 2f, 3.3f)
+        t < 4.6f -> 1 - part(t, 3.4f, 4.2f)
+        else -> part(t, 4.6f, 5.9f)
+    }
+    val glad = part(t, 6.1f, 6.5f)
+    return Pose(
+        mood, lids, reads = true, page = part(t, 3.4f, 4.3f),
+        gaze = Offset((line * 1.9f - 0.95f) * down, 1.5f * down),
+        smile = 0.75f - 0.75f * down,
+        ears = sin((t - 6.2f) * 14f) * glad * (1 - part(t, 6.9f, 7.5f)) + 0.25f * sin(t * 1.65f) * down,
+        tilt = (line * 5f - 2.5f) * down + 4f * glad * (1 - part(t, 6.9f, 7.6f)),
+        lift = 0.05f * glad * (1 - part(t, 6.8f, 7.3f)),
+    )
+}
+
+/** Pace as a picture. The words next to it carry the meaning, so it has no description of its own. A calm Pace reads a book. */
 @Composable
-fun Pace(mood: Mood, size: Dp, modifier: Modifier = Modifier) {
+fun Pace(
+    mood: Mood,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    doing: Doing = if (mood == Mood.CALM && size >= 60.dp) Doing.READ else Doing.STAND,
+    @DrawableRes prop: Int? = null,
+) {
     val lids by blink()
+    val held = prop?.let { painterResource(it) }
     val move = remember(mood) { Animatable(0f) }
     LaunchedEffect(mood) {
         when (mood) {
             Mood.CHEER -> repeat(4) { move.animateTo(0f, keyframes { durationMillis = 460; 1f at 210 using FastOutSlowInEasing }) }
             Mood.SORRY -> move.animateTo(0f, keyframes { durationMillis = 700; 1f at 120; -1f at 300; 0.6f at 460 })
             else -> Unit
+        }
+    }
+    val time = remember(doing) { Animatable(0f) }
+    LaunchedEffect(doing) {
+        if (doing == Doing.STAND) return@LaunchedEffect
+        withInfiniteAnimationFrameNanos { }
+        val end = if (doing == Doing.READ) READING else 1.8f
+        while (true) {
+            delay(if (doing == Doing.READ) 900 else 500)
+            time.animateTo(end, tween((end * 1_000).toInt(), easing = LinearEasing))
+            time.snapTo(0f) // Looks the same as the end.
+            delay(if (doing == Doing.READ) 1_400 else 2_600)
         }
     }
     val slow = if (mood == Mood.THINK || mood == Mood.SLEEP) {
@@ -160,19 +141,41 @@ fun Pace(mood: Mood, size: Dp, modifier: Modifier = Modifier) {
     }
     Canvas(modifier.size(size)) {
         val r = this.size.minDimension * 0.3f
+        val middle = center + Offset(0f, r * 0.14f)
         val lift = if (mood == Mood.CHEER) move.value * 0.55f else 0f
-        val ground = Offset(center.x, center.y + r * 1.42f)
-        drawOval(Color.Black.copy(alpha = 0.14f), ground - Offset(r * (0.8f - lift * 0.5f), 0f), Size(r * (1.6f - lift), r * 0.28f))
-        val tilt = if (mood == Mood.SORRY) Offset(move.value * r * 0.14f, 0f) else Offset(0f, slow.value * r * 0.08f)
-        drawPace(center + tilt, r, mood, lids, step = if (mood == Mood.CHEER) move.value * 0.5f else 0f, lift = lift)
+        val ground = Offset(middle.x, middle.y + r * 1.36f)
+        drawOval(Color.Black.copy(alpha = 0.14f), ground - Offset(r * (0.8f - lift * 0.5f), 0f), Size(r * (1.6f - lift), r * 0.24f))
+        val pose = when (doing) {
+            Doing.READ -> reading(time.value, mood, lids)
+            Doing.WAVE -> {
+                val swing = sin(time.value / 1.8f * 18.85f)
+                Pose(mood, lids, smile = 1f, wave = swing, tilt = 4f + swing * 1.5f, ears = swing * 0.4f)
+            }
+            Doing.STAND -> Pose(
+                mood, lids, step = if (mood == Mood.CHEER) move.value * 0.5f else 0f, lift = lift, smile = 0.7f,
+                ears = if (mood == Mood.SORRY) move.value else slow.value * 0.5f + move.value * 0.6f,
+                tilt = if (mood == Mood.SORRY) move.value * 6f else slow.value * 3f, prop = held,
+            )
+        }
+        drawPace(middle, r, pose)
         if (mood == Mood.SLEEP) {
             repeat(2) { i ->
                 val s = r * (0.26f + i * 0.12f)
-                val at = center + Offset(r * (0.95f + i * 0.42f), -r * (0.75f + i * 0.5f) - slow.value * r * 0.15f)
+                val at = center + Offset(r * (1.1f + i * 0.36f), -r * (0.75f + i * 0.5f) - slow.value * r * 0.15f)
                 val z = Path().apply { moveTo(at.x, at.y); lineTo(at.x + s, at.y); lineTo(at.x, at.y + s); lineTo(at.x + s, at.y + s) }
-                drawPath(z, Skin, alpha = 0.5f + 0.4f * slow.value, style = Stroke(r * 0.09f, cap = StrokeCap.Round))
+                drawPath(z, Kind.CARDS.bright, alpha = 0.5f + 0.4f * slow.value, style = Stroke(r * 0.09f, cap = StrokeCap.Round))
             }
         }
+    }
+}
+
+/** The face of Pace in a circle, for small places. */
+@Composable
+fun PaceFace(size: Dp, modifier: Modifier = Modifier, back: Color = Color(0xFFFFE9DC), mood: Mood = Mood.CALM) {
+    val lids by blink()
+    Canvas(modifier.size(size).clip(CircleShape).background(back)) {
+        val r = this.size.minDimension * 0.36f
+        drawPace(center + Offset(0f, r * 0.42f), r, Pose(mood, lids, smile = 0.7f))
     }
 }
 
@@ -180,7 +183,7 @@ fun Pace(mood: Mood, size: Dp, modifier: Modifier = Modifier) {
 @Composable
 fun PaceSays(text: String, mood: Mood = Mood.CALM) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
     Pace(mood, 76.dp)
-    Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.STREAK.wash) {
+    Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.CARDS.wash) {
         Text(text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -225,7 +228,7 @@ fun MakingScene(kind: Kind) {
                 val width = page.width * (if (i % 3 == 2) 0.45f else 0.74f)
                 drawLine(if (y < at) kind.bright else line, Offset(page.left + page.width * 0.13f, y), Offset(page.left + page.width * 0.13f + width, y), 5.dp.toPx(), StrokeCap.Round)
             }
-            drawLine(Skin, Offset(page.left - 8.dp.toPx(), at), Offset(page.right + 8.dp.toPx(), at), 3.dp.toPx(), StrokeCap.Round)
+            drawLine(Kind.CARDS.bright, Offset(page.left - 8.dp.toPx(), at), Offset(page.right + 8.dp.toPx(), at), 3.dp.toPx(), StrokeCap.Round)
 
             // Three cards fly out one after another and land in a fan.
             repeat(3) { i ->

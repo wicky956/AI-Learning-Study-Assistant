@@ -7,6 +7,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -395,8 +396,8 @@ private fun StopRow(stop: Stop, onLeft: Boolean, now: Boolean, tag: String, modi
             if (now) {
                 Text(
                     tag,
-                    Modifier.align(Alignment.BottomCenter).offset(y = 6.dp).background(colors.primary, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp).clearAndSetSemantics { },
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.onPrimary,
+                    Modifier.align(Alignment.BottomCenter).offset(y = 6.dp).background(colors.surfaceContainerLow, CircleShape).border(2.dp, stop.kind.bright, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp).clearAndSetSemantics { },
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = stop.kind.text,
                 )
             }
         }

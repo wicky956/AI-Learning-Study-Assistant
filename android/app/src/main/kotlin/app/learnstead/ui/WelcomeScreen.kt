@@ -24,6 +24,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
 import app.learnstead.core.Skill
@@ -94,17 +97,17 @@ val DAILY_MINUTES = listOf(10, 15, 20, 25, 40)
 private val SUBJECTS = listOf("Biology", "Chemistry", "Physics", "Maths", "History", "Geography", "English", "Computer Science", "Economics")
 
 /** One page that shows the app, then one question on each page. Only the age and the subject are needed. */
-private enum class Welcome(val question: String, val kind: Kind, val mood: Mood = Mood.CALM) {
-    SHOW("", Kind.CARDS),
-    AGE("Hi, I'm Pace! How old are you?", Kind.STREAK, Mood.CHEER),
-    SUBJECT("What do you want to study first?", Kind.TUTOR),
-    LEVEL("Where do you study it?", Kind.EXAM),
-    SKILL("How well do you know it already?", Kind.QUIZ, Mood.THINK),
-    AIM("What is your aim?", Kind.CARDS, Mood.CHEER),
-    EXAM("When is your exam?", Kind.TUTOR),
-    MINUTES("How much time do you have each day?", Kind.STREAK),
-    REMINDER("Shall I remind you every day?", Kind.EXAM),
-    BEGIN("Your plan is ready!", Kind.TUTOR, Mood.CHEER),
+private enum class Welcome(val question: String, val tint: Long, val mood: Mood = Mood.CALM, val doing: Doing = Doing.STAND, val prop: Int? = null) {
+    SHOW("", 0xFFF3541A),
+    AGE("Hi, I'm Pace! How old are you?", 0xFFF3541A, doing = Doing.WAVE),
+    SUBJECT("What do you want to study first?", 0xFFD73986, doing = Doing.READ),
+    LEVEL("Where do you study it?", 0xFF6A46FE, prop = R.drawable.art_backpack),
+    SKILL("How well do you know it already?", 0xFF1753D7, Mood.THINK),
+    AIM("What is your aim?", 0xFF1083D4, prop = R.drawable.art_medal),
+    EXAM("When is your exam?", 0xFF0F9D63, prop = R.drawable.art_calendar),
+    MINUTES("How much time do you have each day?", 0xFFF3541A, prop = R.drawable.art_clock),
+    REMINDER("Shall I remind you every day?", 0xFFD73986, prop = R.drawable.art_bell),
+    BEGIN("Your plan is ready!", 0xFF6A46FE, Mood.CHEER),
 }
 
 @Composable
@@ -187,7 +190,7 @@ fun WelcomeScreen(model: StudyViewModel) {
             label = "welcome",
         ) { step ->
             val done = reached >= step.ordinal
-            val accent = step.kind.bright.darker(0.1f)
+            val accent = Color(step.tint)
             Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
                 Column(
                     Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -298,25 +301,38 @@ private fun SubjectChip(name: String, chosen: Boolean, accent: Color, modifier: 
     }
 }
 
+/** White clock and battery signs while the top of the page has a strong color. */
+@Composable
+private fun LightStatusBar() {
+    val window = LocalActivity.current?.window ?: return
+    val dark = isSystemInDarkTheme()
+    DisposableEffect(window, dark) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = !dark }
+    }
+}
+
 /** The colored block at the top of each question. */
 @Composable
 private fun QuestionHead(step: Welcome, onBack: () -> Unit) {
-    val color by animateColorAsState(step.kind.bright, tween(420), label = "head")
+    val color by animateColorAsState(Color(step.tint), tween(420), label = "head")
     val steps = Welcome.entries.size - 1
+    LightStatusBar()
     val part by animateFloatAsState(step.ordinal / steps.toFloat(), tween(500, easing = FastOutSlowInEasing), label = "steps")
     Column(
         Modifier.fillMaxWidth().background(color, RoundedCornerShape(0.dp, 0.dp, 32.dp, 32.dp)).statusBarsPadding().padding(start = 8.dp, end = 20.dp, bottom = 18.dp),
         Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back", tint = Ink) }
-            Box(Modifier.weight(1f).height(12.dp).background(Color.White.copy(alpha = 0.45f), CircleShape).semantics { contentDescription = "Step ${step.ordinal} of $steps" }) {
-                Box(Modifier.fillMaxWidth(part).height(12.dp).background(Ink, CircleShape))
+            IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back", tint = Color.White) }
+            Box(Modifier.weight(1f).height(12.dp).background(Color.White.copy(alpha = 0.32f), CircleShape).semantics { contentDescription = "Step ${step.ordinal} of $steps" }) {
+                Box(Modifier.fillMaxWidth(part).height(12.dp).background(Color.White, CircleShape))
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Text(step.question, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
-            Box(Modifier.size(92.dp).background(Color(0xFFFFF7E8), CircleShape), Alignment.Center) { Pace(step.mood, 80.dp) }
+            Text(step.question, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Box(Modifier.size(104.dp).background(Color(0xFFFFF7E8), CircleShape), Alignment.Center) { Pace(step.mood, 100.dp, doing = step.doing, prop = step.prop) }
         }
     }
 }
@@ -365,10 +381,10 @@ private fun PlanSummary(subject: String, level: String, aim: String, exam: Local
 private class Scene(val title: String, val text: String, val kind: Kind)
 
 private val SCENES = listOf(
-    Scene("Your pages become your lessons", "Add photos, a PDF or notes. You get short notes, flashcards and a quiz.", Kind.TUTOR),
+    Scene("Your pages become your lessons", "Add photos, a PDF or notes. You get short notes, flashcards and a quiz.", Kind.EXAM),
     Scene("Remember it with flashcards", "Each card comes back shortly before you would forget it.", Kind.CARDS),
     Scene("Find out what you know", "Quizzes explain every answer, and the tutor helps with mistakes.", Kind.QUIZ),
-    Scene("Always know the next step", "One road leads you to your exam, a little every day.", Kind.EXAM),
+    Scene("Always know the next step", "One road leads you to your exam, a little every day.", Kind.TUTOR),
 )
 private const val SCENE_MILLIS = 3_600L
 
@@ -410,7 +426,7 @@ private fun Showcase(onStart: () -> Unit) {
             }
         }
         Row(Modifier.semantics { contentDescription = "Page ${at + 1} of ${SCENES.size}" }, Arrangement.spacedBy(8.dp)) {
-            SCENES.indices.forEach { Box(Modifier.size(if (it == at) 26.dp else 9.dp, 9.dp).background(if (it == at) colors.primary else colors.outlineVariant, CircleShape)) }
+            SCENES.indices.forEach { Box(Modifier.size(if (it == at) 26.dp else 9.dp, 9.dp).background(if (it == at) colors.vivid else colors.outlineVariant, CircleShape)) }
         }
         MainButton("Get started", modifier = Modifier.widthIn(max = 520.dp), onClick = onStart)
     }
@@ -464,7 +480,7 @@ private fun QuizScene() {
     var picked by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(1_400); picked = true }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        Text("Which gas do plants take in?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
+        Text("Which gas do plants take in?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
         listOf("Oxygen", "Carbon dioxide", "Nitrogen").forEachIndexed { i, text ->
             val right = picked && i == 1
             Row(

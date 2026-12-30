@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.learnstead.R
 import java.time.Instant
 import java.time.LocalDate
@@ -119,8 +120,8 @@ fun ErrorText(text: String) = Text(text, style = MaterialTheme.typography.bodyMe
 @Composable
 fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Push(onClick, modifier.fillMaxWidth(), colors.primary, content = colors.onPrimary, enabled = enabled, face = Modifier.shine(shine && enabled)) {
-        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 15.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Push(onClick, modifier.fillMaxWidth(), colors.vivid, content = colors.onTertiary, enabled = enabled, face = Modifier.shine(shine && enabled)) {
+        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 15.dp), style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 

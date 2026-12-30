@@ -86,7 +86,7 @@ fun TipCard(tip: Tip, stays: Boolean = false, action: String? = null, onAction: 
     }
     Row(Modifier.fillMaxWidth().rise(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Pace(Mood.CALM, 76.dp)
-        Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.STREAK.wash) {
+        Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.CARDS.wash) {
             Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp)) {
                 Text(tip.text, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.align(Alignment.End)) {

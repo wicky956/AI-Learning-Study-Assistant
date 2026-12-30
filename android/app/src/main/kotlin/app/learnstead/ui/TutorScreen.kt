@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -152,7 +153,7 @@ fun TutorScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
-            Box(Modifier.size(52.dp).background(Kind.TUTOR.wash, CircleShape), Alignment.Center) { Pace(if (chat.waiting) Mood.THINK else Mood.CALM, 44.dp) }
+            Box(Modifier.size(52.dp).background(Kind.TUTOR.wash, CircleShape), Alignment.Center) { PaceFace(52.dp, back = Color.Transparent, mood = if (chat.waiting) Mood.THINK else Mood.CALM) }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("Tutor", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Hint(count(state.repliesLeft, "reply", "replies") + " left this month")
@@ -256,7 +257,7 @@ fun TutorScreen(
                 chat.draft, session::write, Modifier.weight(1f), label = { Text("Your question") }, maxLines = 4, shape = MaterialTheme.shapes.medium,
             )
             Push(
-                { session.send() }, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary,
+                { session.send() }, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.vivid, content = MaterialTheme.colorScheme.onTertiary,
                 enabled = chat.draft.isNotBlank() && !chat.waiting,
             ) { Text("Send", Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontWeight = FontWeight.Bold) }
         }
@@ -313,7 +314,8 @@ private fun Bubble(message: Message, state: StudyState, speak: Boolean, modifier
         Surface(
             Modifier.widthIn(max = 320.dp),
             shape = if (message.fromStudent) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp),
-            color = if (message.fromStudent) colors.primary else colors.surfaceContainerLow,
+            color = if (message.fromStudent) colors.vivid.darker(0.08f) else colors.surfaceContainerLow,
+            contentColor = if (message.fromStudent) Color.White else colors.onSurface,
         ) {
             val space = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             when {

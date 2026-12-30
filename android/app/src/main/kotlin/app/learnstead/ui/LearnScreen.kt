@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -131,7 +132,7 @@ fun Point(text: String, note: Note, full: FullSet, kind: Kind, number: Int, wait
     val places = remember(text, note.heading, full.cards) { KeyTerms.find(text, note.heading, full.cards.map { it.back }) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(if (big) 28.dp else 24.dp).background(kind.bright, CircleShape), Alignment.Center) {
-            Text("$number", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text("$number", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
         }
         MarkedText(
             text,

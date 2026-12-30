@@ -135,7 +135,7 @@ fun PageStrip(photos: PagePhotos, enabled: Boolean) {
                 Box(Modifier.size(104.dp, 138.dp).pop().semantics { contentDescription = "Page ${i + 1}" }) {
                     PageImage(uri, Modifier.fillMaxSize().padding(top = 6.dp, end = 6.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, colors.outlineVariant, RoundedCornerShape(14.dp)))
                     Text(
-                        "${i + 1}", Modifier.align(Alignment.BottomStart).padding(8.dp).background(colors.primary, CircleShape).padding(horizontal = 9.dp, vertical = 2.dp),
+                        "${i + 1}", Modifier.align(Alignment.BottomStart).padding(8.dp).background(colors.vivid, CircleShape).padding(horizontal = 9.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.onPrimary,
                     )
                     Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(enabled = enabled, role = Role.Button) { photos.remove(uri) }) {

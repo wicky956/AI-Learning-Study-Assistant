@@ -92,7 +92,7 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
         Text("What you get", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Free", Modifier.width(62.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
-        Text("Pro", Modifier.width(62.dp).background(colors.primary, CircleShape).padding(vertical = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimary)
+        Text("Pro", Modifier.width(62.dp).background(colors.vivid, CircleShape).padding(vertical = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimary)
     }
     listOf(
         Offered(R.drawable.art_cards, "Study sets a month", "${Use.SETS.free}", "${Use.SETS.pro}"),

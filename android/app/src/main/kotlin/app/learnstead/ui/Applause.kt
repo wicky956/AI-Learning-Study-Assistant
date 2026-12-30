@@ -78,7 +78,7 @@ fun Applause(sound: Sound) {
         sounds.play(if (new.isEmpty()) sound else Sound.BADGE, 0)
     }
     news?.forEach { text ->
-        Surface(Modifier.pop(100), shape = CircleShape, color = Kind.CARDS.bright, contentColor = Ink) {
+        Surface(Modifier.pop(100), shape = CircleShape, color = Gold, contentColor = Ink) {
             Text(text, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
     }

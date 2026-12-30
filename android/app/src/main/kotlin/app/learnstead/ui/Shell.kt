@@ -83,9 +83,9 @@ fun TabPage(state: StudyState, top: TopLinks, content: @Composable ColumnScope.(
 fun TopRow(state: StudyState, top: TopLinks) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
     val colors = MaterialTheme.colorScheme
     Push(
-        top.onProfile, Modifier.size(48.dp, 51.dp).semantics { contentDescription = "Profile and settings" }, color = Kind.STREAK.wash.over(colors.surfaceContainerLow),
+        top.onProfile, Modifier.size(48.dp, 51.dp).semantics { contentDescription = "Profile and settings" }, color = Color(0xFFFFE9DC),
         edge = colors.outlineVariant.darker(0.06f), radius = 24.dp, lip = 3.dp, line = colors.outlineVariant,
-    ) { Pace(Mood.CALM, 42.dp) }
+    ) { PaceFace(48.dp) }
     Box(Modifier.weight(1f)) {
         Pill(top.onSubjects, Modifier.semantics { contentDescription = "Subject: ${state.subject.name}. Change or add a subject" }) {
             Art(subjectArt(state.subject.name), 24.dp)
@@ -123,7 +123,7 @@ fun BottomRow(route: String?, menu: Boolean, onOpen: (MainTab) -> Unit, onMenu: 
         MainTab.entries.forEach { tab ->
             val selected = (route ?: MainTab.STUDY.name) == tab.name
             val scale by animateFloatAsState(if (selected) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "tab")
-            val back by animateColorAsState(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent, label = "tab color")
+            val back by animateColorAsState(if (selected) colors.vivid.copy(alpha = 0.16f) else Color.Transparent, label = "tab color")
             val ink = if (selected) colors.primary else colors.onSurfaceVariant
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(back).selectable(selected, role = Role.Tab) { onOpen(tab) }.heightIn(min = 54.dp).padding(vertical = 6.dp),
@@ -143,12 +143,12 @@ private fun AddButton(open: Boolean, onClick: () -> Unit) {
     val turn by animateFloatAsState(if (open) 45f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "add")
     Push(
         onClick, Modifier.size(62.dp, 67.dp).semantics { contentDescription = if (open) "Close the menu" else "Add material" },
-        color = colors.primary, radius = 31.dp, lip = 5.dp,
+        color = colors.vivid, radius = 31.dp, lip = 5.dp,
     ) {
         androidx.compose.foundation.Canvas(Modifier.size(26.dp).graphicsLayer { rotationZ = turn }) {
             val thick = 4.dp.toPx()
-            drawLine(colors.onPrimary, Offset(center.x, thick), Offset(center.x, size.height - thick), thick, StrokeCap.Round)
-            drawLine(colors.onPrimary, Offset(thick, center.y), Offset(size.width - thick, center.y), thick, StrokeCap.Round)
+            drawLine(Color.White, Offset(center.x, thick), Offset(center.x, size.height - thick), thick, StrokeCap.Round)
+            drawLine(Color.White, Offset(thick, center.y), Offset(size.width - thick, center.y), thick, StrokeCap.Round)
         }
     }
 }

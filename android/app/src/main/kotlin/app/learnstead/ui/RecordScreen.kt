@@ -75,7 +75,7 @@ fun Stars(rating: SubjectRating?, size: Dp) {
     val star = painterResource(R.drawable.ic_star)
     val rest = MaterialTheme.colorScheme.outlineVariant
     val shown by grow((rating?.stars ?: 0.0).toFloat())
-    Canvas(Modifier.size(size * 5, size)) { drawStars(star, shown, Kind.CARDS.bright, rest) }
+    Canvas(Modifier.size(size * 5, size)) { drawStars(star, shown, Gold, rest) }
 }
 
 /** A short look at one subject that opens the whole record. */

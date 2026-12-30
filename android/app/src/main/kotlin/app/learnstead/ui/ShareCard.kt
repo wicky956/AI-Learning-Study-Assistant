@@ -42,7 +42,7 @@ import kotlinx.coroutines.withContext
 
 private const val WIDTH = 1080
 private const val HEIGHT = 1350
-private val Blue = Color(0xFF1D4ED8)
+private val Orange = Color(0xFFE94A12)
 
 /** Five stars next to each other, filled from the left up to [filled]. */
 fun DrawScope.drawStars(star: Painter, filled: Float, color: Color, rest: Color, side: Float = size.height) {
@@ -73,7 +73,7 @@ fun rememberShareCard(subject: String, tier: Tier?, rating: SubjectRating, quest
                     drawText(shown, topLeft = Offset(80f, top))
                 }
                 val pale = Color.White.copy(alpha = 0.8f)
-                drawRect(Blue)
+                drawRect(Orange)
                 // The lanes of a running track.
                 listOf(0f, 70f, 140f).forEach { drawCircle(Color.White.copy(alpha = 0.06f), 620f - it, Offset(WIDTH / 2f, 520f)) }
                 line("Learnstead", 70f, 52)
@@ -86,7 +86,7 @@ fun rememberShareCard(subject: String, tier: Tier?, rating: SubjectRating, quest
 
                 line(tier?.let { "${it.label} badge" } ?: "My rating", 710f, 60, medal)
                 translate(WIDTH / 2f - 275f, 820f) {
-                    drawStars(star, rating.stars.toFloat(), Kind.CARDS.bright, Color.White.copy(alpha = 0.25f), side = 110f)
+                    drawStars(star, rating.stars.toFloat(), Gold, Color.White.copy(alpha = 0.25f), side = 110f)
                 }
                 line(rating.label, 960f, 110)
                 line("${count(questions, "question")} answered", 1115f, 46, pale, FontWeight.Medium)

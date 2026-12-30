@@ -1,4 +1,4 @@
 <resources>
     <style name="Theme.Learnstead" parent="android:Theme.Material.Light.NoActionBar" />
-    <color name="brand">#1D4ED8</color>
+    <color name="brand">#F3541A</color>
 </resources>

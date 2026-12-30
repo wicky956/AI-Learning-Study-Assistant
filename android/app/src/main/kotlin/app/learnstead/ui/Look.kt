@@ -54,23 +54,26 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Each activity has one color and one icon, the same on every screen. */
+/** Each activity has one color and one icon, the same on every screen. White is readable on all of them. */
 enum class Kind(@param:DrawableRes val icon: Int, @param:DrawableRes val art: Int, val bright: Color, val strong: Color, private val pale: Color) {
-    CARDS(R.drawable.ic_cards, R.drawable.art_cards, Color(0xFFFFC53D), Color(0xFF92400E), Color(0xFFFCD34D)),
-    QUIZ(R.drawable.ic_quiz, R.drawable.art_quiz, Color(0xFFFF6B81), Color(0xFFBE123C), Color(0xFFFDA4AF)),
-    TUTOR(R.drawable.ic_spark, R.drawable.art_tutor, Color(0xFF2DD4BF), Color(0xFF0F766E), Color(0xFF5EEAD4)),
-    EXAM(R.drawable.ic_timer, R.drawable.art_exam, Color(0xFFA78BFA), Color(0xFF6D28D9), Color(0xFFC4B5FD)),
-    STREAK(R.drawable.ic_streak, R.drawable.art_flame, Color(0xFFFF8A3D), Color(0xFFC2410C), Color(0xFFFDBA74)),
+    CARDS(R.drawable.ic_cards, R.drawable.art_cards, Color(0xFFF3541A), Color(0xFFB8340A), Color(0xFFFF9A73)),
+    QUIZ(R.drawable.ic_quiz, R.drawable.art_quiz, Color(0xFF1083D4), Color(0xFF0A639F), Color(0xFF7CC7FF)),
+    TUTOR(R.drawable.ic_spark, R.drawable.art_tutor, Color(0xFF0F9D63), Color(0xFF0B7A4B), Color(0xFF5EE0A8)),
+    EXAM(R.drawable.ic_timer, R.drawable.art_exam, Color(0xFF6A46FE), Color(0xFF5430D8), Color(0xFFB3A0FF)),
+    STREAK(R.drawable.ic_streak, R.drawable.art_flame, Color(0xFFD73986), Color(0xFFB8246C), Color(0xFFFF94C4)),
     ;
 
     /** Readable as text on the page. */
     val text @Composable get() = if (isSystemInDarkTheme()) pale else strong
 
     /** A light wash for backgrounds. */
-    val wash @Composable get() = bright.copy(alpha = if (isSystemInDarkTheme()) 0.16f else 0.22f)
+    val wash @Composable get() = bright.copy(alpha = if (isSystemInDarkTheme()) 0.24f else 0.13f)
 }
 
 val Ink = Color(0xFF14213D)
+
+/** Stars, medals and full laps. */
+val Gold = Color(0xFFFFC53D)
 
 @Composable
 fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = Ink) =
@@ -89,8 +92,8 @@ fun PanelHead(title: String, hint: String?, kind: Kind, @DrawableRes art: Int = 
         }
     }
 
-private val heroColor @Composable get() = MaterialTheme.colorScheme.run { if (isSystemInDarkTheme()) primaryContainer else primary }
-private val onHero @Composable get() = MaterialTheme.colorScheme.run { if (isSystemInDarkTheme()) onPrimaryContainer else onPrimary }
+private val heroColor @Composable get() = MaterialTheme.colorScheme.vivid.darker(0.03f)
+private val onHero @Composable get() = MaterialTheme.colorScheme.onTertiary
 
 /** The one strong block of color at the top of a page. */
 @Composable
@@ -142,7 +145,7 @@ fun Track(progress: () -> Float, modifier: Modifier = Modifier, content: @Compos
             val at = measure.length * progress().coerceIn(0f, 1f)
             path.reset()
             measure.getSegment(0f, at, path)
-            drawPath(path, Kind.CARDS.bright, style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, Gold, style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
             val runner = if (at == 0f) Offset(bounds.center.x, bounds.bottom) else measure.getPosition(at)
             // The feet move with the distance, so Pace stands still when the progress does.
             val step = if (progress() in 0.001f..0.999f) sin(at / 9.dp.toPx()) else 0f
@@ -204,7 +207,7 @@ fun Celebration(confetti: Boolean, content: @Composable ColumnScope.() -> Unit) 
 fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrate: Boolean, sound: Sound = if (celebrate) Sound.FINISH else Sound.READY) = Celebration(celebrate) {
     if (percent != null) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Ring(percent, Kind.CARDS.bright, 132.dp, track = onHero.copy(alpha = 0.18f))
+            Ring(percent, Gold, 132.dp, track = onHero.copy(alpha = 0.18f))
             Pace(if (celebrate) Mood.CHEER else Mood.CALM, 84.dp)
         }
     } else {
@@ -216,7 +219,7 @@ fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrat
         val earned by grow(points.toFloat(), wait = 500)
         Surface(shape = CircleShape, color = onHero.copy(alpha = 0.16f), contentColor = onHero) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_star), contentDescription = null, Modifier.size(18.dp), tint = Kind.CARDS.bright)
+                Icon(painterResource(R.drawable.ic_star), contentDescription = null, Modifier.size(18.dp), tint = Gold)
                 Text("+${earned.roundToInt()} points", fontWeight = FontWeight.SemiBold)
             }
         }

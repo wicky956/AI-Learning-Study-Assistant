@@ -217,7 +217,7 @@ private fun QuestionDots(exam: FullExam, index: Int, onGo: (Int) -> Unit) {
                     .border(2.5.dp, if (i == index) colors.onSurface else Color.Transparent, CircleShape).clip(CircleShape).clickable { onGo(i) }
                     .clearAndSetSemantics { contentDescription = "Go to question ${i + 1}, ${if (answered) "answered" else "open"}"; onClick { onGo(i); true } },
                 Alignment.Center,
-            ) { Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (answered) Ink else colors.onSurfaceVariant) }
+            ) { Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (answered) Color.White else colors.onSurfaceVariant) }
         }
     }
 }
