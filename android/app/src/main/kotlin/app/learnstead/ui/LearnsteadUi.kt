@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import app.learnstead.core.StudyRules
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -59,14 +60,6 @@ import app.learnstead.data.MistakeTopic
 import app.learnstead.reminders.Reminders
 import app.learnstead.sound.Sounds
 import app.learnstead.store.Store
-
-private enum class MainTab(val label: String, @DrawableRes val icon: Int) {
-    TODAY("Today", R.drawable.ic_today),
-    LIBRARY("Library", R.drawable.ic_library),
-    TUTOR("Tutor", R.drawable.ic_tutor),
-    PLAN("Plan", R.drawable.ic_plan),
-    SETTINGS("Settings", R.drawable.ic_settings),
-}
 
 /** The parts of the app that differ between the release, a test build and the automated tests. */
 class AppParts(
@@ -131,9 +124,12 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     val quiz by model.quiz.collectAsStateWithLifecycle()
     val newSet by model.newSet.collectAsStateWithLifecycle()
 
-    fun addMaterial() {
+    var menu by rememberSaveable { mutableStateOf(false) }
+
+    fun addMaterial(way: AddWay? = null) {
+        menu = false
         model.resetNewSet()
-        nav.navigate("new")
+        nav.navigate("new?way=${way?.name.orEmpty()}")
     }
 
     fun openQuiz(set: FullSet) {
@@ -158,11 +154,11 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
         reason = why
         nav.navigate("upgrade") { launchSingleTop = true }
     }
-    // It waits for the Today page, so it never interrupts studying.
+    // It waits for the Study page, so it never interrupts studying.
     val page by nav.currentBackStackEntryAsState()
-    val onToday = page?.destination?.route == MainTab.TODAY.name
-    LaunchedEffect(suggested, onToday) {
-        suggested?.takeIf { onToday }?.let {
+    val onStudy = page?.destination?.route == MainTab.STUDY.name
+    LaunchedEffect(suggested, onStudy) {
+        suggested?.takeIf { onStudy }?.let {
             // The student may have bought Pro since then.
             if (!state.isPro) openUpgrade(it)
             model.upgrade.value = null
@@ -179,17 +175,32 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     }
 
     fun openTab(tab: MainTab) = nav.navigate(tab.name) {
-        popUpTo(MainTab.TODAY.name) { saveState = true }
+        popUpTo(MainTab.STUDY.name) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
 
     fun openCards() {
-        model.startCards(state.dueCards)
+        // With nothing due, the student can still practise the ones that come next.
+        model.startCards(state.dueCards.ifEmpty { state.sets.flatMap { it.cards }.sortedBy { it.due }.take(StudyRules.MAX_SESSION_CARDS) })
         nav.navigate("cards")
     }
 
+    fun openCards(set: FullSet) {
+        val (due, later) = set.cards.sortedBy { it.due }.partition { !it.due.isAfter(state.now) }
+        model.startCards(due.ifEmpty { later }.take(StudyRules.MAX_SESSION_CARDS))
+        nav.navigate("cards")
+    }
+
+    fun askAbout(set: FullSet) {
+        model.tutor.hideMistakes()
+        model.tutor.write("Explain the main idea of ${set.set.title}")
+        nav.navigate("ask") { launchSingleTop = true }
+    }
+
     fun openStep(step: FirstStep) {
+        // Every other step needs a set.
+        if (state.sets.isEmpty()) return addMaterial()
         when (step) {
             FirstStep.MATERIAL -> addMaterial()
             FirstStep.NOTES -> state.firstNotes?.let { nav.navigate("learn/${it.set.id}") }
@@ -212,8 +223,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     }
 
     val first by model.firstPage.collectAsStateWithLifecycle()
-    LaunchedEffect(first, onToday) {
-        if (first == null || !onToday) return@LaunchedEffect
+    LaunchedEffect(first, onStudy) {
+        if (first == null || !onStudy) return@LaunchedEffect
         when (first) {
             FirstMaterial.OWN -> addMaterial()
             FirstMaterial.AI -> openPath()
@@ -224,13 +235,16 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
 
     fun openRecord(subjectId: String) = nav.navigate("record/$subjectId")
 
-    val goHome = { nav.popBackStack(MainTab.TODAY.name, inclusive = false); Unit }
+    val goHome = { nav.popBackStack(MainTab.STUDY.name, inclusive = false); Unit }
     val back = { nav.popBackStack(); Unit }
 
-    Scaffold(
+    val top = TopLinks({ nav.navigate("profile") { launchSingleTop = true } }, { nav.navigate("subjects") { launchSingleTop = true } }, { nav.navigate("rewards") { launchSingleTop = true } })
+    fun openPlan() = nav.navigate("plan") { launchSingleTop = true }
+
+    Box { Scaffold(
         bottomBar = {
             AnimatedVisibility(page == null || MainTab.entries.any { it.name == page?.destination?.route }, enter = expandVertically(), exit = shrinkVertically()) {
-                Tabs(page?.destination?.route, ::openTab)
+                BottomRow(page?.destination?.route, menu, ::openTab) { menu = !menu }
             }
         },
         // Each page keeps clear of the status bar by itself.
@@ -238,7 +252,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
     ) { padding ->
         NavHost(
             nav,
-            startDestination = MainTab.TODAY.name,
+            startDestination = MainTab.STUDY.name,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             // Tabs fade into each other. Pages above them slide in from the right and leave the same way.
             enterTransition = { fadeIn(tween(220, 60)) + if (toTab()) scaleIn(tween(280), 0.97f) else slideInHorizontally(tween(320)) { it / 4 } },
@@ -246,33 +260,34 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             popEnterTransition = { fadeIn(tween(220, 60)) },
             popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { it / 4 } },
         ) {
-            composable(MainTab.TODAY.name) {
-                TodayScreen(
+            composable(MainTab.STUDY.name) {
+                StudyScreen(
                     state,
-                    onCards = ::openCards,
-                    onQuiz = { state.quizSet?.let(::openQuiz) },
-                    onAdd = ::addMaterial,
-                    onSample = { model.addSample() },
+                    top,
+                    StudyLinks(
+                        cards = ::openCards,
+                        quiz = { state.quizSet?.let(::openQuiz) },
+                        step = ::openStep,
+                        add = ::addMaterial,
+                        sample = { model.addSample() },
+                        path = ::openPath,
+                        plan = ::openPlan,
+                        exam = ::newExam,
+                        mistakes = ::openMistakes,
+                        save = if (account != null && account.email == null) ({ nav.navigate("profile"); activity?.let { model.signIn(it) } }) else null,
+                    ),
                     onChangeMinutes = { m -> model.updateSubject { it.copy(dailyMinutes = m) } },
                     onRecordExam = { result, next -> model.recordExam(result, state.readiness.overall, next) },
-                    onSubjects = { nav.navigate("subjects") },
-                    onRewards = { nav.navigate("rewards") },
-                    onPracticeExam = ::newExam,
-                    onStep = ::openStep,
-                    onPlan = { openTab(MainTab.PLAN) },
-                    onMistakes = ::openMistakes,
-                    onPath = ::openPath,
-                    onSave = if (account != null && account.email == null) ({ openTab(MainTab.SETTINGS); activity?.let { model.signIn(it) } }) else null,
                     ads = ads,
                 )
             }
             composable(MainTab.LIBRARY.name) {
-                LibraryScreen(state, { nav.navigate("set/$it") }, ::addMaterial, ::openPath)
+                LibraryScreen(state, top, { nav.navigate("set/$it") }, ::openCards, ::openQuiz, ::askAbout, { addMaterial() }, ::openPath)
             }
             composable(MainTab.TUTOR.name) {
-                TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry, ::extraLesson)
+                TutorScreen(state, model.tutor, ads, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson)
             }
-            composable(MainTab.PLAN.name) {
+            composable("plan") {
                 PlanScreen(
                     state,
                     onDate = { d -> model.updateSubject { it.copy(examDate = d, startedOn = state.today) } },
@@ -282,9 +297,10 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onNewExam = ::newExam,
                     onOpenExam = { model.exam.open(it); nav.navigate("exam") },
                     onUpgrade = { openUpgrade(UpgradeReason.MENU) },
+                    onBack = back,
                 )
             }
-            composable(MainTab.SETTINGS.name) {
+            composable("profile") {
                 SettingsScreen(
                     state.profile,
                     state.isPro,
@@ -305,11 +321,12 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     accountPanel = { account?.let { AccountPanel(it, model) } },
                     signedIn = account?.email != null,
                     testPanel = parts.testPanel,
+                    onBack = back,
                 )
             }
             composable("ask") {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    TutorScreen(state, model.tutor, ads, ::addMaterial, ::openUpgrade, ::retry, ::extraLesson, onBack = back)
+                    TutorScreen(state, model.tutor, ads, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, onBack = back)
                 }
             }
             composable("path") {
@@ -360,7 +377,9 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         model,
                         onLearn = { nav.navigate("learn/${full.set.id}") },
                         onLesson = { openLesson(OpenLesson(full.set.id)) },
+                        onCards = { openCards(full) },
                         onQuiz = { openQuiz(full) },
+                        onTutor = { askAbout(full) },
                         onBack = back,
                     )
                 }
@@ -376,14 +395,14 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     )
                 }
             }
-            composable("new") {
+            composable("new?way={way}") { entry ->
                 LaunchedEffect(newSet.createdId) {
                     newSet.createdId?.let { id ->
-                        nav.navigate("set/$id?new=true") { popUpTo("new") { inclusive = true } }
+                        nav.navigate("set/$id?new=true") { popUpTo("new?way={way}") { inclusive = true } }
                         model.resetNewSet()
                     }
                 }
-                NewSetScreen(newSet, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() }, onPath = { model.resetNewSet(); nav.popBackStack(); openPath() })
+                NewSetScreen(newSet, AddWay.entries.firstOrNull { it.name == entry.arguments?.getString("way") }, state.setsLeft, model, if (state.isPro) null else ({ openUpgrade(UpgradeReason.SETS) }), onBack = { model.resetNewSet(); back() }, onPath = { model.resetNewSet(); nav.popBackStack(); openPath() })
             }
             composable("cards") {
                 CardsScreen(
@@ -423,20 +442,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
         }
     }
+    AddMenu(menu, { menu = false }, ::addMaterial) { menu = false; openPath() }
+    }
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.toTab() = MainTab.entries.any { it.name == targetState.destination.route }
-
-@Composable
-private fun Tabs(route: String?, onOpen: (MainTab) -> Unit) = NavigationBar {
-    MainTab.entries.forEach { tab ->
-        val selected = (route ?: MainTab.TODAY.name) == tab.name
-        val scale by animateFloatAsState(if (selected) 1.18f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "tab")
-        NavigationBarItem(
-            selected = selected,
-            onClick = { onOpen(tab) },
-            icon = { Icon(painterResource(tab.icon), contentDescription = null, Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) },
-            label = { Text(tab.label, maxLines = 1) },
-        )
-    }
-}

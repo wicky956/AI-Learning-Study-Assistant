@@ -17,6 +17,9 @@ data class TodayProgress(val cardTarget: Int, val cardsReviewed: Int, val quizNe
             cardsReviewed >= cardTarget && (!quizNeeded || quizzesFinished > 0)
 }
 
+/** How well one card is known, from never seen to safe for weeks. */
+enum class CardLevel { NEW, LEARNING, FAMILIAR, MASTERED }
+
 object StudyRules {
     const val MAX_SESSION_CARDS = 40
     const val QUIZ_LENGTH = 10
@@ -24,8 +27,21 @@ object StudyRules {
     const val POINTS_PER_LEVEL = 500
     const val MASTERED = 0.85
     private const val REMEMBERED_STABILITY_DAYS = 1.0
+    private const val FAMILIAR_STABILITY_DAYS = 7.0
+    private const val MASTERED_STABILITY_DAYS = 21.0
     private const val REMEMBERED_CHANCE = 0.9
     private const val RECENT_QUIZZES = 10
+
+    /** Counts the days for which the student will most likely remember the card. */
+    fun cardLevel(card: CardMemory): CardLevel {
+        val days = card.stability ?: 0.0
+        return when {
+            card.lastReview == null -> CardLevel.NEW
+            days >= MASTERED_STABILITY_DAYS -> CardLevel.MASTERED
+            days >= FAMILIAR_STABILITY_DAYS -> CardLevel.FAMILIAR
+            else -> CardLevel.LEARNING
+        }
+    }
 
     fun isOldEnough(age: Int) = age >= MIN_AGE
 

@@ -436,7 +436,7 @@ class StudyViewModel(
     }
 
     fun readPhotos(uris: List<Uri>) = read {
-        NewSet("", if (uris.size == 1) "Photo" else "${uris.size} photos", pageReader.readPhotos(uris))
+        NewSet("", if (uris.size == 1) "Photo" else "${uris.size} photographed pages", pageReader.readPhotos(uris))
     }
 
     private fun read(block: suspend () -> NewSet) {

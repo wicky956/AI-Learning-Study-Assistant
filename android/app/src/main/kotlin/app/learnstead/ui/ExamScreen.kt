@@ -1,5 +1,22 @@
 package app.learnstead.ui
 
+import app.learnstead.R
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,9 +119,17 @@ class ExamSession(private val repository: StudyRepository, private val scope: Co
 }
 
 @Composable
-fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, onMistakes: (MistakeTopic) -> Unit, onBack: () -> Unit) = SubPage("Practice exam", onBack) {
+fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, onMistakes: (MistakeTopic) -> Unit, onBack: () -> Unit) {
     val current by session.state.collectAsStateWithLifecycle()
     val exam = state.exams.firstOrNull { it.exam.id == current.examId }
+    val running = exam?.takeIf { it.exam.finishedAt == null }
+    var index by rememberSaveable(running?.exam?.id) { mutableIntStateOf(running?.questions?.indexOfFirst { it.answer == null }?.coerceAtLeast(0) ?: 0) }
+    var submit by rememberSaveable { mutableStateOf(false) }
+    SubPage(
+    "Practice exam", onBack,
+    actions = { if (running != null) Clock(current.secondsLeft) },
+    bottom = running?.let { { ExamButtons(index, it.questions.size, { index = it }) { submit = true } } },
+) {
     when {
         current.creating -> {
             Panel {
@@ -123,50 +148,77 @@ fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, on
             MainButton("Make practice exam", shine = true) { session.create() }
         }
         exam == null -> Unit // It was just saved and shows up in a moment.
-        exam.exam.finishedAt == null -> RunningExam(exam, current.secondsLeft, session, onBack)
+        exam.exam.finishedAt == null -> RunningExam(exam, index.coerceIn(exam.questions.indices), { index = it }, submit, { submit = it }, session, onBack)
         else -> {
             val asked = exam.questions.map { it.id }.toSet()
             val topic = state.mistakes.firstOrNull { topic -> topic.questions.any { it.id in asked } }
             ExamResultView(exam, state.sets, session, current.outcome, onRecord, topic?.let { { onMistakes(it) } })
         }
     }
+    }
 }
 
 @Composable
-private fun RunningExam(exam: FullExam, secondsLeft: Int, session: ExamSession, onBack: () -> Unit) {
-    var index by rememberSaveable(exam.exam.id) {
-        mutableIntStateOf(exam.questions.indexOfFirst { it.answer == null }.coerceAtLeast(0))
+private fun Clock(secondsLeft: Int) = Row(
+    Modifier.padding(end = 16.dp).background(Kind.EXAM.wash, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+) {
+    Art(R.drawable.art_clock, 20.dp)
+    Text("%d:%02d".format(secondsLeft / 60, secondsLeft % 60), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+}
+
+/** Forward and back stay in the same place. The last question leads to the end. */
+@Composable
+private fun ExamButtons(index: Int, count: Int, onGo: (Int) -> Unit, onSubmit: () -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
+        SecondButton("Back", index > 0, Modifier.weight(1f)) { onGo(index - 1) }
+        if (index < count - 1) MainButton("Next", modifier = Modifier.weight(2f)) { onGo(index + 1) } else MainButton("Finish exam", modifier = Modifier.weight(2f), onClick = onSubmit)
     }
-    var submit by rememberSaveable { mutableStateOf(false) }
+
+@Composable
+private fun RunningExam(exam: FullExam, index: Int, onGo: (Int) -> Unit, submit: Boolean, onSubmit: (Boolean) -> Unit, session: ExamSession, onBack: () -> Unit) {
     LaunchedEffect(exam.exam.id) { session.run(exam) }
     DisposableEffect(exam.exam.id) { onDispose { session.pause() } }
 
     val questions = exam.questions
-    val question = questions[index.coerceIn(questions.indices)]
+    val question = questions[index]
     val open = questions.count { it.answer == null }
-    Row(Modifier.fillMaxWidth()) {
-        Text("Question ${index + 1} of ${questions.size}", Modifier.weight(1f))
-        Text("%d:%02d left".format(secondsLeft / 60, secondsLeft % 60), fontWeight = FontWeight.SemiBold)
-    }
-    RunBar((questions.size - open).toFloat() / questions.size, Kind.EXAM.bright)
+    Text("Question ${index + 1} of ${questions.size}", style = MaterialTheme.typography.labelLarge, color = Kind.EXAM.text)
+    QuestionDots(exam, index, onGo)
     Text(question.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     question.choices.forEachIndexed { i, choice ->
         Choice(i, choice, if (question.answer == i) ChoiceLook.SELECTED else ChoiceLook.OPEN) { session.answer(question, i) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val size = Modifier.weight(1f).heightIn(min = 52.dp)
-        OutlinedButton({ index-- }, size, enabled = index > 0) { Text("Back") }
-        OutlinedButton({ index++ }, size, enabled = index < questions.lastIndex) { Text("Next") }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        TextButton(onBack) { Text("Pause and continue later") }
+        TextButton({ onSubmit(true) }) { Text("Submit exam") }
     }
-    MainButton("Submit exam") { submit = true }
-    TextButton(onBack) { Text("Pause and continue later") }
     if (submit) {
         ConfirmDialog(
             "Submit your exam?",
             if (open == 0) "You answered every question." else "${count(open, "question")} without an answer will count as wrong.",
             "Submit",
             session::finish,
-        ) { submit = false }
+        ) { onSubmit(false) }
+    }
+}
+
+/** One dot for each question: full when it is answered. A tap goes there. */
+@Composable
+private fun QuestionDots(exam: FullExam, index: Int, onGo: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    val far = with(LocalDensity.current) { 38.dp.roundToPx() }
+    LaunchedEffect(index) { scroll.animateScrollTo((index - 3).coerceAtLeast(0) * far) }
+    Row(Modifier.horizontalScroll(scroll), Arrangement.spacedBy(6.dp)) {
+        exam.questions.forEachIndexed { i, question ->
+            val answered = question.answer != null
+            Box(
+                Modifier.size(32.dp).background(if (answered) Kind.EXAM.bright else colors.surfaceVariant, CircleShape)
+                    .border(2.5.dp, if (i == index) colors.onSurface else Color.Transparent, CircleShape).clip(CircleShape).clickable { onGo(i) }
+                    .clearAndSetSemantics { contentDescription = "Go to question ${i + 1}, ${if (answered) "answered" else "open"}"; onClick { onGo(i); true } },
+                Alignment.Center,
+            ) { Text("${i + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (answered) Ink else colors.onSurfaceVariant) }
+        }
     }
 }
 

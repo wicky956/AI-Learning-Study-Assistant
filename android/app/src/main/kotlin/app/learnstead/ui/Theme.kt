@@ -21,36 +21,36 @@ import androidx.compose.ui.unit.sp
 import app.learnstead.R
 
 private val Light = lightColorScheme(
-    background = Color(0xFFF8FAFC),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFF8FAFC),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = Color(0xFF475569),
+    background = Color(0xFFF7F6F3),
+    onBackground = Color(0xFF16181D),
+    surface = Color(0xFFF7F6F3),
+    onSurface = Color(0xFF16181D),
+    surfaceVariant = Color(0xFFEAE7E0),
+    onSurfaceVariant = Color(0xFF575B65),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
     surfaceContainer = Color.White,
     surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = Color(0xFFE2E8F0),
-    outline = Color(0xFF94A3B8),
-    outlineVariant = Color(0xFFE2E8F0),
+    surfaceContainerHighest = Color(0xFFEAE7E0),
+    outline = Color(0xFF8E919A),
+    outlineVariant = Color(0xFFE4E0D8),
     error = Color(0xFFB91C1C),
 )
 
 private val Dark = darkColorScheme(
-    background = Color(0xFF0B1220),
-    onBackground = Color(0xFFE2E8F0),
-    surface = Color(0xFF0B1220),
-    onSurface = Color(0xFFE2E8F0),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFFA3B1C6),
-    surfaceContainerLowest = Color(0xFF131C2E),
-    surfaceContainerLow = Color(0xFF131C2E),
-    surfaceContainer = Color(0xFF131C2E),
-    surfaceContainerHigh = Color(0xFF1A2540),
-    surfaceContainerHighest = Color(0xFF1E293B),
-    outline = Color(0xFF64748B),
-    outlineVariant = Color(0xFF26324A),
+    background = Color(0xFF0E0F12),
+    onBackground = Color(0xFFF1F1F3),
+    surface = Color(0xFF0E0F12),
+    onSurface = Color(0xFFF1F1F3),
+    surfaceVariant = Color(0xFF2A2C32),
+    onSurfaceVariant = Color(0xFFABAFB9),
+    surfaceContainerLowest = Color(0xFF1A1C20),
+    surfaceContainerLow = Color(0xFF1A1C20),
+    surfaceContainer = Color(0xFF1A1C20),
+    surfaceContainerHigh = Color(0xFF212329),
+    surfaceContainerHighest = Color(0xFF2A2C32),
+    outline = Color(0xFF747882),
+    outlineVariant = Color(0xFF303339),
 )
 
 /** Right and wrong are also told apart by words, never by colour alone. */
@@ -73,7 +73,7 @@ private val Type = Typography().run {
     )
 }
 
-private val RoundShapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(24.dp))
+private val RoundShapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp))
 
 /** Colors that open with levels. They change the look only, never what the student can do. */
 enum class AppColor(

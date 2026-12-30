@@ -1,5 +1,14 @@
 package app.learnstead.ui
 
+import androidx.compose.foundation.layout.Box
+import app.learnstead.core.StudyRules
+import app.learnstead.core.CardLevel
+import app.learnstead.R
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,34 +52,67 @@ import app.learnstead.sound.Sound
 import kotlin.math.roundToInt
 
 @Composable
-fun LibraryScreen(state: StudyState, onOpen: (String) -> Unit, onAdd: () -> Unit, onPath: () -> Unit) = TabPage("Library") {
-    if (state.sets.isEmpty()) Hint("Your study sets will be here.")
-    state.sets.forEachIndexed { i, full ->
-        val kind = Kind.entries[i % Kind.entries.size]
-        val source = remember { MutableInteractionSource() }
-        Card(
-            onClick = { onOpen(full.set.id) },
-            modifier = Modifier.fillMaxWidth().rise().press(source),
-            interactionSource = source,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Row(Modifier.padding(16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                Ring((state.mastery.getValue(full.set.id) * 100).roundToInt(), kind.bright, 58.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+fun LibraryScreen(state: StudyState, top: TopLinks, onOpen: (String) -> Unit, onCards: (FullSet) -> Unit, onQuiz: (FullSet) -> Unit, onTutor: (FullSet) -> Unit, onAdd: () -> Unit, onPath: () -> Unit) = TabPage(state, top) {
+    Text("Your study sets", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    PathBanner(state, onPath)
+    if (state.sets.isEmpty()) {
+        Panel {
+            PanelHead("Nothing here yet", "Photos of pages, a PDF or your notes become notes, flashcards and a quiz.", Kind.CARDS, R.drawable.art_library)
+            MainButton("Add material", shine = true, onClick = onAdd)
+        }
+    }
+    state.sets.forEach { full -> key(full.set.id) { SetCard(full, { onOpen(full.set.id) }, { onCards(full) }, { onQuiz(full) }, { onTutor(full) }) } }
+}
+
+/** One set with how well its cards are known, and every way to study it. */
+@Composable
+private fun SetCard(full: FullSet, onOpen: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onOpen, Modifier.fillMaxWidth().rise(), edge = colors.outlineVariant.darker(0.06f), line = colors.outlineVariant, radius = 24.dp, align = Alignment.CenterStart) {
+        Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Art(if (full.set.aiWritten) R.drawable.art_spark else subjectArt(full.set.title), 36.dp)
+                Column(Modifier.weight(1f)) {
                     PanelTitle(full.set.title)
-                    Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + (if (full.set.covered) ". Covered." else "") + if (full.set.aiWritten) " Written by AI." else "")
+                    Hint("${count(full.cards.size, "card")}, ${count(full.usableQuestions.size, "question")}" + if (full.set.aiWritten) ". Written by AI" else "")
                 }
+                if (full.set.covered) Art(R.drawable.art_done, 28.dp, Modifier.semantics { contentDescription = "Covered" })
+            }
+            if (full.cards.isNotEmpty()) LevelRows(levelsOf(full.cards))
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                Way(R.drawable.art_notes, "Notes", onOpen)
+                if (full.cards.isNotEmpty()) Way(R.drawable.art_cards, "Cards", onCards)
+                if (full.usableQuestions.isNotEmpty()) Way(R.drawable.art_quiz, "Quiz", onQuiz)
+                Way(R.drawable.art_tutor, "Tutor", onTutor)
             }
         }
     }
-    MainButton("Add material", onClick = onAdd)
-    SecondButton("AI Study Path", onClick = onPath)
 }
 
 @Composable
-fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onQuiz: () -> Unit, onBack: () -> Unit) = SubPage(full.set.title, onBack) {
+private fun RowScope.Way(art: Int, name: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onClick, Modifier.weight(1f), colors.background, colors.outlineVariant.darker(0.06f), radius = 14.dp, lip = 3.dp, line = colors.outlineVariant) {
+        Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Art(art, 26.dp)
+            Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+    }
+}
+
+/** Leads to the AI Study Path, with its progress once there is one. */
+@Composable
+private fun PathBanner(state: StudyState, onPath: () -> Unit) = PickRow(
+    R.drawable.art_spark, "AI Study Path", Modifier.rise(),
+    if (state.path.isEmpty()) "No material? The AI plans your course and writes the lessons." else pathProgress(state), onClick = onPath,
+)
+
+@Composable
+fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () -> Unit, onLesson: () -> Unit, onCards: () -> Unit, onQuiz: () -> Unit, onTutor: () -> Unit, onBack: () -> Unit) = SubPage(
+    full.set.title, onBack,
+    actions = { SetMenu(full, model, onBack) },
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var delete by rememberSaveable { mutableStateOf(false) }
     if (isNew) {
         Celebration(confetti = true) {
             Pace(Mood.CHEER, 104.dp)
@@ -78,16 +120,17 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
             Applause(Sound.READY)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Amount(full.notes.size, "Notes", Kind.TUTOR, 0)
-        Amount(full.cards.size, "Cards", Kind.CARDS, 1)
-        Amount(full.usableQuestions.size, "Questions", Kind.QUIZ, 2)
+    val levels = levelsOf(full.cards)
+    if (full.cards.isNotEmpty()) {
+        Panel {
+            PanelTitle(if (levels.getValue(CardLevel.NEW) == full.cards.size) "${count(full.cards.size, "card")} to learn" else "How well you know this")
+            if (levels.values.count { it > 0 } > 1) LevelBar(levels)
+            LevelRows(levels)
+        }
     }
     if (tab == 0 && full.notes.any { it.bullets.isNotEmpty() }) TipCard(Tip.NEW_SET)
     if (full.set.aiWritten) SecondButton("Read the lesson", onClick = onLesson)
-    PrimaryTabRow(tab) {
-        listOf("Notes", "Cards", "Quiz").forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) }
-    }
+    ArtTabs(listOf("Notes" to R.drawable.art_notes, "Cards" to R.drawable.art_cards, "Quiz" to R.drawable.art_quiz), tab) { tab = it }
     when (tab) {
         0 -> {
             if (full.notes.any { it.bullets.isNotEmpty() }) {
@@ -115,7 +158,7 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
             }
         }
         1 -> {
-            if (full.cards.isEmpty()) Hint("This set has no cards.")
+            if (full.cards.isEmpty()) Hint("This set has no cards.") else MainButton("Practise ${count(minOf(full.cards.size, StudyRules.MAX_SESSION_CARDS), "card")}", shine = true, onClick = onCards)
             EditButton("Add a card", listOf("Front" to "", "Back" to ""), label = "Add your own card") { (front, back) ->
                 model.addCard(full.set.id, front, back)
             }
@@ -135,7 +178,7 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
             }
         }
         2 -> {
-            if (full.usableQuestions.isEmpty()) Hint("This set has no questions.") else MainButton("Start quiz", onClick = onQuiz)
+            if (full.usableQuestions.isEmpty()) Hint("This set has no questions.") else MainButton("Start quiz", shine = true, onClick = onQuiz)
             full.usableQuestions.sortedBy { it.position }.forEach { question ->
                 key(question.id) {
                     Panel {
@@ -150,33 +193,34 @@ fun SetScreen(full: FullSet, isNew: Boolean, model: StudyViewModel, onLearn: () 
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("I have covered this topic", fontWeight = FontWeight.SemiBold)
-            Hint("A finished quiz also marks it.")
+    PickRow(R.drawable.art_tutor, "Ask the tutor about this", hint = "It explains your own pages.", onClick = onTutor)
+    Panel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("I have covered this topic", fontWeight = FontWeight.SemiBold)
+                Hint("A finished quiz also marks it.")
+            }
+            Switch(full.set.covered, { model.setCovered(full.set.id, it) })
         }
-        Switch(full.set.covered, { model.setCovered(full.set.id, it) })
     }
-    TextButton({ delete = true }) { Text("Delete this set", color = MaterialTheme.colorScheme.error) }
+}
+
+/** Things that are needed rarely stay out of the way. */
+@Composable
+private fun SetMenu(full: FullSet, model: StudyViewModel, onBack: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var delete by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { Text("⋮", Modifier.clearAndSetSemantics { contentDescription = "More" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem({ Text("Delete this set", color = MaterialTheme.colorScheme.error) }, { open = false; delete = true })
+        }
+    }
     if (delete) {
         ConfirmDialog("Delete this set?", "Its notes, cards and questions will be removed from this phone.", "Delete", {
             onBack()
             model.deleteSet(full.set.id)
         }) { delete = false }
-    }
-}
-
-/** How much of one thing the set has. */
-@Composable
-private fun RowScope.Amount(n: Int, name: String, kind: Kind, position: Int) {
-    val shown by grow(n.toFloat(), wait = 200 + position * 120)
-    Column(
-        Modifier.weight(1f).pop(position * 90).background(kind.wash, RoundedCornerShape(20.dp)).padding(vertical = 12.dp)
-            .clearAndSetSemantics { contentDescription = "$n $name" },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("${shown.roundToInt()}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = kind.text)
-        Text(name, style = MaterialTheme.typography.labelMedium)
     }
 }
 

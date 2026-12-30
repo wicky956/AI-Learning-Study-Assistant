@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -53,12 +55,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Each activity has one color and one icon, the same on every screen. */
-enum class Kind(@param:DrawableRes val icon: Int, val bright: Color, private val strong: Color, private val pale: Color) {
-    CARDS(R.drawable.ic_cards, Color(0xFFFFC53D), Color(0xFF92400E), Color(0xFFFCD34D)),
-    QUIZ(R.drawable.ic_quiz, Color(0xFFFF6B81), Color(0xFFBE123C), Color(0xFFFDA4AF)),
-    TUTOR(R.drawable.ic_spark, Color(0xFF2DD4BF), Color(0xFF0F766E), Color(0xFF5EEAD4)),
-    EXAM(R.drawable.ic_timer, Color(0xFFA78BFA), Color(0xFF6D28D9), Color(0xFFC4B5FD)),
-    STREAK(R.drawable.ic_streak, Color(0xFFFF8A3D), Color(0xFFC2410C), Color(0xFFFDBA74)),
+enum class Kind(@param:DrawableRes val icon: Int, @param:DrawableRes val art: Int, val bright: Color, val strong: Color, private val pale: Color) {
+    CARDS(R.drawable.ic_cards, R.drawable.art_cards, Color(0xFFFFC53D), Color(0xFF92400E), Color(0xFFFCD34D)),
+    QUIZ(R.drawable.ic_quiz, R.drawable.art_quiz, Color(0xFFFF6B81), Color(0xFFBE123C), Color(0xFFFDA4AF)),
+    TUTOR(R.drawable.ic_spark, R.drawable.art_tutor, Color(0xFF2DD4BF), Color(0xFF0F766E), Color(0xFF5EEAD4)),
+    EXAM(R.drawable.ic_timer, R.drawable.art_exam, Color(0xFFA78BFA), Color(0xFF6D28D9), Color(0xFFC4B5FD)),
+    STREAK(R.drawable.ic_streak, R.drawable.art_flame, Color(0xFFFF8A3D), Color(0xFFC2410C), Color(0xFFFDBA74)),
     ;
 
     /** Readable as text on the page. */
@@ -76,17 +78,11 @@ fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier
         Icon(painterResource(icon), contentDescription = null, Modifier.size(size * 0.58f), tint = tint)
     }
 
-/** The top of a panel: icon, title and one line under it. */
+/** The top of a panel: a colored picture, a title and one line under it. */
 @Composable
-fun PanelHead(title: String, hint: String?, kind: Kind, @DrawableRes icon: Int = kind.icon, done: Boolean = false) =
+fun PanelHead(title: String, hint: String?, kind: Kind, @DrawableRes art: Int = kind.art, done: Boolean = false) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        if (done) {
-            Box(Modifier.pop(300).size(44.dp).background(Kind.TUTOR.bright, RoundedCornerShape(14.dp)), Alignment.Center) {
-                Mark(right = true, Ink, Modifier.size(34.dp), wait = 500)
-            }
-        } else {
-            IconTile(icon, kind.bright)
-        }
+        ArtTile(if (done) R.drawable.art_done else art, if (done) Kind.TUTOR else kind, if (done) Modifier.pop(300) else Modifier)
         Column(Modifier.weight(1f)) {
             PanelTitle(title)
             if (hint != null) Hint(hint)
@@ -98,14 +94,13 @@ private val onHero @Composable get() = MaterialTheme.colorScheme.run { if (isSys
 
 /** The one strong block of color at the top of a page. */
 @Composable
-fun Hero(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Surface(
-    modifier.fillMaxWidth().rise(),
-    shape = RoundedCornerShape(28.dp),
-    color = heroColor,
-    contentColor = onHero,
-) {
-    Column(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally, content)
-}
+fun Hero(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    CompositionLocalProvider(LocalContentColor provides onHero) {
+        Column(
+            modifier.fillMaxWidth().rise().slab(heroColor, heroColor.darker(), radius = 28.dp, lip = 5.dp).padding(20.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally, content,
+        )
+    }
 
 /** A stadium around [bounds], from the middle of the bottom straight and against the clock, as on a real running track. */
 private fun lap(bounds: Rect): Path = Path().apply {

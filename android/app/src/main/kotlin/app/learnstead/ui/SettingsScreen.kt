@@ -58,7 +58,8 @@ fun SettingsScreen(
     accountPanel: @Composable () -> Unit,
     signedIn: Boolean,
     testPanel: @Composable () -> Unit,
-) = TabPage("Settings") {
+    onBack: () -> Unit,
+) = SubPage("Profile and settings", onBack) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -106,7 +107,7 @@ fun SettingsScreen(
         SwitchRow("Vibration", "A light touch when you answer or swipe a card.", profile.vibrationOn) { onChange(profile.copy(vibrationOn = it)) }
     }
     Panel {
-        PanelHead("How Learnstead works", "Every feature in a few words, and the first steps again.", Kind.TUTOR, R.drawable.ic_spark)
+        PanelHead("How Learnstead works", "Every feature in a few words, and the first steps again.", Kind.TUTOR, R.drawable.art_spark)
         SecondButton("Open the guide", onClick = onHelp)
     }
     Panel {
@@ -114,7 +115,7 @@ fun SettingsScreen(
             if (isPro) "Learnstead Pro is active" else "Learnstead Pro",
             if (isPro) "See what is included or manage your plan." else "More sets, tutor replies and practice exams, and no ads.",
             Kind.CARDS,
-            R.drawable.ic_premium,
+            R.drawable.art_crown,
         )
         SecondButton(if (isPro) "Your plan" else "See Pro", onClick = onUpgrade)
     }
@@ -122,7 +123,7 @@ fun SettingsScreen(
     Panel {
         PanelHead(
             "Your data",
-            if (signedIn) "Your sets and results are kept on this phone and saved in your account." else "Your sets and results are kept on this phone, and in your Google backup if you use one.", Kind.TUTOR, R.drawable.ic_data,
+            if (signedIn) "Your sets and results are kept on this phone and saved in your account." else "Your sets and results are kept on this phone, and in your Google backup if you use one.", Kind.TUTOR, R.drawable.art_cloud,
         )
         SecondButton("Export my data") { save.launch("learnstead-export.json") }
         TextButton({ delete = true }) { Text("Delete everything", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }

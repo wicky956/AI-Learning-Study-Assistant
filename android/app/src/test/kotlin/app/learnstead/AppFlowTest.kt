@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -65,6 +66,8 @@ class AppFlowTest {
 
     @Before
     fun open() {
+        // The provider remembers the folder of the test before this one.
+        androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() }
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
         model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts())
@@ -84,6 +87,15 @@ class AppFlowTest {
         ui.waitForIdle()
     }
 
+    /** For buttons without words on them. */
+    private fun press(description: String) {
+        ui.waitUntil(10_000) { ui.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty() }
+        val node = ui.onAllNodes(hasContentDescription(description))[0]
+        if (node.fetchSemanticsNode().isInsideScroll()) node.performScrollTo()
+        node.performClick()
+        ui.waitForIdle()
+    }
+
     private fun SemanticsNode.isInsideScroll() = generateSequence(parent) { it.parent }.any { SemanticsActions.ScrollBy in it.config }
 
     private fun shot(name: String) {
@@ -93,13 +105,24 @@ class AppFlowTest {
     }
 
     private fun onboard(age: String, button: String) {
-        tap("Skip")
+        waitFor("Your pages become your lessons")
+        shot("0-show")
+        tap("Get started")
         ui.onNodeWithText("Your age").performTextInput(age)
+        shot("1-age")
         tap("Next")
         waitFor("Subject")
         ui.onNodeWithText("Subject").performTextInput("Biology")
         shot("1-subject")
-        repeat(3) { tap("Next") }
+        tap("Next")
+        waitFor("Where do you study it?")
+        shot("1-level")
+        listOf("College", "Intermediate", "Pass the exam", "I have no date yet").forEach(::tap)
+        waitFor("20 minutes")
+        shot("1-minutes")
+        tap("20 minutes")
+        waitFor("Shall I remind you")
+        shot("1-reminder")
         tap("Yes, remind me")
         shot("1-begin")
         tap(button)
@@ -107,7 +130,7 @@ class AppFlowTest {
 
     @Test
     fun youngerThan13IsStopped() {
-        listOf("Next", "Next", "Get started").forEach(::tap)
+        tap("Get started")
         tap("Next")
         waitFor("Enter your age")
         ui.onNodeWithText("Your age").performTextInput("12")
@@ -120,7 +143,7 @@ class AppFlowTest {
     fun progressIsSavedAndComesBackOnANewPhone() {
         onboard("20", "Try a sample chapter")
         waitFor("1 of 5 done")
-        tap("Settings")
+        press("Profile and settings")
         tap("Sign in with Google")
         waitFor("Your progress is saved")
         waitFor("Last saved")
@@ -131,8 +154,8 @@ class AppFlowTest {
         ui.activity.getSharedPreferences("account", 0).edit().clear().commit()
         model = StudyViewModel(repository, PageReader(ui.activity), store, accounts())
         newPhone.value = model
-        waitFor("Skip")
-        tap("Skip")
+        waitFor("Get started")
+        tap("Get started")
         ui.onNodeWithText("Your age").performTextInput("21")
         tap("Next")
         waitFor("Used Learnstead before?")
@@ -148,7 +171,7 @@ class AppFlowTest {
             online.save("test-sara", repository.backup.make()!!.data, null, replace = true)
             repository.updateProfile { it.copy(points = 777) }
         }
-        tap("Settings")
+        press("Profile and settings")
         tap("Save now")
         waitFor("Which progress do you want to keep?")
         tap("Keep what is on this phone")
@@ -157,7 +180,7 @@ class AppFlowTest {
         tap("Delete everything")
         waitFor("and your saved progress from your account")
         tap("Delete")
-        waitFor("Know what to study today")
+        waitFor("Your pages become your lessons")
         assertEquals(null, model.account!!.value.email)
         assertEquals(null, kotlinx.coroutines.runBlocking { online.load("test-sara", null) })
     }
@@ -168,7 +191,7 @@ class AppFlowTest {
         waitFor("1 of 5 done")
         assertTrue(model.study.profile.reminderOn)
         shot("1-steps")
-        tap("Read step by step")
+        tap("Read the short notes")
         model.study.firstNotes!!.notes.sortedBy { it.position }.forEach { note ->
             waitFor(note.heading)
             repeat(note.bullets.size - 1) { tap("Next point") }
@@ -179,11 +202,11 @@ class AppFlowTest {
         waitFor("Say the answer in your head")
         tap("Got it")
         waitUntilGone("Say the answer in your head")
-        repeat(10) { tap("Show answer"); tap("Good") }
-        tap("Back to Today")
+        repeat(10) { tap("Show answer"); tap("I knew it") }
+        tap("Continue learning")
         waitFor("3 of 5 done")
 
-        tap("Open the quiz")
+        tap("Take a short quiz")
         waitFor("Pick one answer")
         repeat(10) { i ->
             val question = model.quiz.value!!.question!!
@@ -192,13 +215,13 @@ class AppFlowTest {
             tap(if (i == 9) "Finish" else "Next question")
             if (i == 0) waitUntilGone("Pick one answer")
         }
-        tap("Back to Today")
-        tap("Open the tutor")
+        tap("Continue learning")
+        tap("Ask the tutor")
         waitFor("Ask in your own words")
         ui.onNode(hasSetTextAction()).performTextInput("What is ATP?")
         tap("Send")
         waitFor("Test reply")
-        tap("Today")
+        tap("Study")
         waitFor("You know the basics")
         shot("1-steps-done")
         tap("Got it")
@@ -207,15 +230,15 @@ class AppFlowTest {
         // Later tips come one at a time.
         waitFor("You have made progress")
         tap("Got it")
-        waitFor("Plan shows what comes next")
-        tap("See plan")
+        waitFor("Your plan shows what comes next")
+        ui.onAllNodesWithText("See plan").let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
         waitFor("Readiness combines")
         back()
         waitFor("makes your streak longer")
         tap("Got it")
         waitUntilGone("makes your streak longer")
 
-        tap("Settings")
+        press("Profile and settings")
         tap("Open the guide")
         shot("1-guide")
         tap("Show the first steps and tips again")
@@ -227,12 +250,12 @@ class AppFlowTest {
     @Test
     fun sampleChapterFromCardsToFinishedDay() {
         onboard("20", "Try a sample chapter")
-        waitFor("10 cards due")
+        waitFor("1 of 5 done")
         shot("2-today")
-        tap("Review cards")
+        tap("Practise with flashcards")
         tap("Show answer")
         shot("3-card")
-        tap("Again")
+        tap("Didn't know it")
         // The open card can be swiped as well: left to see it again, right when it was known.
         tap("Show answer")
         swipeCard(right = false)
@@ -240,7 +263,7 @@ class AppFlowTest {
         tap("Show answer")
         swipeCard(right = true)
         assertEquals(1, model.cards.value!!.remembered)
-        repeat(9) { tap("Show answer"); tap("Good") }
+        repeat(9) { tap("Show answer"); tap("I knew it") }
         waitFor("You remembered 10 cards")
         tap("Take a short quiz")
         repeat(10) { i ->
@@ -268,11 +291,13 @@ class AppFlowTest {
         waitFor("off your list")
         shot("4-fixed")
         assertTrue(model.study.mistakes.isEmpty())
-        tap("Back to Today")
+        tap("Continue learning")
         waitFor("Today's plan is done")
         shot("5-done")
         tap("Library")
-        waitFor("Covered")
+        waitFor("Your study sets")
+        assertTrue(ui.onAllNodes(hasContentDescription("Covered")).fetchSemanticsNodes().isNotEmpty())
+        shot("6-library")
         ui.onNodeWithText("Cellular Respiration", substring = true).performClick()
         waitFor("Core Equation")
         shot("6-notes")
@@ -289,10 +314,13 @@ class AppFlowTest {
         shot("6c-learned")
         back()
         ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        tap("Plan")
+        back()
+        tap("Study")
+        tap("See plan")
         waitFor("Your days")
         shot("7-plan")
-        tap("Settings")
+        back()
+        press("Profile and settings")
         waitFor("Daily reminder")
         shot("8-settings")
         tap("Listen to one")
@@ -302,7 +330,8 @@ class AppFlowTest {
         tap("Vibration")
         ui.waitUntil(5_000) { ui.waitForIdle(); !model.study.profile.vibrationOn }
         heard.clear()
-        tap("Today")
+        back()
+        tap("Study")
         tap("Take another quiz")
         waitFor("Question 1 of 10")
         tap(model.quiz.value!!.question!!.rightAnswer)
@@ -322,8 +351,9 @@ class AppFlowTest {
 
     private fun addNotes(title: String, text: String) {
         // The welcome opens this page by itself.
-        waitFor("Photo")
-        tap("Notes")
+        waitFor("What do you have?")
+        shot("9-add")
+        tap("Type or paste notes")
         ui.onNodeWithText("Paste or type your notes").performTextInput(text)
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput(title)
         shot("9-new-set")
@@ -334,13 +364,43 @@ class AppFlowTest {
     }
 
     @Test
+    fun severalPagesArePhotographedForOneSet() {
+        onboard("20", "Try a sample chapter")
+        waitFor("1 of 5 done")
+        press("Add material")
+        waitFor("What do you have?")
+        shot("26-menu")
+        tap("Take photos")
+        // Google's scanner is missing here, so the phone's own camera opens.
+        photograph()
+        waitFor("1 page of 20")
+        tap("Take another page")
+        photograph()
+        waitFor("2 pages of 20")
+        tap("Take another page")
+        photograph()
+        waitFor("Read 3 pages")
+        shot("26-pages")
+        press("Remove page 2")
+        waitFor("Read 2 pages")
+    }
+
+    private fun photograph() {
+        lateinit var camera: org.robolectric.shadows.ShadowActivity.IntentForResult
+        ui.waitUntil(10_000) { shadowOf(ui.activity).nextStartedActivityForResult?.also { camera = it } != null }
+        assertEquals(android.provider.MediaStore.ACTION_IMAGE_CAPTURE, camera.intent.action)
+        ui.activityRule.scenario.onActivity { shadowOf(it).receiveResult(camera.intent, android.app.Activity.RESULT_OK, null) }
+        ui.waitForIdle()
+    }
+
+    @Test
     fun ownNotesBecomeASetAndTheStreakEndsAfterMissedDays() {
         onboard("20", "Add my material")
         addNotes("Photosynthesis", NOTES)
-        waitFor("cards due")
+        waitFor("1 of 5 done")
         val cards = model.study.dueCards.size
-        tap("Review cards")
-        repeat(cards) { tap("Show answer"); tap("Good") }
+        tap("Practise with flashcards")
+        repeat(cards) { tap("Show answer"); tap("I knew it") }
         tap("Take a short quiz")
         val questions = model.quiz.value!!.questions.size
         repeat(questions) {
@@ -348,7 +408,7 @@ class AppFlowTest {
             tap(question.choices[question.correctIndex])
             tap(if (it == questions - 1) "Finish" else "Next question")
         }
-        tap("Back to Today")
+        tap("Continue learning")
         // The first finished quiz on the student's own material is the moment to show Pro, once.
         waitFor("You finished a quiz from your own material")
         shot("11-upgrade")
@@ -356,6 +416,7 @@ class AppFlowTest {
         waitFor("Your streak is 1 day")
         clock.advance(Duration.ofDays(14))
         model.refresh()
+        press("Streak: 0 days. See your rewards")
         waitFor("Streak: 0 days")
     }
 
@@ -373,7 +434,8 @@ class AppFlowTest {
         waitFor("In short")
         shot("12-tutor")
 
-        tap("Plan")
+        tap("Study")
+        tap("See plan")
         tap("New practice exam")
         tap("Make practice exam")
         waitFor("Question 1 of")
@@ -397,16 +459,15 @@ class AppFlowTest {
         shot("15-plan-pro")
 
         back() // From any tab, back leads to Today.
-        tap("Subjects")
+        press("Subject: Biology. Change or add a subject")
         tap("Add a subject")
         ui.onNodeWithText("Subject name").performTextInput("History")
         shot("16-subjects")
         tap("Save subject")
         waitFor("History")
-        waitFor("Change subject")
-        tap("Change subject")
+        press("Subject: History. Change or add a subject")
         tap("Biology")
-        tap("See rewards")
+        press("Streak: 0 days. See your rewards")
         waitFor("First set")
         shot("17-rewards")
 
@@ -462,7 +523,7 @@ class AppFlowTest {
         tap("Done")
         assertEquals(5, model.study.path.size)
         back()
-        tap("Open my path")
+        tap("AI Study Path")
         waitFor("1 of 5 topics done")
     }
 

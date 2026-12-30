@@ -1,5 +1,10 @@
 package app.learnstead.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,45 +56,35 @@ fun LocalDate.pretty(): String = format(DateTimeFormatter.ofLocalizedDate(Format
 
 fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
-/** A main tab: a large title and scrolling content. */
-@Composable
-fun TabPage(title: String, action: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
-    PageEntrance {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                action()
-            }
-            content()
-        }
-    }
-}
-
-/** A page above the tabs, with a back button. */
+/** A page above the tabs, with a back button. [bottom] stays in reach at the end of the screen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SubPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SubPage(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                title = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
                 },
+                actions = actions,
             )
+        },
+        bottomBar = {
+            if (bottom != null) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding(), content = bottom)
+            }
         },
     ) { padding ->
         PageEntrance {
             Column(
-                Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState())
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 content = content,
@@ -98,12 +93,11 @@ fun SubPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.
     }
 }
 
+/** A white card on the page, with a thin line and a darker edge below, like something you can pick up. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier.fillMaxWidth().rise(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
-}
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxWidth().rise().card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
+)
 
 @Composable
 fun PanelTitle(text: String) = Text(
@@ -121,29 +115,22 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(
 @Composable
 fun ErrorText(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 
+/** The one thing to do next on a page. */
 @Composable
-fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, onClick: () -> Unit) =
-    remember { MutableInteractionSource() }.let { source ->
-        Button(
-            onClick,
-            Modifier.fillMaxWidth().heightIn(min = 54.dp).press(source).clip(MaterialTheme.shapes.medium).shine(shine && enabled),
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            interactionSource = source,
-        ) { Text(text) }
+fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onClick, modifier.fillMaxWidth(), colors.primary, content = colors.onPrimary, enabled = enabled, face = Modifier.shine(shine && enabled)) {
+        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 15.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
+}
 
 @Composable
-fun SecondButton(text: String, enabled: Boolean = true, onClick: () -> Unit) =
-    remember { MutableInteractionSource() }.let { source ->
-        FilledTonalButton(
-            onClick,
-            Modifier.fillMaxWidth().heightIn(min = 54.dp).press(source),
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            interactionSource = source,
-        ) { Text(text) }
+fun SecondButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Push(onClick, modifier.fillMaxWidth(), colors.surfaceContainerLow, colors.outlineVariant.darker(0.06f), colors.primary, enabled, line = colors.outlineVariant) {
+        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 14.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
+}
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(

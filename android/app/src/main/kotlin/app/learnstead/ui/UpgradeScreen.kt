@@ -1,5 +1,12 @@
 package app.learnstead.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
@@ -39,26 +46,17 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
 
     if (pro != null) {
         Celebration(confetti = true) {
-            IconTile(R.drawable.ic_premium, Kind.CARDS.bright, size = 76.dp)
+            Row(verticalAlignment = Alignment.Bottom) { Art(R.drawable.art_crown, 92.dp, Modifier.pop(150)); Pace(Mood.CHEER, 92.dp) }
             Text("You have Pro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Thank you. Everything below is open.")
         }
     } else {
         Hero {
-            IconTile(R.drawable.ic_premium, Kind.CARDS.bright, size = 76.dp)
+            Row(verticalAlignment = Alignment.Bottom) { Art(R.drawable.art_crown, 92.dp, Modifier.pop(150)); Pace(Mood.CHEER, 92.dp) }
             Text(reason.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }
-    Panel {
-        Feature(R.drawable.ic_spark, Kind.TUTOR, "AI Study Path: ${Use.TOPICS.pro} topics a month with lessons for your level and aim, a start test, and extra lessons about your mistakes")
-        Feature(R.drawable.ic_cards, Kind.CARDS, "${Use.SETS.pro} study sets a month instead of ${Use.SETS.free}")
-        Feature(R.drawable.ic_tutor, Kind.TUTOR, "${Use.REPLIES.pro} tutor replies a month instead of ${Use.REPLIES.free}")
-        Feature(R.drawable.ic_spark, Kind.STREAK, "Deeper answers from a stronger AI model")
-        Feature(R.drawable.ic_timer, Kind.EXAM, "${Use.EXAMS.pro} practice exams a month")
-        Feature(R.drawable.ic_library, Kind.CARDS, "As many subjects as you need")
-        Feature(R.drawable.ic_target, Kind.QUIZ, "A personal plan that starts with your weakest topics, and your expected readiness on exam day")
-        Feature(R.drawable.ic_check, Kind.TUTOR, "No ads")
-    }
+    Compared()
 
     if (pro == null) {
         when (val o = offers) {
@@ -87,9 +85,38 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
     }) { Text("Manage or cancel in Google Play") }
 }
 
+/** What the student gets, side by side. */
 @Composable
-private fun Feature(@DrawableRes icon: Int, kind: Kind, text: String) =
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        IconTile(icon, kind.bright, size = 34.dp)
-        Text(text, Modifier.weight(1f))
+private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).padding(vertical = 12.dp)) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
+        Text("What you get", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Free", Modifier.width(62.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
+        Text("Pro", Modifier.width(62.dp).background(colors.primary, CircleShape).padding(vertical = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimary)
     }
+    listOf(
+        Offered(R.drawable.art_cards, "Study sets a month", "${Use.SETS.free}", "${Use.SETS.pro}"),
+        Offered(R.drawable.art_tutor, "Tutor replies a month", "${Use.REPLIES.free}", "${Use.REPLIES.pro}"),
+        Offered(R.drawable.art_exam, "Practice exams a month", "1 in all", "${Use.EXAMS.pro}"),
+        Offered(R.drawable.art_spark, "AI Study Path topics a month", "1 in all", "${Use.TOPICS.pro}"),
+        Offered(R.drawable.art_lesson, "Start test and extra lessons on your mistakes", null, "✓"),
+        Offered(R.drawable.art_library, "Subjects", "1", "Any"),
+        Offered(R.drawable.art_target, "Personal plan: weakest topics first", null, "✓"),
+        Offered(R.drawable.art_bars, "Expected readiness on exam day", null, "✓"),
+        Offered(R.drawable.art_medal, "Deeper tutor answers", null, "✓"),
+        Offered(R.drawable.art_done, "No ads", null, "✓"),
+    ).forEachIndexed { i, row ->
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp).background(if (i % 2 == 0) colors.background else colors.surfaceContainerLow).padding(horizontal = 14.dp, vertical = 9.dp)
+                .clearAndSetSemantics { contentDescription = "${row.name}. Free: ${row.free ?: "no"}. Pro: ${if (row.pro == "✓") "yes" else row.pro}" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Art(row.art, 28.dp)
+            Text(row.name, Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium)
+            Text(row.free ?: "–", Modifier.width(62.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Text(row.pro, Modifier.width(62.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.primary)
+        }
+    }
+}
+
+private class Offered(@param:DrawableRes val art: Int, val name: String, val free: String?, val pro: String)

@@ -34,26 +34,13 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onUpgrade: (Upgrade
         subjects.forEach { subject ->
             Panel {
                 val open = subject.id == state.subject.id
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).heightIn(min = 48.dp)
-                            .selectable(open, role = Role.RadioButton) { model.selectSubject(subject.id); onBack() },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(open, onClick = null)
-                        Column {
-                            Text(subject.name, fontWeight = FontWeight.SemiBold)
-                            val sets = count(state.data.setsOf(subject.id).size, "set")
-                            Hint(subject.examDate?.let { "Exam on ${it.pretty()}, $sets" } ?: sets)
-                        }
-                    }
-                    if (subjects.size > 1) {
-                        TextButton({ delete = subject.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                    }
-                }
+                val sets = count(state.data.setsOf(subject.id).size, "set")
+                PickRow(subjectArt(subject.name), subject.name, hint = subject.examDate?.let { "Exam on ${it.pretty()}, $sets" } ?: sets, chosen = open) { model.selectSubject(subject.id); onBack() }
                 val record = state.data.recordOf(subject)
-                TextButton({ onRecord(subject.id) }) { Text(record.rating?.let { "Rating: ${it.label}" + record.tier?.let { t -> ", ${t.label}" }.orEmpty() } ?: "Rating and badges") }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    TextButton({ onRecord(subject.id) }) { Text(record.rating?.let { "Rating: ${it.label}" + record.tier?.let { t -> ", ${t.label}" }.orEmpty() } ?: "Rating and badges") }
+                    if (subjects.size > 1) TextButton({ delete = subject.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }
             }
         }
 

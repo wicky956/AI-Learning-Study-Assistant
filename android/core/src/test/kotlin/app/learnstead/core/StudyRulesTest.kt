@@ -92,6 +92,14 @@ class StudyRulesTest {
     }
 
     @Test
+    fun aCardMovesUpThroughTheLevels() {
+        assertEquals(CardLevel.NEW, StudyRules.cardLevel(CardMemory(now)))
+        listOf(2.0 to CardLevel.LEARNING, 7.0 to CardLevel.FAMILIAR, 20.9 to CardLevel.FAMILIAR, 21.0 to CardLevel.MASTERED).forEach { (days, level) ->
+            assertEquals(level, StudyRules.cardLevel(CardMemory(now, CardPhase.REVIEW, days, 5.0, now)))
+        }
+    }
+
+    @Test
     fun aLongOverdueCardIsNoLongerRemembered() {
         val card = Fsrs().review(CardMemory(now), Rating.GOOD, now)
         assertTrue(StudyRules.isRemembered(card, now))

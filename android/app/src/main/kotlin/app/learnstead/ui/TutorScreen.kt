@@ -1,5 +1,8 @@
 package app.learnstead.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -147,14 +150,13 @@ fun TutorScreen(
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
-            Text(
-                "Tutor",
-                Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            Box(Modifier.size(52.dp).background(Kind.TUTOR.wash, CircleShape), Alignment.Center) { Pace(if (chat.waiting) Mood.THINK else Mood.CALM, 44.dp) }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Tutor", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Hint(count(state.repliesLeft, "reply", "replies") + " left this month")
+            }
             if (state.messages.isNotEmpty()) TextButton({ clear = true }) { Text("Clear chat") }
         }
         LazyColumn(Modifier.weight(1f), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -188,9 +190,9 @@ fun TutorScreen(
                         Pace(Mood.CALM, if (state.mistakes.isEmpty()) 132.dp else 88.dp, Modifier.pop())
                         PanelTitle(if (state.mistakes.isEmpty()) "What should we look at?" else "Let's start with what you missed")
                         val topic = (state.weakestSet ?: state.sets.first()).set.title
-                        if (state.mistakes.isEmpty()) listOf("Explain the main idea of $topic", "What should I remember about $topic?", "Compare the key terms in $topic").forEachIndexed { i, idea ->
-                            SuggestionChip({ session.write(idea) }, { Text(idea, Modifier.padding(vertical = 8.dp)) }, Modifier.arrive(200 + i * 110))
-                        }
+                        if (state.mistakes.isEmpty()) listOf(
+                            R.drawable.art_lesson to "Explain the main idea of $topic", R.drawable.art_target to "What should I remember about $topic?", R.drawable.art_text to "Compare the key terms in $topic",
+                        ).forEachIndexed { i, (art, idea) -> PickRow(art, idea, Modifier.arrive(200 + i * 110)) { session.write(idea) } }
                     }
                 }
             }
@@ -251,11 +253,14 @@ fun TutorScreen(
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                chat.draft, session::write, Modifier.weight(1f), label = { Text("Your question") }, maxLines = 4,
+                chat.draft, session::write, Modifier.weight(1f), label = { Text("Your question") }, maxLines = 4, shape = MaterialTheme.shapes.medium,
             )
-            Button({ session.send() }, enabled = chat.draft.isNotBlank() && !chat.waiting) { Text("Send") }
+            Push(
+                { session.send() }, Modifier.padding(top = 8.dp), MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary,
+                enabled = chat.draft.isNotBlank() && !chat.waiting,
+            ) { Text("Send", Modifier.padding(horizontal = 18.dp, vertical = 14.dp), fontWeight = FontWeight.Bold) }
         }
-        Hint(count(state.repliesLeft, "reply", "replies") + " left this month", Modifier.padding(vertical = 8.dp))
+        Box(Modifier.size(8.dp))
     }
     if (clear) ConfirmDialog("Clear this chat?", "All messages in this subject will be removed.", "Clear", { session.clear() }) { clear = false }
 }
@@ -277,10 +282,10 @@ private fun MistakePanel(
     onPick: (MistakeTopic) -> Unit,
 ) = Panel(Modifier.padding(bottom = 8.dp)) {
     if (explained) {
-        PanelHead("Got it now?", "A right answer takes a question off your list.", Kind.TUTOR, R.drawable.ic_target)
+        PanelHead("Got it now?", "A right answer takes a question off your list.", Kind.TUTOR, R.drawable.art_target)
         MainButton("Try these questions again", onClick = onRetry)
     } else {
-        PanelHead(topic.title, "You missed ${count(topic.questions.size, "question")} here.", Kind.QUIZ, R.drawable.ic_target)
+        PanelHead(topic.title, "You missed ${count(topic.questions.size, "question")} here.", Kind.QUIZ, R.drawable.art_target)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             topic.questions.take(2).forEach { Hint("• ${it.question}") }
             if (topic.questions.size > 2) Hint("and ${topic.questions.size - 2} more")

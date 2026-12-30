@@ -41,14 +41,23 @@ fun PlanScreen(
     onNewExam: () -> Unit,
     onOpenExam: (FullExam) -> Unit,
     onUpgrade: () -> Unit,
-) = TabPage("Plan") {
+    onBack: () -> Unit,
+) = SubPage("Your plan", onBack) {
     val goal = state.subject
     var pick by rememberSaveable { mutableStateOf(false) }
     var allDays by rememberSaveable { mutableStateOf(false) }
 
+    Hero {
+        val ready by grow(state.readiness.overall / 100f, wait = 350)
+        Track({ ready }) {
+            Text("${(ready * 100).roundToInt()}%", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+            Text(if (goal.examDate == null) "ready" else "ready for the exam", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+
     Panel {
         PanelHead(
-            goal.name, goal.examDate?.let { "Exam on ${it.pretty()}" } ?: "Studying without an exam date", Kind.QUIZ, R.drawable.ic_calendar,
+            goal.name, goal.examDate?.let { "Exam on ${it.pretty()}" } ?: "Studying without an exam date", Kind.QUIZ, R.drawable.art_calendar,
         )
         Row {
             TextButton({ pick = true }) { Text(if (goal.examDate == null) "Add exam date" else "Change date") }
@@ -62,12 +71,12 @@ fun PlanScreen(
     RecordPanel(state.data.recordOf(goal), onRecord)
 
     Panel {
-        PanelHead("Made for you", "New sets, practice exams and the tutor use this.", Kind.CARDS, R.drawable.ic_star)
+        PanelHead("Made for you", "New sets, practice exams and the tutor use this.", Kind.CARDS, R.drawable.art_medal)
         LearnerForm(goal.learner, "It changes by itself when your answers show more or less skill.", onLearner)
     }
 
     Panel {
-        PanelHead("Readiness: ${state.readiness.overall}%", null, Kind.TUTOR, R.drawable.ic_target)
+        PanelHead("Readiness: ${state.readiness.overall}%", null, Kind.TUTOR, R.drawable.art_target)
         if (state.quizResults.isEmpty() && state.readiness.cards == 0) {
             Hint("No results yet. The score uses remembered cards (50%), quiz results (30%) and covered topics (20%).")
         }

@@ -70,11 +70,11 @@ fun AccountPanel(state: AccountState, model: StudyViewModel) = Panel {
     val activity = LocalActivity.current
     var delete by rememberSaveable { mutableStateOf(false) }
     if (state.email == null) {
-        PanelHead("Save your progress", "Sign in, and a new phone brings back your subjects, sets, results and badges.", Kind.QUIZ, R.drawable.ic_data)
+        PanelHead("Save your progress", "Sign in, and a new phone brings back your subjects, sets, results and badges.", Kind.QUIZ, R.drawable.art_cloud)
         GoogleButton(state.busy) { activity?.let { model.signIn(it) } }
         Hint("You can use the app without an account too.")
     } else {
-        PanelHead("Your progress is saved", state.email, Kind.QUIZ, R.drawable.ic_data, done = state.savedAt != null)
+        PanelHead("Your progress is saved", state.email, Kind.QUIZ, R.drawable.art_cloud, done = state.savedAt != null)
         Hint(state.savedAt?.let { "Last saved ${it.savedText()}. It is saved again each time you leave the app." } ?: "Your progress is saved when you leave the app.")
         SecondButton(if (state.busy) "Please wait" else "Save now", enabled = !state.busy) { model.saveNow() }
         TextButton({ activity?.let { model.signOut(it) } }, enabled = !state.busy) { Text("Sign out") }
@@ -92,7 +92,7 @@ fun AccountPanel(state: AccountState, model: StudyViewModel) = Panel {
 /** In the welcome steps, for students with a new phone. */
 @Composable
 fun BringBackPanel(state: AccountState, onSignIn: () -> Unit) = Panel {
-    PanelHead("Used Learnstead before?", "Sign in to bring back your saved progress.", Kind.QUIZ, R.drawable.ic_data)
+    PanelHead("Used Learnstead before?", "Sign in to bring back your saved progress.", Kind.QUIZ, R.drawable.art_cloud)
     if (state.email == null) GoogleButton(state.busy, onSignIn) else Hint("Signed in as ${state.email}")
     state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 }

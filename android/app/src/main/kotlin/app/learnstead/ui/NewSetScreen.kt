@@ -1,64 +1,58 @@
 package app.learnstead.ui
 
-import android.content.Context
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import app.learnstead.R
 import app.learnstead.core.MAX_PAGES_PER_SET
 import app.learnstead.core.Material
 import app.learnstead.data.PageReader
-import java.io.File
 
+/** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
-fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
-    val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+fun NewSetScreen(form: NewSet, first: AddWay?, setsLeft: Int, model: StudyViewModel, onUpgrade: (() -> Unit)?, onBack: () -> Unit, onPath: () -> Unit) = SubPage("Add material", onBack) {
+    var way by rememberSaveable { mutableStateOf(first) }
     var notes by rememberSaveable { mutableStateOf("") }
-    var cameraFile by rememberSaveable { mutableStateOf<Uri?>(null) }
-
     val pdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readPdf) }
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PAGES_PER_SET)) { uris ->
-        if (uris.isNotEmpty()) model.readPhotos(uris)
-    }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val uri = cameraFile
-        if (taken && uri != null) model.readPhotos(listOf(uri))
+    val photos = rememberPagePhotos(MAX_PAGES_PER_SET) { model.resetNewSet() }
+
+    fun open(chosen: AddWay) = when (chosen) {
+        AddWay.CAMERA -> photos.take()
+        AddWay.PHOTOS -> photos.choose()
+        AddWay.PDF -> pdf.launch(arrayOf("application/pdf"))
+        AddWay.NOTES -> Unit
     }
 
     if (setsLeft == 0) {
         Panel {
-            PanelTitle("No new sets left this month")
-            Hint("New sets start again on the 1st. You can still study all the sets you have.")
+            PanelHead("No new sets left this month", "New sets start again on the 1st. You can still study all the sets you have.", Kind.CARDS, R.drawable.art_calendar)
         }
         if (onUpgrade != null) MainButton("See Pro", onClick = onUpgrade)
         return@SubPage
     }
-    Hint("${count(setsLeft, "new set")} left this month")
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) way?.let(::open)
+        opened = true
+    }
 
     var title by rememberSaveable(form.sourceName) { mutableStateOf(form.title) }
     var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
@@ -69,74 +63,81 @@ fun NewSetScreen(form: NewSet, setsLeft: Int, model: StudyViewModel, onUpgrade: 
         return@SubPage
     }
 
-    when (tab) {
-        0 -> PanelHead("From a PDF", "Lecture notes, slides saved as PDF, or a book chapter.", Kind.QUIZ, R.drawable.ic_pdf)
-        1 -> PanelHead("From photos", "Take a clear picture of each page.", Kind.TUTOR, R.drawable.ic_camera)
-        else -> PanelHead("From your notes", "Paste text or type it here.", Kind.CARDS, R.drawable.ic_notes)
-    }
-    PrimaryTabRow(tab) {
-        listOf("PDF", "Photo", "Notes").forEachIndexed { i, name ->
-            Tab(tab == i, { if (tab != i) { tab = i; model.resetNewSet() } }, text = { Text(name) })
+    val now = way
+    if (now == null) {
+        PaceSays("What do you have? I turn it into notes, flashcards and a quiz.")
+        AddWay.entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
+                pair.forEach { PickTile(it.art, it.title, it.hint) { way = it; open(it) } }
+            }
         }
+        PickRow(R.drawable.art_spark, "Let the AI write it", Modifier.rise(), "No material? The AI plans your course.", onClick = onPath)
+        Hint("${count(setsLeft, "new set")} left this month")
+        return@SubPage
     }
 
     val busy = form.reading
-    when (tab) {
-        0 -> SecondButton(if (form.pages.isEmpty()) "Choose a PDF" else "Choose another PDF", !busy) { pdf.launch(arrayOf("application/pdf")) }
-        1 -> {
-            SecondButton("Take a photo", !busy) {
-                val uri = newPhotoFile(context)
-                cameraFile = uri
-                camera.launch(uri)
+    val photographed = now == AddWay.CAMERA || now == AddWay.PHOTOS
+    PanelHead(
+        if (photographed) "Your pages" else now.title,
+        when {
+            !photographed -> now.hint
+            photos.pages.isEmpty() -> "Take a clear picture of each page. Up to $MAX_PAGES_PER_SET pages make one set."
+            else -> "${count(photos.pages.size, "page")} of $MAX_PAGES_PER_SET. Add more, or read them now."
+        },
+        now.kind, now.art,
+    )
+    when (now) {
+        AddWay.CAMERA, AddWay.PHOTOS -> {
+            PageStrip(photos, !busy)
+            if (photos.pages.isNotEmpty() && form.pages.isEmpty() && !busy) {
+                MainButton("Read ${count(photos.pages.size, "page")}", shine = true) { model.readPhotos(photos.pages) }
             }
-            SecondButton("Choose photos", !busy) {
-                photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            if (!photos.full) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
+                    SecondButton(if (photos.pages.isEmpty()) "Open the camera" else "Take another page", !busy, Modifier.weight(1f), photos.take)
+                    SecondButton("From gallery", !busy, Modifier.weight(1f), photos.choose)
+                }
             }
         }
-        2 -> OutlinedTextField(
+        AddWay.PDF -> SecondButton(if (form.pages.isEmpty()) "Choose a PDF" else "Choose another PDF", !busy) { open(now) }
+        AddWay.NOTES -> OutlinedTextField(
             notes, { notes = it }, Modifier.fillMaxWidth().heightIn(min = 180.dp),
-            enabled = !busy, label = { Text("Paste or type your notes") },
+            enabled = !busy, label = { Text("Paste or type your notes") }, shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         )
     }
-    if (form.reading) {
+    if (busy) {
         MakingScene(Kind.TUTOR)
         Hint("Reading the pages on your phone")
     }
 
-    val pages = if (tab == 2) remember(notes) { PageReader.pagesFromNotes(notes) } else form.pages
+    val pages = if (now == AddWay.NOTES) remember(notes) { PageReader.pagesFromNotes(notes) } else form.pages
     val hasText = pages.any { it.text.length >= PageReader.MIN_PAGE_TEXT }
     if (hasText) {
         val parts = remember(pages) { Material.split(pages) }
-        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("Topic name") }, singleLine = true)
+        if (photographed) {
+            // The student should know at once when a photo was too dark to read.
+            val empty = pages.filter { it.text.length < PageReader.MIN_PAGE_TEXT }.map { it.pageNumber }
+            Hint("Read ${count(pages.size - empty.size, "page")}." + if (empty.isEmpty()) "" else " No text was found on page ${empty.joinToString()}. Take it again in better light if you need it.")
+        }
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("Topic name") }, singleLine = true, shape = androidx.compose.material3.MaterialTheme.shapes.medium)
         if (parts.size > 1) {
             PanelTitle("Choose one part")
             parts.forEachIndexed { i, p ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(part == i, enabled = !busy, role = Role.RadioButton) { part = i },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(part == i, onClick = null)
-                    Text("  ${p.label} (${if (p.firstPage == p.lastPage) "page ${p.firstPage}" else "pages ${p.firstPage} to ${p.lastPage}"})")
-                }
+                PickRow(null, p.label, hint = if (p.firstPage == p.lastPage) "Page ${p.firstPage}" else "Pages ${p.firstPage} to ${p.lastPage}", chosen = part == i, enabled = !busy) { part = i }
             }
         }
-        Hint("Only the text of these pages is sent to make your set. The file stays on your phone.")
-        MainButton("Make study set") {
+        MainButton("Make study set", shine = true) {
             val chosen = parts[part.coerceAtMost(parts.lastIndex)]
             model.createSet(
                 title,
-                if (tab == 2) "Typed notes" else form.sourceName,
+                if (now == AddWay.NOTES) "Typed notes" else form.sourceName,
                 pages.filter { it.pageNumber in chosen.firstPage..chosen.lastPage },
             )
         }
+        Hint("Only the text of these pages is sent to make your set. The file stays on your phone.")
     }
     form.error?.let { ErrorText(it) }
-    if (!hasText && !busy) TextButton(onPath) { Text("No material? Let the AI write it") }
-}
-
-internal fun newPhotoFile(context: Context): Uri {
-    val folder = File(context.cacheDir, "photos").apply { mkdirs() }
-    // Older photos have been read already.
-    folder.listFiles()?.forEach { it.delete() }
-    return FileProvider.getUriForFile(context, "${context.packageName}.files", File(folder, "${System.currentTimeMillis()}.jpg"))
+    Hint("${count(setsLeft, "new set")} left this month")
+    if (!busy) TextButton({ way = null; model.resetNewSet() }) { Text("Use something else") }
 }

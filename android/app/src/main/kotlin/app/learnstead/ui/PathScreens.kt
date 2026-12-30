@@ -151,7 +151,7 @@ fun PathScreen(
     var form by rememberSaveable { mutableStateOf<PathForm?>(null) }
     when {
         now.work == PathWork.TOPICS -> {
-            PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.ic_spark)
+            PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
             MakingScene(Kind.TUTOR)
             Waiting("The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
         }
@@ -196,16 +196,16 @@ private fun PathForm(
     }
     if (state.pathsLeft == 0) {
         Panel {
-            PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "You can still add and remove topics yourself.", Kind.TUTOR, R.drawable.ic_lock)
+            PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "You can still add and remove topics yourself.", Kind.TUTOR, R.drawable.art_lock)
         }
         if (!state.isPro) MainButton("See Pro", onClick = onUpgrade)
         if (onCancel != null) SecondButton("Keep my topics", onClick = onCancel)
         return
     }
     if (match) {
-        PanelHead("Match your own course", "Take a photo of the contents page of your book, or paste your syllabus.", Kind.TUTOR, R.drawable.ic_library)
+        PanelHead("Match your own course", "Take a photo of the contents page of your book, or paste your syllabus.", Kind.TUTOR, R.drawable.art_library)
     } else {
-        PanelHead("No material? No problem", "The AI plans your whole course and writes a lesson for each topic.", Kind.TUTOR, R.drawable.ic_spark)
+        PanelHead("No material? No problem", "The AI plans your whole course and writes a lesson for each topic.", Kind.TUTOR, R.drawable.art_spark)
     }
     if (onCancel != null) Hint("The new list takes the place of the old one. Lessons you already have stay.")
     if (!match) Panel {
@@ -233,22 +233,17 @@ private fun PathForm(
     AiNote()
 }
 
-/** Reads the contents page of the student's book. The photo stays on the phone. */
+/** A contents page can go over several pages, so several photos are read together. */
 @Composable
 private fun ContentsPhoto(reading: Boolean, onPhotos: (List<Uri>) -> Unit) {
-    val context = LocalContext.current
-    var file by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val uri = file
-        if (taken && uri != null) onPhotos(listOf(uri))
+    val photos = rememberPagePhotos(MAX_CONTENTS_PHOTOS) {}
+    if (photos.pages.isNotEmpty()) {
+        PageStrip(photos, !reading)
+        MainButton(if (reading) "Reading the pages" else "Read ${count(photos.pages.size, "page")}", !reading) { onPhotos(photos.pages) }
+    } else {
+        SecondButton("Take photos of the contents page", !reading, onClick = photos.take)
     }
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_CONTENTS_PHOTOS)) { if (it.isNotEmpty()) onPhotos(it) }
-    SecondButton(if (reading) "Reading the photo" else "Take a photo of the contents page", !reading) {
-        val uri = newPhotoFile(context)
-        file = uri
-        camera.launch(uri)
-    }
-    TextButton({ photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !reading) { Text("Choose photos") }
+    if (!photos.full) TextButton(photos.choose, enabled = !reading) { Text("Choose photos") }
 }
 
 @Composable
@@ -276,14 +271,14 @@ private fun PathList(
 
     if (!state.subject.topicsMatched) {
         Panel {
-            PanelHead("Do these topics match your book?", "The AI listed what such a course usually covers. Your own course can differ.", Kind.TUTOR, R.drawable.ic_library)
+            PanelHead("Do these topics match your book?", "The AI listed what such a course usually covers. Your own course can differ.", Kind.TUTOR, R.drawable.art_library)
             MainButton("Match them with my book") { onForm(PathForm.MATCH) }
             TextButton({ session.edit { confirmTopics() } }) { Text("Yes, they match") }
         }
     }
     if (state.isPro && fresh && !state.subject.startTestDone && state.startTestsLeft > 0) {
         Panel {
-            PanelHead("What do you know already?", "8 quick questions. Topics you find hard then come first.", Kind.QUIZ, R.drawable.ic_target)
+            PanelHead("What do you know already?", "8 quick questions. Topics you find hard then come first.", Kind.QUIZ, R.drawable.art_target)
             MainButton("Take the start test", shine = true, onClick = onTest)
             TextButton({ session.skipTest() }) { Text("Skip it") }
         }
@@ -291,7 +286,7 @@ private fun PathList(
     val begun = state.path.firstNotNullOfOrNull { topic -> sets[topic.setId]?.takeIf { !it.set.covered } }
     when {
         begun != null -> Panel {
-            PanelHead(begun.set.title, "Read the lesson and finish its quiz. Then this topic is done.", Kind.TUTOR, R.drawable.ic_notes)
+            PanelHead(begun.set.title, "Read the lesson and finish its quiz. Then this topic is done.", Kind.TUTOR, R.drawable.art_notes)
             MainButton("Continue this topic", shine = true) { onOpen(OpenLesson(begun.set.id)) }
         }
         next == null -> Unit
@@ -299,19 +294,19 @@ private fun PathList(
             PanelHead(
                 next.title,
                 next.summary.ifEmpty { "Your next topic" },
-                Kind.CARDS, R.drawable.ic_spark,
+                Kind.CARDS, R.drawable.art_spark,
             )
             if (next.known == false) Hint("The start test showed that this one needs work.")
             if (!state.isPro) Hint("Your first topic is free. It uses one of your ${Use.SETS.free} free sets.")
             MainButton("Start this topic", shine = true) { onStart(next) }
         }
-        state.isPro -> Panel { PanelHead("All ${Use.TOPICS.pro} topics of this month started", "New ones come on the 1st. You can still study the ones you have.", Kind.CARDS, R.drawable.ic_lock) }
+        state.isPro -> Panel { PanelHead("All ${Use.TOPICS.pro} topics of this month started", "New ones come on the 1st. You can still study the ones you have.", Kind.CARDS, R.drawable.art_lock) }
         !fresh || state.freeTopicUsed -> Panel {
-            PanelHead("Keep going with Pro", "${pathProgress(state)} Pro opens ${Use.TOPICS.pro} topics a month.", Kind.CARDS, R.drawable.ic_premium)
+            PanelHead("Keep going with Pro", "${pathProgress(state)} Pro opens ${Use.TOPICS.pro} topics a month.", Kind.CARDS, R.drawable.art_crown)
             MainButton("See Pro", shine = true, onClick = onUpgrade)
         }
         else -> Panel {
-            PanelHead("Your free sets are used", "The first topic needs one free set. You get new ones on the 1st.", Kind.CARDS, R.drawable.ic_lock)
+            PanelHead("Your free sets are used", "The first topic needs one free set. You get new ones on the 1st.", Kind.CARDS, R.drawable.art_lock)
             SecondButton("See Pro", onClick = onUpgrade)
         }
     }
@@ -356,10 +351,8 @@ fun pathProgress(state: StudyState): String {
 }
 
 @Composable
-private fun TopicRow(number: Int, topic: PathTopic, set: FullSet?, open: Boolean, onClick: (() -> Unit)?, onRemove: (() -> Unit)?) = Surface(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+private fun TopicRow(number: Int, topic: PathTopic, set: FullSet?, open: Boolean, onClick: (() -> Unit)?, onRemove: (() -> Unit)?) = Box(
+    Modifier.fillMaxWidth().card(18.dp).clip(RoundedCornerShape(18.dp)).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)),
 ) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.padding(14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -411,7 +404,7 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
         SecondButton("Back", onClick = onBack)
         return@SubPage
     }
-    PanelHead(if (now.work == PathWork.EXTRA) "Writing an extra lesson" else "Writing your lesson", "This can take a minute.", Kind.TUTOR, R.drawable.ic_spark)
+    PanelHead(if (now.work == PathWork.EXTRA) "Writing an extra lesson" else "Writing your lesson", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
     MakingScene(Kind.TUTOR)
     Waiting("First the AI writes the lesson.", "Then it checks every fact a second time.", "At the end it makes your cards and questions from the lesson.")
 }
@@ -423,7 +416,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
     val question = now.test.getOrNull(now.answers.size)
     when {
         now.work == PathWork.TEST -> {
-            PanelHead("Making 8 questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.ic_target)
+            PanelHead("Making 8 questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.art_target)
             MakingScene(Kind.QUIZ)
         }
         now.error != null -> {
@@ -439,7 +432,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
                 if (weak == 0) "You know a lot already. Topics you got right come last." else "${count(weak, "topic")} you found hard ${if (weak == 1) "comes" else "come"} first now.",
                 percent = right * 100 / now.test.size, points = 0, celebrate = false,
             )
-            now.newSkill?.let { Panel { PanelHead("Your skill is now ${it.label}", "The lessons are written for it.", Kind.CARDS, R.drawable.ic_star) } }
+            now.newSkill?.let { Panel { PanelHead("Your skill is now ${it.label}", "The lessons are written for it.", Kind.CARDS, R.drawable.art_medal) } }
             MainButton("See my path") { session.closeTest(); onBack() }
         }
         question != null -> {

@@ -32,7 +32,7 @@ class TestBuildTest {
 
     @Test
     fun appStartsAndTheTestToolsWork() {
-        ui.waitUntil(10_000) { ui.onAllNodesWithText("Know what to study today").fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(10_000) { ui.onAllNodesWithText("Your pages become your lessons").fetchSemanticsNodes().isNotEmpty() }
         val app = ui.activity.application as LearnsteadApp
         val today = app.repository.today()
         var changes = 0

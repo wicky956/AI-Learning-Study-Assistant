@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import app.learnstead.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -28,11 +29,35 @@ val Skill.label
         Skill.ADVANCED -> "Advanced"
     }
 
-private val StudyAim.label
+val StudyAim.label
     get() = when (this) {
         StudyAim.PASS -> "Pass the exam"
         StudyAim.TOP_GRADE -> "Get a top grade"
     }
+
+val StudyLevel.art
+    get() = LEVEL_ART[ordinal % LEVEL_ART.size]
+private val LEVEL_ART = listOf(R.drawable.art_backpack, R.drawable.art_college, R.drawable.art_cap, R.drawable.art_laptop)
+
+val Skill.art
+    get() = when (this) {
+        Skill.BEGINNER -> R.drawable.art_seed
+        Skill.INTERMEDIATE -> R.drawable.art_bars
+        Skill.ADVANCED -> R.drawable.art_rocket
+    }
+
+val Skill.hint
+    get() = when (this) {
+        Skill.BEGINNER -> "It is new to me."
+        Skill.INTERMEDIATE -> "I know the basics."
+        Skill.ADVANCED -> "I want the hard questions."
+    }
+
+val StudyAim.art
+    get() = if (this == StudyAim.PASS) R.drawable.art_done else R.drawable.art_medal
+
+val StudyAim.hint
+    get() = if (this == StudyAim.PASS) "The topics that matter most." else "Everything, and harder questions."
 
 val FirstLearner = Learner(StudyLevel.COLLEGE, Skill.INTERMEDIATE, StudyAim.PASS)
 

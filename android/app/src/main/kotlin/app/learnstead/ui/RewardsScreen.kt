@@ -1,5 +1,9 @@
 package app.learnstead.ui
 
+import java.time.format.TextStyle as DayStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -67,12 +71,16 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onRecord: (Str
     val inLevel = points % StudyRules.POINTS_PER_LEVEL
     Hero {
         Row(verticalAlignment = Alignment.Bottom) {
-            IconTile(R.drawable.ic_trophy, Kind.CARDS.bright, Modifier.pop(150), size = 92.dp)
+            Art(R.drawable.art_exam, 96.dp, Modifier.pop(150))
             Pace(Mood.CHEER, 92.dp)
         }
         Text("Level $level", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Kind.CARDS.bright)
         Text("${count(StudyRules.POINTS_PER_LEVEL - inLevel, "point")} to level ${level + 1}. You earn points by studying.", textAlign = TextAlign.Center)
+    }
+    Panel {
+        PanelHead("Streak: ${count(state.streak, "day")}", "Finish your plan every day. One rest day a week is fine.", Kind.STREAK)
+        Week(state)
     }
     state.data.subjects.forEach { subject -> RecordPanel(state.data.recordOf(subject)) { onRecord(subject.id) } }
     Panel {
@@ -110,6 +118,38 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor) -> Unit, onRecord: (Str
                     Text(kind.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Hint(badge?.let { "Earned on ${it.earnedOn.pretty()}" } ?: kind.how)
                 }
+            }
+        }
+    }
+}
+
+/** The last seven days, with a flame for each finished plan. */
+@Composable
+private fun Week(state: StudyState) {
+    val finished = state.data.streakDays
+    val locale = LocalConfiguration.current.locales[0]
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        (6L downTo 0L).map { state.today.minusDays(it) }.forEachIndexed { i, date ->
+            val done = date in finished
+            val name = date.dayOfWeek.getDisplayName(DayStyle.SHORT, locale)
+            Column(
+                Modifier.clearAndSetSemantics { contentDescription = "$name: ${if (done) "plan finished" else "not finished"}" },
+                Arrangement.spacedBy(4.dp),
+                Alignment.CenterHorizontally,
+            ) {
+                IconTile(
+                    R.drawable.ic_streak,
+                    if (done) Kind.STREAK.bright else MaterialTheme.colorScheme.surfaceVariant,
+                    if (done) Modifier.pop(250 + i * 90) else Modifier,
+                    size = 34.dp,
+                    tint = if (done) Color(0xFF14213D) else MaterialTheme.colorScheme.outline,
+                )
+                Text(
+                    name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (date == state.today) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (date == state.today) FontWeight.Bold else FontWeight.Medium,
+                )
             }
         }
     }

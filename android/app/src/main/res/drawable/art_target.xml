@@ -1,0 +1,10 @@
+<!-- Made by android/tools/make_art.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+  <path android:fillColor="#B84353" android:pathData="M6,27.5a16,16 0 1 0 32,0a16,16 0 1 0 -32,0z"/>
+  <path android:fillColor="#FF5D73" android:pathData="M6,25a16,16 0 1 0 32,0a16,16 0 1 0 -32,0z"/>
+  <path android:fillColor="#FFFFFF" android:pathData="M11,25a11,11 0 1 0 22,0a11,11 0 1 0 -22,0z"/>
+  <path android:fillColor="#FF5D73" android:pathData="M16,25a6,6 0 1 0 12,0a6,6 0 1 0 -12,0z"/>
+  <path android:strokeColor="#2B3553" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M22,25l15,-15"/>
+  <path android:fillColor="#FFC53D" android:pathData="M34,13v-7l7,-1l-1,6l-5.5,2z"/>
+</vector>
