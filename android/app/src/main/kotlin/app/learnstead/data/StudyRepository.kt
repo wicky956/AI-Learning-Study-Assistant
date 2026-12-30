@@ -3,6 +3,7 @@ package app.learnstead.data
 import androidx.room.withTransaction
 import app.learnstead.core.BONUS_REPLIES
 import app.learnstead.core.Fsrs
+import app.learnstead.core.MAX_PAGES_PER_SET
 import app.learnstead.core.Material
 import app.learnstead.core.PassageSearch
 import app.learnstead.core.Rating
@@ -45,6 +46,7 @@ data class StudyData(
     val badges: List<Badge>,
     val subjectBadges: List<SubjectBadge>,
     val pathTopics: List<PathTopic> = emptyList(),
+    val works: List<Work> = emptyList(),
 ) {
     val streakDays get() = streakDays(days)
 
@@ -108,8 +110,9 @@ class StudyRepository(
         combine(dao.watchQuizResults(), dao.watchDays(), dao.watchExamResults(), ::Triple),
         combine(dao.watchReadiness(), dao.watchExams(), dao.watchMessages(), ::Triple),
         combine(dao.watchBadges(), dao.watchSubjectBadges(), dao.watchPathTopics(), ::Triple),
-    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), (badges, subjectBadges, path) ->
-        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges, subjectBadges, path)
+        dao.watchWorks(),
+    ) { (profile, subjects, sets), (quizResults, days, examResults), (readiness, exams, messages), (badges, subjectBadges, path), works ->
+        StudyData(profile, subjects, sets, quizResults, days, examResults, readiness, exams, messages, badges, subjectBadges, path, works)
     }
 
     fun today(): LocalDate = LocalDate.now(clock)
@@ -224,6 +227,10 @@ class StudyRepository(
             Use.TOPICS -> if (!pro) (if (profile.freeTopicUsed) 1 else 0) else if (sameMonth) profile.topicsUsed else 0
             Use.START_TESTS -> if (sameMonth) profile.startTestsUsed else 0
             Use.EXTRAS -> if (sameMonth) profile.extrasUsed else 0
+            Use.SOLVES -> if (sameMonth) profile.solvesUsed else 0
+            Use.PAPERS -> if (sameMonth) profile.papersUsed else 0
+            Use.PODCASTS -> if (!pro) (if (profile.freePodcastUsed) 1 else 0) else if (sameMonth) profile.podcastsUsed else 0
+            Use.LECTURES -> if (!pro) (if (profile.freeLectureUsed) 1 else 0) else if (sameMonth) profile.lecturesUsed else 0
         }
         return (use.limit(pro) - used).coerceAtLeast(0)
     }
@@ -242,6 +249,7 @@ class StudyRepository(
             val p = if (old.usageMonth == month) old else old.copy(
                 usageMonth = month, setsUsed = 0, repliesUsed = 0, examsUsed = 0,
                 pathsUsed = 0, startTestsUsed = 0, topicsUsed = 0, extrasUsed = 0,
+                solvesUsed = 0, papersUsed = 0, podcastsUsed = 0, lecturesUsed = 0,
             )
             when (use) {
                 Use.SETS -> p.copy(setsUsed = p.setsUsed + amount)
@@ -251,6 +259,10 @@ class StudyRepository(
                 Use.TOPICS -> if (pro) p.copy(topicsUsed = p.topicsUsed + amount) else p.copy(freeTopicUsed = true)
                 Use.START_TESTS -> p.copy(startTestsUsed = p.startTestsUsed + amount)
                 Use.EXTRAS -> p.copy(extrasUsed = p.extrasUsed + amount)
+                Use.SOLVES -> p.copy(solvesUsed = p.solvesUsed + amount)
+                Use.PAPERS -> p.copy(papersUsed = p.papersUsed + amount)
+                Use.PODCASTS -> if (pro) p.copy(podcastsUsed = p.podcastsUsed + amount) else p.copy(freePodcastUsed = true)
+                Use.LECTURES -> if (pro) p.copy(lecturesUsed = p.lecturesUsed + amount) else p.copy(freeLectureUsed = true)
             }
         }
     }
@@ -258,8 +270,9 @@ class StudyRepository(
     // Study sets
 
     /** Returns the id of the new set. */
-    suspend fun createSet(title: String, sourceName: String, pages: List<SourcePage>): String {
+    suspend fun createSet(title: String, sourceName: String, pages: List<SourcePage>, lecture: Boolean = false): String {
         checkLeft(Use.SETS, "You have made all your sets for this month. You can still study them.")
+        if (lecture) checkLeft(Use.LECTURES, "You have used your free lecture recording. Pro includes them.")
         val subject = openSubject() ?: error("No subject yet")
         val content = services.makeSet(title.ifBlank { sourceName }, pages, subject.learner)
         if (content.cards.isEmpty() && content.questions.isEmpty()) {
@@ -267,6 +280,7 @@ class StudyRepository(
         }
         val id = save(subject.id, content, title.ifBlank { content.title }.ifBlank { "Study set" }, sourceName, sample = false)
         countUse(Use.SETS)
+        if (lecture) countUse(Use.LECTURES)
         startDay()
         awardBadges()
         return id
@@ -449,6 +463,7 @@ class StudyRepository(
 
     suspend fun deleteSet(id: String) {
         dao.deleteSet(id)
+        dao.deleteWorksOf(id)
         startDay()
     }
 
@@ -691,6 +706,95 @@ class StudyRepository(
         updateProfile { it.copy(bonusDay = today()) }
     }
 
+    // Solve, written tests, own papers and podcasts
+
+    private suspend fun keep(subject: Subject, kind: WorkKind, title: String, content: JSONObject, setId: String = ""): String {
+        val id = UUID.randomUUID().toString()
+        dao.saveWork(Work(id, subject.id, setId, kind, title.replace('\n', ' ').take(MAX_WORK_TITLE), content.toString(), clock.instant()))
+        return id
+    }
+
+    /** All of these return the id of the new [Work]. */
+    suspend fun solve(question: String, photo: String?): String {
+        checkLeft(Use.SOLVES, "You have used all your solved questions for this month.")
+        val subject = openSubject() ?: error("No subject yet")
+        val solution = services.solve(subject.name, subject.learner, question, photo)
+        if (solution.steps.isEmpty()) throw StudyException("The question couldn't be solved. Try again.")
+        val id = keep(subject, WorkKind.SOLUTION, solution.question.ifBlank { question }, solution.toJson())
+        countUse(Use.SOLVES)
+        return id
+    }
+
+    suspend fun makeWrittenTest(setId: String): String {
+        checkLeft(Use.PAPERS, "You have used all your written tests for this month.")
+        val (subject, title, pages) = materialOf(setId)
+        val questions = services.makeWrittenTest(title, pages, subject.learner)
+        if (questions.isEmpty()) throw StudyException("There is too little material for a written test. Try another set.")
+        val id = keep(subject, WorkKind.WRITTEN_TEST, title, WrittenTest(questions, questions.map { "" }).toJson(), setId)
+        countUse(Use.PAPERS)
+        return id
+    }
+
+    /** Written answers take time, so they are saved while the student types. */
+    suspend fun saveAnswers(id: String, answers: List<String>) = db.withTransaction {
+        val work = dao.work(id) ?: return@withTransaction
+        val test = work.writtenTest
+        if (test.grading == null) dao.saveWork(work.copy(content = test.copy(answers = answers).toJson().toString()))
+    }
+
+    suspend fun gradeTest(id: String) {
+        val work = dao.work(id) ?: return
+        val test = work.writtenTest
+        if (test.grading != null) return
+        val (subject, _, all) = materialOf(work.setId)
+        val pages = all.filter { page -> test.questions.any { it.sourcePage == page.pageNumber } }.ifEmpty { all.take(1) }
+        val grading = services.gradeTest(subject.name, subject.learner, test, pages)
+        if (grading.answers.size != test.questions.size) throw StudyException("The test couldn't be graded. Try again.")
+        db.withTransaction {
+            dao.saveWork(work.copy(content = test.copy(grading = grading).toJson().toString()))
+            progress(points = grading.points * POINTS_PER_CORRECT_ANSWER) { it }
+        }
+    }
+
+    suspend fun gradePaper(task: String, text: String, photos: List<String>): String {
+        checkLeft(Use.PAPERS, "You have used all your graded papers for this month.")
+        val subject = openSubject() ?: error("No subject yet")
+        val grading = services.gradePaper(subject.name, subject.learner, task, text, photos)
+        if (grading.answers.isEmpty()) throw StudyException("We couldn't find any answers in this paper.")
+        val id = keep(subject, WorkKind.PAPER, task.ifBlank { "My paper" }, grading.toJson())
+        countUse(Use.PAPERS)
+        return id
+    }
+
+    suspend fun makePodcast(setId: String): String {
+        checkLeft(Use.PODCASTS, "You have used your podcasts.")
+        val (subject, title, pages) = materialOf(setId)
+        val podcast = services.makePodcast(title, pages, subject.learner)
+        if (podcast.lines.isEmpty()) throw StudyException("There is too little material for a podcast. Try another set.")
+        val id = keep(subject, WorkKind.PODCAST, title, podcast.toJson(), setId)
+        countUse(Use.PODCASTS)
+        return id
+    }
+
+    private suspend fun materialOf(setId: String): Triple<Subject, String, List<SourcePage>> {
+        val full = dao.sets().first { it.set.id == setId }
+        val subject = dao.subject(full.set.subjectId) ?: error("No subject yet")
+        // Extra lessons can make an AI set longer than one request may be.
+        val pages = full.pages.sortedBy { it.number }.filter { it.text.isNotBlank() }.take(MAX_PAGES_PER_SET).map { SourcePage(it.number, it.text) }
+        return Triple(subject, full.set.title, pages)
+    }
+
+    suspend fun deleteWork(id: String) = dao.deleteWork(id)
+
+    fun reportWork(work: Work) = report(
+        when (work.kind) {
+            WorkKind.SOLUTION -> ReportKind.SOLUTION
+            WorkKind.PODCAST -> ReportKind.PODCAST
+            else -> ReportKind.GRADING
+        },
+        "${work.title}\n${work.content}".take(2_000), null,
+    )
+
     // Exam day and data
 
     suspend fun recordExam(result: String, readiness: Int, nextExam: LocalDate?) = db.withTransaction {
@@ -740,6 +844,7 @@ class StudyRepository(
         const val SECONDS_PER_EXAM_QUESTION = 90
         const val MIN_EXAM_QUESTIONS = 10
         private const val MAX_TUTOR_MESSAGES = 8
+        private const val MAX_WORK_TITLE = 120
         private const val MAX_TUTOR_MISTAKES = 4
 
         /** What the buttons under a reply write in the chat. */

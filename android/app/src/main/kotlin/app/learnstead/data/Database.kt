@@ -59,6 +59,12 @@ data class Profile(
     @ColumnInfo(defaultValue = "0") val startTestsUsed: Int = 0,
     @ColumnInfo(defaultValue = "0") val topicsUsed: Int = 0,
     @ColumnInfo(defaultValue = "0") val extrasUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val solvesUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val papersUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val podcastsUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val lecturesUsed: Int = 0,
+    @ColumnInfo(defaultValue = "0") val freePodcastUsed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val freeLectureUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val freePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val secondFreePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
@@ -480,6 +486,21 @@ interface StudyDao {
     @Query("SELECT * FROM messages ORDER BY id")
     suspend fun messages(): List<Message>
 
+    @Query("SELECT * FROM works ORDER BY createdAt")
+    fun watchWorks(): Flow<List<Work>>
+
+    @Query("SELECT * FROM works WHERE id = :id")
+    suspend fun work(id: String): Work?
+
+    @Upsert
+    suspend fun saveWork(work: Work)
+
+    @Query("DELETE FROM works WHERE id = :id")
+    suspend fun deleteWork(id: String)
+
+    @Query("DELETE FROM works WHERE setId = :setId")
+    suspend fun deleteWorksOf(setId: String)
+
     @Insert
     suspend fun insertSet(set: StudySet)
 
@@ -545,10 +566,10 @@ class Converters {
     entities = [
         Profile::class, StudySet::class, Page::class, Note::class, Card::class, Question::class,
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
-        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class,
+        PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class, Work::class,
     ],
-    version = 8,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)],
+    version = 9,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

@@ -4,6 +4,7 @@ import app.learnstead.account.AccountServer
 import app.learnstead.account.SavedProgress
 import app.learnstead.account.SignedIn
 import app.learnstead.core.Learner
+import app.learnstead.core.Material
 import app.learnstead.core.QuizQuestion
 import app.learnstead.core.SourcePage
 import java.io.IOException
@@ -37,7 +38,7 @@ data class TutorQuestion(
 /** [safety] is true when the student may be in danger, and then [text] is empty. */
 data class TutorReply(val text: String, val pages: List<Int>, val safety: Boolean = false)
 
-enum class ReportKind { QUESTION, TUTOR, LESSON }
+enum class ReportKind { QUESTION, TUTOR, LESSON, SOLUTION, GRADING, PODCAST }
 
 /** What the AI writes a course for. */
 data class Course(val subject: String, val examBoard: String, val learner: Learner)
@@ -66,6 +67,15 @@ interface StudyServices {
 
     /** The pages of the result are the lesson itself. */
     suspend fun makeLesson(course: Course, request: LessonRequest): StudySetContent
+
+    /** The photo is JPEG in base64. One of the two is enough. */
+    suspend fun solve(subject: String, learner: Learner, question: String, photo: String?): Solution
+    suspend fun makeWrittenTest(title: String, pages: List<SourcePage>, learner: Learner): List<WrittenQuestion>
+    suspend fun gradeTest(subject: String, learner: Learner, test: WrittenTest, pages: List<SourcePage>): Grading
+
+    /** Grades work from outside the app, as photos or as text. */
+    suspend fun gradePaper(subject: String, learner: Learner, task: String, text: String, photos: List<String>): Grading
+    suspend fun makePodcast(title: String, pages: List<SourcePage>, learner: Learner): Podcast
 
     /** Records that the student watched a rewarded ad. */
     suspend fun addBonusReplies()
@@ -132,6 +142,26 @@ class ServerServices(
         )
         return StudySetContent.parse(answer, StudySetContent.parsePages(answer))
     }
+
+    private fun about(subject: String, learner: Learner) = JSONObject().put("subject", subject).put("learner", toJson(learner))
+
+    override suspend fun solve(subject: String, learner: Learner, question: String, photo: String?): Solution =
+        Solution.parse(post("solve", about(subject, learner).put("question", question).put("image", photo)))
+
+    override suspend fun makeWrittenTest(title: String, pages: List<SourcePage>, learner: Learner): List<WrittenQuestion> =
+        post("written-tests/generate", material(title, pages, learner)).objects("questions").map(WrittenQuestion::parse)
+            .filter { it.question.isNotEmpty() && Material.isSupported(it.supportingQuote, it.sourcePage, pages) }
+
+    override suspend fun gradeTest(subject: String, learner: Learner, test: WrittenTest, pages: List<SourcePage>): Grading {
+        val answers = test.questions.zip(test.answers) { q, a -> JSONObject().put("question", q.question).put("maxPoints", q.maxPoints).put("answer", a) }
+        return Grading.parse(post("written-tests/grade", about(subject, learner).put("answers", JSONArray(answers)).put("pages", toJson(pages))))
+    }
+
+    override suspend fun gradePaper(subject: String, learner: Learner, task: String, text: String, photos: List<String>): Grading =
+        Grading.parse(post("papers/grade", about(subject, learner).put("task", task).put("text", text).put("images", JSONArray(photos))))
+
+    override suspend fun makePodcast(title: String, pages: List<SourcePage>, learner: Learner): Podcast =
+        Podcast.parse(post("podcasts/generate", material(title, pages, learner)))
 
     private fun toJson(course: Course) =
         JSONObject().put("subject", course.subject).put("examBoard", course.examBoard).put("learner", toJson(course.learner))
@@ -210,6 +240,7 @@ class ServerServices(
             val ok = connection.responseCode in 200..299
             val text = (if (ok) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (!ok) {
+                if (connection.responseCode == HttpURLConnection.HTTP_NOT_FOUND) throw StudyException("The Learnstead server doesn't have this feature yet. Try again later.", status = connection.responseCode)
                 val message = runCatching { JSONObject(text).optString("error") }.getOrNull()
                 throw StudyException(message?.takeIf { it.isNotBlank() } ?: "Something went wrong on the server. Try again.", status = connection.responseCode)
             }

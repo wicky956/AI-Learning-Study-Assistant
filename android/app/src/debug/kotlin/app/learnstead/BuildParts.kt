@@ -77,6 +77,7 @@ class BuildParts(context: Context, @Suppress("UNUSED_PARAMETER") scope: Coroutin
                     it.copy(
                         usageMonth = "", sampleExamUsed = false, bonusDay = null, promptsSeen = emptyList(),
                         freePathUsed = false, secondFreePathUsed = false, freeTopicUsed = false,
+                        freePodcastUsed = false, freeLectureUsed = false,
                     )
                 }
             }

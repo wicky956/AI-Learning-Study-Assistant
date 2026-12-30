@@ -36,6 +36,10 @@ Parameters:
     Type: Number
     Default: 100
     Description: Lessons written by the AI, and the same number of extra lessons
+  ToolsPerDay:
+    Type: Number
+    Default: 200
+    Description: Solved questions, and the same number of written tests, of graded tests and of podcasts
   OpenAiModel:
     Type: String
     Default: gpt-6-luna
@@ -83,6 +87,7 @@ Resources:
           REPLIES_PER_DAY: !Ref RepliesPerDay
           PATHS_PER_DAY: !Ref PathsPerDay
           TOPICS_PER_DAY: !Ref TopicsPerDay
+          TOOLS_PER_DAY: !Ref ToolsPerDay
           CONTACT_EMAIL: !Ref ContactEmail
           OPENAI_DEEP_MODEL: !Ref OpenAiDeepModel
           OPENAI_MODEL: !Ref OpenAiModel

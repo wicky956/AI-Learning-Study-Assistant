@@ -9,6 +9,8 @@ const MAX_MISTAKES = 4;
 const EXAM_QUESTIONS = 40;
 const MAX_SYLLABUS = 12_000;
 const MAX_TOPICS = 40;
+const WRITTEN_QUESTIONS = 5;
+const MAX_PAPER_PHOTOS = 4;
 
 /** Sent with every request: which phone it is and, for Pro, the Google Play purchase. */
 export interface Sender {
@@ -108,8 +110,38 @@ export interface LessonRequest extends Sender {
   mistakes: Mistake[];
 }
 
+/** A homework question as a photo, as text, or both. */
+export interface SolveRequest extends Sender {
+  learner: Learner;
+  subject: string;
+  question: string;
+  image?: string;
+}
+
+export interface WrittenTestRequest extends MaterialRequest {
+  questions: number;
+}
+
+export interface GradeRequest extends Sender {
+  learner: Learner;
+  subject: string;
+  answers: { question: string; maxPoints: number; answer: string }[];
+  /** The pages the questions came from. */
+  pages: Page[];
+}
+
+/** The student's own work, for example a practice paper written by hand. */
+export interface PaperRequest extends Sender {
+  learner: Learner;
+  subject: string;
+  /** What the paper is about, and how it is graded. Can be empty. */
+  task: string;
+  text: string;
+  images: string[];
+}
+
 export interface Report extends Sender {
-  kind: 'question' | 'tutor' | 'lesson';
+  kind: 'question' | 'tutor' | 'lesson' | 'solution' | 'grading' | 'podcast';
   text: string;
   sourcePage?: number;
 }
@@ -271,10 +303,51 @@ export function parseLesson(body: string): LessonRequest {
   };
 }
 
+/** Photos arrive as JPEG in base64. */
+function photos(value: unknown, most: number): string[] {
+  const all = Array.isArray(value) ? value : [];
+  if (all.length > most) throw new UserError(400, `Choose ${most} photos or fewer.`);
+  if (all.some((one) => typeof one !== 'string' || !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(one))) {
+    throw new UserError(400, 'The app sent a photo the server could not read.');
+  }
+  return all;
+}
+
+const about = (json: any) => ({ ...sender(json), learner: learner(json.learner), subject: shortText(json.subject, 80) || 'Study' });
+
+export function parseSolve(body: string): SolveRequest {
+  const json = parse(body);
+  const question = shortText(json.question, 2000);
+  const [image] = photos(json.image ? [json.image] : [], 1);
+  if (!question && !image) throw new UserError(400, 'Take a photo of the question or type it.');
+  return { ...about(json), question, image };
+}
+
+export const parseWrittenTest = (body: string): WrittenTestRequest => ({ ...material(body, MAX_SET_PAGES, 100), questions: WRITTEN_QUESTIONS });
+export const parsePodcast = (body: string) => material(body, MAX_SET_PAGES, 100);
+
+export function parseGrade(body: string): GradeRequest {
+  const json = parse(body);
+  const answers = (Array.isArray(json.answers) ? json.answers : []).slice(0, 10).map((one: any) => ({
+    question: shortText(one?.question, 600),
+    maxPoints: Math.min(20, Math.max(1, Math.round(Number(one?.maxPoints) || 5))),
+    answer: shortText(one?.answer, 3000),
+  })).filter((one: any) => one.question);
+  if (!answers.some((one: any) => one.answer)) throw new UserError(400, 'Write at least one answer first.');
+  return { ...about(json), answers, pages: pages(json.pages, 10) };
+}
+
+export function parsePaper(body: string): PaperRequest {
+  const json = parse(body);
+  const request = { ...about(json), task: shortText(json.task, 1000), text: shortText(json.text, 15_000), images: photos(json.images, MAX_PAPER_PHOTOS) };
+  if (request.images.length === 0 && request.text.length < 40) throw new UserError(400, 'Add a photo of your paper or type your answer.');
+  return request;
+}
+
 export function parseReport(body: string): Report {
   const json = parse(body);
   const text = shortText(json.text, 2000);
-  if (!text || !['question', 'tutor', 'lesson'].includes(json.kind)) throw new UserError(400, 'The report is empty.');
+  if (!text || !['question', 'tutor', 'lesson', 'solution', 'grading', 'podcast'].includes(json.kind)) throw new UserError(400, 'The report is empty.');
   return {
     ...sender(json),
     kind: json.kind,

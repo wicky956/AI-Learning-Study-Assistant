@@ -8,12 +8,16 @@ import { privacyPage } from './privacy.ts';
 import type { FindUser } from './pro.ts';
 import type { SaveReport } from './reports.ts';
 import {
-  parseExam, parseLesson, parsePath, parseReport, parseSave, parseSender, parseSession, parseSignIn, parseStartTest, parseStudySet, parseTutor,
+  parseExam, parseGrade, parseLesson, parsePaper, parsePath, parsePodcast, parseReport, parseSave, parseSender, parseSession, parseSignIn, parseSolve,
+  parseStartTest, parseStudySet, parseTutor, parseWrittenTest,
   type Sender, type Session,
 } from './requests.ts';
-import { keepSupported } from './studySet.ts';
+import { keepSupported, quoteCheck } from './studySet.ts';
 
 const MAX_BODY_BYTES = 500_000;
+/** For photos. The app makes them smaller first. */
+const MAX_PHOTO_BYTES = 4_000_000;
+const FEWEST_WRITTEN_QUESTIONS = 2;
 /** Lambda itself stops at 6 MB. */
 const MAX_SAVE_BYTES = 5_000_000;
 const FEWEST_EXAM_QUESTIONS = 10;
@@ -49,9 +53,11 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
     return body;
   }
 
-  function route<R extends Sender>(parse: (body: string) => R, answer: (request: R, user: User) => Promise<object>) {
+  function route<R extends Sender>(parse: (body: string) => R, answer: (request: R, user: User) => Promise<object>, withPhotos = false) {
     return async (event: LambdaFunctionURLEvent) => {
-      const body = readBody(event, MAX_BODY_BYTES, 'This holds too much text. Choose fewer pages.');
+      const body = withPhotos
+        ? readBody(event, MAX_PHOTO_BYTES, 'These photos are too large. Choose fewer.')
+        : readBody(event, MAX_BODY_BYTES, 'This holds too much text. Choose fewer pages.');
       const request = parse(body.toString('utf8'));
       await checkIntegrity(event.headers['x-integrity-token'], body);
       const user = await findUser(request);
@@ -123,6 +129,22 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
       await limits.addBonusReplies(user);
       return { ok: true };
     }),
+
+    'POST /api/solve': route(parseSolve, (request, user) => counted('solves', user, () => ai.solve(request)), true),
+
+    'POST /api/written-tests/generate': route(parseWrittenTest, (request, user) =>
+      counted('papers', user, async () => {
+        const questions = (await ai.makeWrittenTest(request)).filter(quoteCheck(request.pages));
+        if (questions.length < FEWEST_WRITTEN_QUESTIONS) throw new UserError(422, 'There is too little material for a written test. Try another set.');
+        return { questions };
+      }),
+    ),
+
+    'POST /api/written-tests/grade': route(parseGrade, (request, user) => counted('gradings', user, () => ai.grade(request))),
+
+    'POST /api/papers/grade': route(parsePaper, (request, user) => counted('papers', user, () => ai.gradePaper(request)), true),
+
+    'POST /api/podcasts/generate': route(parsePodcast, (request, user) => counted('podcasts', user, () => ai.makePodcast(request))),
 
     'POST /api/account/sign-in': route(parseSignIn, async ({ idToken, deviceId }) => {
       const { account, session, saved } = await accounts.signIn(await checkSignIn(idToken, deviceId));

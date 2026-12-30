@@ -6,8 +6,14 @@ import app.learnstead.core.SourcePage
 import app.learnstead.data.Course
 import app.learnstead.data.DraftCard
 import app.learnstead.data.DraftNote
+import app.learnstead.data.GradedAnswer
+import app.learnstead.data.Grading
 import app.learnstead.data.LessonRequest
+import app.learnstead.data.Podcast
+import app.learnstead.data.PodcastLine
 import app.learnstead.data.ReportKind
+import app.learnstead.data.Solution
+import app.learnstead.data.SolutionStep
 import app.learnstead.data.StartQuestion
 import app.learnstead.data.StudyServices
 import app.learnstead.data.StudySetContent
@@ -15,6 +21,8 @@ import app.learnstead.data.TopicDraft
 import app.learnstead.data.TutorMode
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
+import app.learnstead.data.WrittenQuestion
+import app.learnstead.data.WrittenTest
 import kotlinx.coroutines.delay
 
 /** Makes fill-in questions from the sentences of a page, so that testers can use every screen without the server. */
@@ -83,6 +91,59 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
             )
         }
         return makeSet(name, pages, course.learner)
+    }
+
+    override suspend fun solve(subject: String, learner: Learner, question: String, photo: String?): Solution {
+        delay(delayMillis)
+        return Solution(
+            question.ifBlank { "Solve 2x + 6 = 14 for x." },
+            listOf(
+                SolutionStep("Test answer: move the number", "This example stands in for the real AI. Take 6 away from both sides: 2x = 14 - 6, so 2x = 8."),
+                SolutionStep("Divide by the number in front of x", "Divide both sides by 2: x = 8 / 2."),
+                SolutionStep("Check it", "Put the result back in: 2 · 4 + 6 = 14. It fits."),
+            ),
+            "x = 4", "Solve 3x + 5 = 20 for x.", "x = 5",
+        )
+    }
+
+    override suspend fun makeWrittenTest(title: String, pages: List<SourcePage>, learner: Learner): List<WrittenQuestion> {
+        delay(delayMillis)
+        return pages.flatMap { page -> sentences(page.text).take(1).map { page to it } }.take(5).mapIndexed { i, (page, sentence) ->
+            WrittenQuestion("Explain in your own words: $sentence", if (i % 2 == 0) 4 else 2, page.pageNumber, sentence)
+        }
+    }
+
+    override suspend fun gradeTest(subject: String, learner: Learner, test: WrittenTest, pages: List<SourcePage>): Grading {
+        delay(delayMillis)
+        return Grading(
+            test.questions.zip(test.answers) { q, answer ->
+                // More words give more points here. The real AI looks at the ideas.
+                val points = (answer.split(' ').count { it.isNotBlank() } / 4).coerceIn(if (answer.isBlank()) 0 else 1, q.maxPoints)
+                GradedAnswer(q.question, answer, points, q.maxPoints, if (points == q.maxPoints) "All important ideas are there." else "Good start. Say more about how and why.", q.supportingQuote)
+            },
+            "You use the right terms.", "Read the page again and explain each step.",
+        )
+    }
+
+    override suspend fun gradePaper(subject: String, learner: Learner, task: String, text: String, photos: List<String>): Grading {
+        delay(delayMillis)
+        return Grading(
+            listOf(
+                GradedAnswer("1. What does the cell need for respiration?", "Glucose and oxygen", 4, 4, "Test grading. Both parts are right.", "The cell needs glucose and oxygen."),
+                GradedAnswer("2. Where does glycolysis happen?", "In the mitochondria", 1, 4, "Respiration goes on there, but glycolysis comes before it, outside the mitochondria.", "Glycolysis takes place in the cytosol."),
+                GradedAnswer("3. Why is oxygen important?", "It takes the electrons at the end", 3, 4, "Right idea. Also name what is formed.", "Oxygen takes up the electrons at the end of the chain and forms water."),
+            ),
+            "You know what respiration needs.", "Practise where each step happens.",
+        )
+    }
+
+    override suspend fun makePodcast(title: String, pages: List<SourcePage>, learner: Learner): Podcast {
+        delay(delayMillis)
+        val facts = pages.flatMap { sentences(it.text).take(2) }.take(8)
+        return Podcast(
+            listOf(PodcastLine(0, "Welcome. Today we talk about $title."), PodcastLine(1, "Good. What should I remember at the end?")) +
+                facts.flatMap { listOf(PodcastLine(0, it), PodcastLine(1, "So that is one of the important points.")) } + PodcastLine(0, "Now say the three most important points aloud. Well done."),
+        )
     }
 
     override suspend fun addBonusReplies() = Unit

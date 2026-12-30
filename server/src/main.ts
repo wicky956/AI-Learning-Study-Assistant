@@ -82,6 +82,10 @@ async function start(): Promise<App> {
     tests: count('PATHS_PER_DAY'),
     topics: count('TOPICS_PER_DAY'),
     extras: count('TOPICS_PER_DAY'),
+    solves: count('TOOLS_PER_DAY'),
+    papers: count('TOOLS_PER_DAY'),
+    gradings: count('TOOLS_PER_DAY'),
+    podcasts: count('TOOLS_PER_DAY'),
     saves: 20_000,
   };
   return createApp({

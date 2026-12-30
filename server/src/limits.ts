@@ -1,8 +1,11 @@
 import { ConditionalCheckFailedException, type DynamoDBClient, GetItemCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { UserError } from './errors.ts';
 
-/** `paths` are topic lists, `topics` are lessons the AI writes, `extras` are short lessons about mistakes, and `saves` are saves of the progress. */
-export type Kind = 'sets' | 'replies' | 'exams' | 'reports' | 'paths' | 'tests' | 'topics' | 'extras' | 'saves';
+/**
+ * `paths` are topic lists, `topics` are lessons the AI writes, and `extras` are short lessons about mistakes.
+ * `papers` are written tests and own papers together, `gradings` are the answers to written tests, and `saves` are saves of the progress.
+ */
+export type Kind = 'sets' | 'replies' | 'exams' | 'reports' | 'paths' | 'tests' | 'topics' | 'extras' | 'solves' | 'papers' | 'gradings' | 'podcasts' | 'saves';
 
 export interface User {
   /** The phone, or the purchase for Pro, so that Pro limits hold across the student's phones. */
@@ -27,8 +30,8 @@ export interface Limits {
 /** Most uses by all phones together in one day. They cap the AI bill. */
 export type DailyTotals = Record<Kind, number>;
 
-const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0, saves: 1500 };
-const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30, saves: 1500 };
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0, solves: 3, papers: 2, gradings: 4, podcasts: 1, saves: 1500 };
+const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30, solves: 100, papers: 40, gradings: 80, podcasts: 20, saves: 1500 };
 const NAMES: Record<Kind, string> = {
   sets: 'study sets',
   replies: 'tutor replies',
@@ -38,10 +41,14 @@ const NAMES: Record<Kind, string> = {
   tests: 'start tests',
   topics: 'AI lessons',
   extras: 'extra lessons',
+  solves: 'solved questions',
+  papers: 'written tests',
+  gradings: 'graded tests',
+  podcasts: 'podcasts',
   saves: 'saves',
 };
 /** What free users get once and not each month, with the name of one. */
-const SAMPLES: Partial<Record<Kind, string>> = { exams: 'practice exam', paths: 'topic list', topics: 'AI lesson' };
+const SAMPLES: Partial<Record<Kind, string>> = { exams: 'practice exam', paths: 'topic list', topics: 'AI lesson', podcasts: 'podcast' };
 export const BONUS_REPLIES = 5;
 const DAY_SECONDS = 86_400;
 

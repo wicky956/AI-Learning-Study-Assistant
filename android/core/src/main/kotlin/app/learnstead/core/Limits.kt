@@ -14,6 +14,17 @@ enum class Use(val free: Int, val pro: Int) {
     START_TESTS(free = 0, pro = 10),
     TOPICS(free = 1, pro = 30),
     EXTRAS(free = 0, pro = 30),
+
+    SOLVES(free = 3, pro = 100),
+
+    /** Written tests and the student's own papers together. */
+    PAPERS(free = 2, pro = 40),
+
+    /** The free one comes once. */
+    PODCASTS(free = 1, pro = 20),
+
+    /** The set made from a recording also counts as one of [SETS]. The free one comes once. */
+    LECTURES(free = 1, pro = 20),
     ;
 
     fun limit(isPro: Boolean) = if (isPro) pro else free
@@ -21,3 +32,7 @@ enum class Use(val free: Int, val pro: Int) {
 
 /** Replies that a rewarded ad adds, once a day. */
 const val BONUS_REPLIES = 5
+
+/** The longest recording of a lecture, in minutes. */
+const val FREE_LECTURE_MINUTES = 10
+const val PRO_LECTURE_MINUTES = 90

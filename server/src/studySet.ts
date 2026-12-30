@@ -25,6 +25,14 @@ export interface QuizQuestion {
   supportingQuote: string;
 }
 
+/** A question that the student answers in their own words. */
+export interface WrittenQuestion {
+  question: string;
+  maxPoints: number;
+  sourcePage: number;
+  supportingQuote: string;
+}
+
 export interface StudyMaterial {
   notes: Note[];
   flashcards: Flashcard[];
@@ -35,15 +43,21 @@ export function hasValidChoices({ choices, correctIndex }: Pick<QuizQuestion, 'c
   return choices.length === 4 && new Set(choices.map((choice) => choice.trim().toLowerCase())).size === 4 && correctIndex >= 0 && correctIndex <= 3;
 }
 
-/** Drops everything that does not quote the page it names. The app checks the same rule again. */
-export function keepSupported(material: StudyMaterial, pages: Page[]): StudyMaterial {
+/** Tells if an item quotes the page it names. */
+export function quoteCheck(pages: Page[]): (item: { sourcePage: number; supportingQuote: string }) => boolean {
   const pageWords = new Map(pages.map((page) => [page.pageNumber, words(page.text)]));
-  const supported = (item: { sourcePage: number; supportingQuote: string }) => {
+  return (item) => {
     const quote = words(item.supportingQuote);
     return quote.trim().split(' ').length >= 3 && (pageWords.get(item.sourcePage)?.includes(quote) ?? false);
   };
+}
+
+/** Drops everything that does not quote the page it names. The app checks the same rule again. */
+export function keepSupported(material: StudyMaterial, pages: Page[]): StudyMaterial {
+  const known = new Set(pages.map((page) => page.pageNumber));
+  const supported = quoteCheck(pages);
   return {
-    notes: material.notes.filter((note) => note.bullets.length > 0 && pageWords.has(note.sourcePage)),
+    notes: material.notes.filter((note) => note.bullets.length > 0 && known.has(note.sourcePage)),
     flashcards: material.flashcards.filter((card) => card.front.trim() && card.back.trim() && supported(card)),
     quizQuestions: material.quizQuestions.filter(
       (question) => hasValidChoices(question) && supported(question),

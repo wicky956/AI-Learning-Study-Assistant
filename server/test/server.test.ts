@@ -343,6 +343,63 @@ test('a lesson is corrected before the study set is made from it', async () => {
   assert.equal(bad.counts.givenBack, 2);
 });
 
+const PHOTO = '/9j/4AAQSkZJRg==';
+const requestOf = (calls: { path: string; body: any }[]) => calls.findLast((call) => call.path === '/responses')!.body;
+
+test('solves a photographed question and checks the photo first', async () => {
+  const solution = { question: '2x = 6', steps: [{ title: 'Divide by 2', text: 'x = 6 / 2' }], answer: 'x = 3', practice: '3x = 12', practiceAnswer: 'x = 4' };
+  const { ask, calls, kinds } = await start({ answer: json({ problem: 'none', ...solution }) });
+  const { status, body } = await ask('/api/solve', { subject: 'Maths', image: PHOTO });
+  assert.deepEqual([status, body], [200, solution]);
+  assert.equal(calls[0].body.input[0].image_url.url, `data:image/jpeg;base64,${PHOTO}`);
+  assert.equal(requestOf(calls).input[0].content[1].type, 'input_image');
+  assert.deepEqual(kinds, ['solves']);
+  assert.equal((await ask('/api/solve', {})).status, 400);
+  assert.equal((await ask('/api/solve', { image: '<svg>' })).status, 400);
+  assert.equal((await ask('/api/solve', { image: `/9j/${'A'.repeat(4_000_000)}` })).status, 413);
+
+  const naked = await start({ flag: { category: 'sexual', onCheck: 1 } });
+  assert.equal((await naked.ask('/api/solve', { image: PHOTO })).status, 422);
+  assert.equal(naked.calls.length, 1);
+  const blurred = await start({ answer: json({ problem: 'unreadable', ...solution, steps: [] }) });
+  assert.equal((await blurred.ask('/api/solve', { image: PHOTO })).status, 422);
+  assert.equal(blurred.counts.givenBack, 1);
+});
+
+test('makes a written test and never gives more points than there are', async () => {
+  const open = { question: 'Explain respiration.', maxPoints: 9, sourcePage: 4, supportingQuote: QUOTE };
+  const made = await start({ answer: json({ questions: [open, open, { ...open, supportingQuote: 'not on this page' }] }) });
+  const pages = [{ pageNumber: 4, text: PAGE }];
+  assert.deepEqual((await made.ask('/api/written-tests/generate', { pages })).body.questions, [{ ...open, maxPoints: 6 }, { ...open, maxPoints: 6 }]);
+  assert.deepEqual(made.kinds, ['papers']);
+
+  const item = { points: 9, feedback: 'Good.', modelAnswer: 'It releases energy.' };
+  const { ask, kinds } = await start({ answer: json({ answers: [{ number: 2, ...item }, { number: 1, ...item }], strengths: 'Clear.', improve: 'Water.' }) });
+  const answers = [{ question: 'Explain respiration.', maxPoints: 4, answer: 'It releases energy.' }, { question: 'Why oxygen?', maxPoints: 2, answer: '' }];
+  const { body } = await ask('/api/written-tests/grade', { answers, pages });
+  assert.deepEqual(body.answers.map((one: any) => one.points), [4, 0]);
+  assert.deepEqual(kinds, ['gradings']);
+  assert.equal((await ask('/api/written-tests/grade', { answers: [answers[1]], pages })).status, 400);
+});
+
+test('grades a photographed paper', async () => {
+  const item = { question: '1a', answer: 'Water', points: 12, maxPoints: 10, feedback: 'Right.', modelAnswer: 'Water.' };
+  const { ask, calls, kinds } = await start({ answer: json({ problem: 'none', answers: [item], strengths: 'Good.', improve: 'More.' }) });
+  const { body } = await ask('/api/papers/grade', { images: [PHOTO, PHOTO], task: 'Biology test' });
+  assert.equal(body.answers[0].points, 10);
+  assert.equal(requestOf(calls).input[0].content.length, 3);
+  assert.deepEqual(kinds, ['papers']);
+  assert.equal((await ask('/api/papers/grade', { images: Array(5).fill(PHOTO) })).status, 400);
+  assert.equal((await ask('/api/papers/grade', { text: 'Short' })).status, 400);
+});
+
+test('writes a podcast script for two voices', async () => {
+  const lines = Array.from({ length: 6 }, (_, i) => ({ speaker: i % 2, text: `Line ${i}` }));
+  const { ask, kinds } = await start({ answer: json({ lines: [...lines, { speaker: 0, text: ' ' }] }) });
+  assert.deepEqual((await ask('/api/podcasts/generate', { pages: [{ pageNumber: 4, text: PAGE }] })).body, { lines });
+  assert.deepEqual(kinds, ['podcasts']);
+});
+
 test('only Pro reaches the deeper tutor', async () => {
   const { ask, calls } = await start({ answer: reply });
   await ask('/api/tutor/reply', { ...chat, deep: true });
@@ -402,7 +459,7 @@ test('counts uses for each student and in total', { skip: !AWS }, async () => {
     }),
   );
   let today = new Date('2026-12-28T10:00:00Z');
-  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5, saves: 5 }, () => today);
+  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5, solves: 5, papers: 5, gradings: 5, podcasts: 5, saves: 5 }, () => today);
   const free = (id: string) => ({ id, pro: false });
   const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('sets', free('one'))));
   const made = results.filter((result) => result.status === 'fulfilled');
