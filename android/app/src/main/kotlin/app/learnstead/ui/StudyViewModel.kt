@@ -7,12 +7,10 @@ import androidx.lifecycle.viewModelScope
 import app.learnstead.account.AccountState
 import app.learnstead.account.Accounts
 import app.learnstead.core.Learner
-import app.learnstead.core.Material
 import app.learnstead.core.PathStep
 import app.learnstead.core.Planner
 import app.learnstead.core.Rating
 import app.learnstead.core.Readiness
-import app.learnstead.core.SetPage
 import app.learnstead.core.Skill
 import app.learnstead.core.SkillCheck
 import app.learnstead.core.SourcePage
@@ -148,11 +146,6 @@ data class StudyState(
 
     /** A line under a name: the class, or the reason to learn. */
     val stageText: String = subject.stage?.label ?: subject.level.label
-
-    /** The one free exam should not go to the sample chapter, so only own material counts here. */
-    val canMakeExam: Boolean = examsLeft > 0 && exams.isEmpty() && quizResults.isNotEmpty() && Material.hasEnoughForExam(
-        sets.filterNot { it.set.sample }.flatMap { full -> full.pages.map { SetPage(full.set.id, SourcePage(it.number, it.text)) } },
-    )
 
     /** Today's planned topic first. With nothing planned, the topic the student knows least. */
     val quizSet: FullSet? = run {
@@ -466,9 +459,9 @@ class StudyViewModel(
         }
     }
 
-    /** When the student leaves the result of a quiz on their own material. */
+    /** When the student leaves the result of a quiz on their own material. After an AI topic, the board itself offers Pro. */
     fun leaveQuiz(set: FullSet?) {
-        if (quiz.value?.finished != true || set == null || set.set.sample) return
+        if (quiz.value?.finished != true || set == null || set.set.sample || set.set.aiWritten) return
         viewModelScope.launch { suggestUpgrade(UpgradeReason.FIRST_QUIZ) }
     }
 

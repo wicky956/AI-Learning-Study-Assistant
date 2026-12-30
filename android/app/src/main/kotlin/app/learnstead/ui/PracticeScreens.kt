@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +83,7 @@ import app.learnstead.sound.Sound
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The cards of the whole subject that are due today. */
@@ -297,7 +300,13 @@ private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer:
             i == session.chosen -> ChoiceLook.WRONG
             else -> ChoiceLook.PASSED
         }
-        Choice(choice, look, Modifier.arrive(160 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
+        // The panel with the explanation takes the lower part, so the right answer moves to where it can be seen.
+        val seen = remember { BringIntoViewRequester() }
+        if (look == ChoiceLook.RIGHT) LaunchedEffect(Unit) {
+            delay(450)
+            seen.bringIntoView()
+        }
+        Choice(choice, look, Modifier.bringIntoViewRequester(seen).arrive(160 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
             val right = i == question.correctIndex
             touch.performHapticFeedback(if (right) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             // Each right answer in a row sounds a little higher.

@@ -179,14 +179,15 @@ private fun Stop(phase: DayPhase, today: Boolean, content: @Composable ColumnSco
     }
     val line = MaterialTheme.colorScheme.outlineVariant
     val lids by blink()
+    val pace = LocalLook.current.showsPace
     Row(
         Modifier.fillMaxWidth().drawBehind {
             val x = 12.dp.toPx()
             if (phase != DayPhase.EXAM) drawLine(line, Offset(x, 12.dp.toPx()), Offset(x, size.height + 12.dp.toPx()), 2.dp.toPx())
-            if (today) {
+            if (today && pace) {
                 drawPace(Offset(x, 10.dp.toPx()), 11.dp.toPx(), if (phase == DayPhase.EXAM) Mood.CHEER else Mood.CALM, lids)
             } else {
-                drawCircle(color, 6.dp.toPx(), Offset(x, 12.dp.toPx()))
+                drawCircle(color, (if (today) 9 else 6).dp.toPx(), Offset(x, 12.dp.toPx()))
             }
         }.padding(start = 34.dp),
     ) { Column(content = content) }

@@ -121,10 +121,10 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
         left != null && left <= 0 -> OnBoard(if (left == 0L) "Good luck today!" else "How did the exam go?", "Save your result and the next date", "Open my plan", mood = Mood.CHEER, go = links.plan)
         state.begun != null -> OnBoard(topicName(state, state.begun), "Learn, words, cards, quiz", "Go on", go = { links.open(state.begun) })
         next != null && state.canStartTopic -> OnBoard(
-            if (state.topicsDone == 0 && state.sets.isEmpty()) "Your board is empty." else "Next: ${topicTitle(next)}",
+            if (state.topicsDone == 0 && state.sets.isEmpty() && next.known != false) "Your board is empty." else "Next: ${topicTitle(next)}",
             when {
-                state.topicsDone == 0 && state.sets.isEmpty() -> "First: ${topicTitle(next)}"
                 next.known == false -> "The questions showed a gap here"
+                state.topicsDone == 0 && state.sets.isEmpty() -> "First: ${topicTitle(next)}"
                 else -> "Learn, words, cards, quiz"
             },
             "Start", go = { links.start(next) },
@@ -183,10 +183,11 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
     val look = LocalLook.current
     // The words are wiped away only when something else is written there.
     Wiped(now.title to now.line) { (title, line) ->
-        Column(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 142.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 158.dp)) {
             Chalk(title, 28f, wait = 120, lines = 2)
             Chalk(line, 21f, Modifier.padding(top = 2.dp), ChalkYellow, wait = 120 + writingTime(title), lines = 3)
-            Spacer(Modifier.height(12.dp).weight(1f, fill = false))
+            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
                 if (now.button != null) {
                     Column(Modifier.weight(1f).widthIn(max = 260.dp)) {

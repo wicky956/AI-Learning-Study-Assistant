@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -118,7 +119,7 @@ fun TeachScreen(state: StudyState, onStyle: (TeachStyle) -> Unit, onLearner: (Le
     val style = state.profile.teachStyle
     val example = EXAMPLES.getValue(style)
     StepBoard(example, Modifier.height(230.dp))
-    Say(example.say)
+    Say(example.say, Modifier.heightIn(max = 190.dp))
     GroupHead("Style", null)
     TeachStyle.entries.forEach { PickRow(null, it.label, hint = it.hint, chosen = it == style) { onStyle(it) } }
     Panel { LearnerForm(state.subject.learner, "It changes by itself when your answers show more or less skill.", onLearner) }

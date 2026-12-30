@@ -221,6 +221,38 @@
       "supportingQuote": "This made the Balkans one of the most unstable regions of Europe."
     }
   ],
+  "words": [
+    {
+      "word": "Militarism",
+      "meaning": "Building up the army and the navy",
+      "sourcePage": 1,
+      "supportingQuote": "militarism, alliances, imperialism and nationalism."
+    },
+    {
+      "word": "Alliance",
+      "meaning": "Countries that promise to help each other",
+      "sourcePage": 2,
+      "supportingQuote": "The alliances raised the risk that a local conflict would draw in other countries."
+    },
+    {
+      "word": "Triple Entente",
+      "meaning": "France, Russia and Britain",
+      "sourcePage": 2,
+      "supportingQuote": "France, Russia and Britain formed the Triple Entente by 1907."
+    },
+    {
+      "word": "Imperialism",
+      "meaning": "Rule over colonies in other parts of the world",
+      "sourcePage": 4,
+      "supportingQuote": "Imperialism is the policy of building an empire, and rivalry over colonies caused tension between the powers."
+    },
+    {
+      "word": "Nationalism",
+      "meaning": "Strong loyalty to your own nation or people",
+      "sourcePage": 4,
+      "supportingQuote": "Nationalism is strong pride in one's nation."
+    }
+  ],
   "boards": [
     {
       "page": 1,

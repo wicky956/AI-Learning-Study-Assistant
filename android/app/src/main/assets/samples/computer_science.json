@@ -221,6 +221,38 @@
       "supportingQuote": "Merge sort is a divide and conquer algorithm."
     }
   ],
+  "words": [
+    {
+      "word": "Algorithm",
+      "meaning": "Clear steps that solve a problem and come to an end",
+      "sourcePage": 1,
+      "supportingQuote": "An algorithm that takes O(1) time needs a constant number of steps, O(n) grows in line with the input, and O(n^2) grows with the square of the input."
+    },
+    {
+      "word": "Big O",
+      "meaning": "Shows how the steps grow with the size of the input",
+      "sourcePage": 1,
+      "supportingQuote": "Big O notation describes how the number of steps grows as the input size n grows."
+    },
+    {
+      "word": "Linear search",
+      "meaning": "Checks one item after the other",
+      "sourcePage": 2,
+      "supportingQuote": "Linear search checks each item in turn until it finds the target or reaches the end of the list."
+    },
+    {
+      "word": "Binary search",
+      "meaning": "Halves a sorted list again and again",
+      "sourcePage": 3,
+      "supportingQuote": "Binary search only works on a sorted list."
+    },
+    {
+      "word": "Merge sort",
+      "meaning": "Splits a list into single items and joins them in order",
+      "sourcePage": 5,
+      "supportingQuote": "Merge sort is a divide and conquer algorithm."
+    }
+  ],
   "boards": [
     {
       "page": 1,

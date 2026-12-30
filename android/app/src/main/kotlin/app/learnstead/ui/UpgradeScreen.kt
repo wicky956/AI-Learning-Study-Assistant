@@ -94,7 +94,7 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
         Text("What you get", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Free", Modifier.width(62.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
-        Text("Pro", Modifier.width(62.dp).background(colors.vivid, CircleShape).padding(vertical = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onPrimary)
+        Text("Pro", Modifier.width(62.dp).background(colors.vivid, CircleShape).padding(vertical = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onTertiary)
     }
     listOf(
         Offered(R.drawable.art_cards, "Study sets a month", "${Use.SETS.free}", "${Use.SETS.pro}"),
@@ -104,7 +104,7 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
         Offered(R.drawable.art_written, "Written tests and graded papers a month", "${Use.PAPERS.free}", "${Use.PAPERS.pro}"),
         Offered(R.drawable.art_podcast, "Podcasts a month", "1 in all", "${Use.PODCASTS.pro}"),
         Offered(R.drawable.art_lecture, "Lectures into study sets", "One, $FREE_LECTURE_MINUTES min", "$PRO_LECTURE_MINUTES min each"),
-        Offered(R.drawable.art_spark, "AI Study Path topics a month", "1 in all", "${Use.TOPICS.pro}"),
+        Offered(R.drawable.art_spark, "AI topics a month", "1 in all", "${Use.TOPICS.pro}"),
         Offered(R.drawable.art_lesson, "Start test and extra lessons on your mistakes", null, "✓"),
         Offered(R.drawable.art_library, "Subjects", "1", "Any"),
         Offered(R.drawable.art_target, "Personal plan: weakest topics first", null, "✓"),

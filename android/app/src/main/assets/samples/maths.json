@@ -221,6 +221,38 @@
       "supportingQuote": "The quadratic formula solves every quadratic equation"
     }
   ],
+  "words": [
+    {
+      "word": "Quadratic equation",
+      "meaning": "An equation with x squared as its highest power",
+      "sourcePage": 1,
+      "supportingQuote": "A quadratic equation has at most two real solutions, which are also called roots."
+    },
+    {
+      "word": "Roots",
+      "meaning": "The real solutions of the equation",
+      "sourcePage": 1,
+      "supportingQuote": "A quadratic equation has at most two real solutions, which are also called roots."
+    },
+    {
+      "word": "Discriminant",
+      "meaning": "b^2 - 4ac, which tells how many real roots there are",
+      "sourcePage": 4,
+      "supportingQuote": "For x^2 + 4x + 4 = 0, the discriminant is 16 - 16 = 0, and the only root is x = -2."
+    },
+    {
+      "word": "Parabola",
+      "meaning": "The curve of a quadratic function",
+      "sourcePage": 5,
+      "supportingQuote": "The graph of y = ax^2 + bx + c is a curve called a parabola."
+    },
+    {
+      "word": "Turning point",
+      "meaning": "The lowest or the highest point of the curve",
+      "sourcePage": 5,
+      "supportingQuote": "For y = x^2 - 4x + 3, the line of symmetry is x = 2 and the turning point is (2, -1)."
+    }
+  ],
   "boards": [
     {
       "page": 1,

@@ -78,7 +78,7 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
         form.reading -> {
             Panel {
                 PanelHead(if (form.downloading) "Getting ${Spoken.entries[language].label}" else "Writing down the words", if (form.downloading) "Your phone downloads this language once." else "Keep the app open until this is done.", Kind.TUTOR, R.drawable.art_lecture)
-                MakingScene(Kind.TUTOR)
+                MakingScene()
                 if (form.heard.isNotBlank()) Text("…${form.heard.takeLast(160)}", style = MaterialTheme.typography.bodyLarge)
             }
             TextButton({ model.resetNewSet() }) { Text("Stop") }

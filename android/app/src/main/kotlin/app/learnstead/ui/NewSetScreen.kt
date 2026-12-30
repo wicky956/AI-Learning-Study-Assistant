@@ -69,7 +69,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
     if (form.creating) {
         PanelHead("Making your lesson", "This can take a minute.", Kind.CARDS)
-        MakingScene(Kind.CARDS)
+        MakingScene()
         Waiting("Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the lesson is made, it works without the internet.")
         return@SubPage
     }
@@ -119,7 +119,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         )
     }
     if (busy && now != AddWay.LECTURE) {
-        MakingScene(Kind.TUTOR)
+        MakingScene()
         Hint("Reading the pages on your phone")
     }
 
@@ -139,7 +139,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
                 PickRow(null, p.label, hint = if (p.firstPage == p.lastPage) "Page ${p.firstPage}" else "Pages ${p.firstPage} to ${p.lastPage}", chosen = part == i, enabled = !busy) { part = i }
             }
         }
-        MainButton("Make study set", shine = true) {
+        MainButton("Make my lesson", shine = true) {
             val chosen = parts[part.coerceAtMost(parts.lastIndex)]
             model.createSet(
                 title,

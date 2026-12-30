@@ -7,9 +7,22 @@ import kotlin.test.assertEquals
 class FsrsTest {
     /** Rows: case, rating, reviewed at, next due, state, stability, difficulty (from py-fsrs 6.3.4). */
     @Test
-    fun matchesReferenceImplementation() {
-        val rows = javaClass.getResource("/fsrs_reference.csv")!!.readText().trim().lines().map { it.split(",") }
-        assertEquals(320, rows.size)
+    fun matchesReferenceImplementation() = compare("/fsrs_reference.csv", 320)
+
+    /** Reviews with Hard, after a card was learned. */
+    @Test
+    fun hardMatchesReferenceImplementation() = compare("/fsrs_hard_reference.csv", 120)
+
+    @Test
+    fun aNewHardCardComesBackTomorrow() {
+        val now = Instant.ofEpochSecond(1_798_804_800)
+        val card = Fsrs().review(CardMemory(now), Rating.HARD, now)
+        assertEquals(CardPhase.REVIEW to now.plusSeconds(86_400), card.phase to card.due)
+    }
+
+    private fun compare(file: String, size: Int) {
+        val rows = javaClass.getResource(file)!!.readText().trim().lines().map { it.split(",") }
+        assertEquals(size, rows.size)
         val fsrs = Fsrs()
         rows.groupBy { it[0] }.forEach { (case, reviews) ->
             var card = CardMemory(due = Instant.ofEpochSecond(reviews.first()[2].toLong()))

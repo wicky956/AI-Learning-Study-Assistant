@@ -132,7 +132,7 @@ fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, on
         current.creating -> {
             Panel {
                 PanelHead("Making your practice exam", null, Kind.EXAM)
-                MakingScene(Kind.EXAM)
+                MakingScene()
                 Hint("It covers all your ${state.subject.name} material. This can take a minute.")
             }
             Waiting("Each question comes from your own pages.", "There are no hints until the end, just like in the real exam.", "You can pause and come back whenever you want.")

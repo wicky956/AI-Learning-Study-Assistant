@@ -221,6 +221,44 @@
       "supportingQuote": "Convection in the mantle carries heat from deep inside the Earth towards the surface."
     }
   ],
+  "words": [
+    {
+      "word": "Lithosphere",
+      "meaning": "The hard outer layer that is broken into plates",
+      "sourcePage": 1,
+      "supportingQuote": "The crust and the rigid top of the mantle form the lithosphere, which is broken into tectonic plates."
+    },
+    {
+      "word": "Convection",
+      "meaning": "Movement in the mantle that carries heat upwards",
+      "sourcePage": 2,
+      "supportingQuote": "Convection in the mantle carries heat from deep inside the Earth towards the surface."
+    },
+    {
+      "word": "Subduction",
+      "meaning": "The denser plate sinks below the other one",
+      "sourcePage": 3,
+      "supportingQuote": "If one of them is oceanic, the denser oceanic plate sinks into the mantle in a process called subduction."
+    },
+    {
+      "word": "Focus",
+      "meaning": "Where an earthquake starts, under the ground",
+      "sourcePage": 4,
+      "supportingQuote": "The epicentre is the point on the surface directly above the focus."
+    },
+    {
+      "word": "Epicentre",
+      "meaning": "The point on the surface above the focus",
+      "sourcePage": 4,
+      "supportingQuote": "The epicentre is the point on the surface directly above the focus."
+    },
+    {
+      "word": "Shield volcano",
+      "meaning": "A volcano with runny lava and gentle slopes",
+      "sourcePage": 5,
+      "supportingQuote": "Shield volcanoes have gentle slopes because their lava is runny and flows a long way."
+    }
+  ],
   "boards": [
     {
       "page": 1,

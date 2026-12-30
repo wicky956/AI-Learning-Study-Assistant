@@ -71,11 +71,17 @@ class AppFlowTest {
         androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() }
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
-        model = StudyViewModel(repository(ui.activity, clock, PretendAi(delayMillis = 0), store).also { repository = it }, PageReader(ui.activity), store, accounts(), app.learnstead.focus.FocusTimer { clock.time.toEpochMilli() }, FakeRecorder(clock), transcriber)
+        model = StudyViewModel(repository(ui.activity, clock, ai, store).also { repository = it }, PageReader(ui.activity), store, accounts(), app.learnstead.focus.FocusTimer { clock.time.toEpochMilli() }, FakeRecorder(clock), transcriber)
         newPhone.value = model
         ui.setContent { LearnsteadUi(newPhone.value!!, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
     }
 
+    private val ai = object : app.learnstead.data.StudyServices by PretendAi(delayMillis = 0) {
+        var offline = false
+        val real = PretendAi(delayMillis = 0)
+        override suspend fun makeTopics(course: app.learnstead.data.Course, syllabus: String, check: Boolean) =
+            if (offline) throw app.learnstead.data.StudyException("No internet connection.") else real.makeTopics(course, syllabus, check)
+    }
     private val transcriber = FakeTranscriber(NOTES)
     private val newPhone = androidx.compose.runtime.mutableStateOf<StudyViewModel?>(null)
     private val heard = mutableListOf<Pair<Sound, Int>>()
@@ -106,46 +112,134 @@ class AppFlowTest {
         File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun onboard(age: String, button: String) {
-        waitFor("Your pages become your lessons")
-        shot("0-show")
-        tap("Get started")
-        ui.onNodeWithText("Your age").performTextInput(age)
-        shot("1-age")
-        tap("Next")
-        waitFor("Subject")
-        ui.onNodeWithText("Subject").performTextInput("Biology")
-        shot("1-subject")
-        tap("Next")
-        waitFor("Where do you study it?")
-        shot("1-level")
-        listOf("College", "Intermediate", "Pass the exam", "I have no date yet").forEach(::tap)
-        waitFor("20 minutes")
-        shot("1-minutes")
-        tap("20 minutes")
-        waitFor("Shall I remind you")
-        shot("1-reminder")
-        tap("Yes, remind me")
-        shot("1-begin")
-        tap(button)
+    private fun onboard(stage: String = "College", age: String = "19 to 24", know: String = "nothing yet", subject: String = "Biology") {
+        waitFor("I want to learn")
+        shot("0-subject")
+        listOf(subject, stage, age, know).forEach { answer ->
+            tap(answer)
+            // The answer is written on the board before the next line.
+            ui.mainClock.advanceTimeBy(1_500)
+            ui.waitForIdle()
+            shot("0-${answer.replace(' ', '-')}")
+        }
+        waitFor("Practise")
     }
+
+    /** The sample chapter shows everything without the AI. */
+    private fun sample() {
+        onboard()
+        tap("My notes")
+        tap("See a sample chapter")
+        waitFor("Ask about this")
+    }
+
+    /** Opens the topic page of a set from My notes. */
+    private fun openSet(title: String) {
+        tap("My notes")
+        ui.onNodeWithText(title, substring = true).performScrollTo().performClick()
+        waitFor("Ask about this")
+    }
+
+    private fun answerQuiz(wrong: Set<Int> = emptySet()) {
+        waitFor("Question 1 of")
+        val questions = model.quiz.value!!.questions.size
+        repeat(questions) { i ->
+            val question = model.quiz.value!!.question!!
+            waitFor("Question ${i + 1} of")
+            // A choice can be the same word as the title of the topic.
+            ui.onAllNodesWithText(question.choices[(question.correctIndex + if (i in wrong) 1 else 0) % 4]).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
+            tap(if (i == questions - 1) "Finish" else "Next")
+        }
+    }
+
+    private fun rateAllCards() = repeat(model.cards.value!!.total) { tap("Turn the card"); tap("Easy") }
 
     @Test
     fun youngerThan13IsStopped() {
-        tap("Get started")
-        tap("Next")
-        waitFor("Enter your age")
-        ui.onNodeWithText("Your age").performTextInput("12")
-        tap("Next")
+        tap("Biology")
+        tap("Class 9")
+        tap("I am under 13")
         waitFor("aged 13 and older.")
-        ui.onNodeWithText("Your age").assertIsDisplayed()
+        shot("0-young")
+        tap("Back")
+        waitFor("13 to 15")
+    }
+
+    @Test
+    fun aFirstTopicFromTheEmptyBoardToTheGrade() {
+        onboard("Class 9", "13 to 15")
+        waitFor("Your board is empty.")
+        assertEquals(12, model.study.path.size)
+        shot("1-class")
+        ui.onNodeWithText("Start").performClick()
+        waitFor("Ask about this")
+        repeat(8) { i ->
+            if (ui.onAllNodesWithText("I get it").fetchSemanticsNodes().isNotEmpty()) { shot("2-learn$i"); tap("I get it") }
+        }
+        shot("2-last")
+        tap("Now the words")
+        shot("2-words")
+        tap("Practise with cards")
+        shot("2-card")
+        tap("Turn the card")
+        shot("2-card-back")
+        tap("Easy")
+        repeat(model.cards.value!!.total - 1) { tap("Turn the card"); tap("Easy") }
+        waitFor("All cards done")
+        tap("Now the quiz")
+        shot("2-quiz")
+        answerQuiz(setOf(0))
+        waitFor("Your profile changed")
+        shot("2-grade")
+        tap("Back to my class")
+        waitFor("1 of 12 done")
+        shot("3-class")
+        tap("Me")
+        shot("3-me")
+        tap("How Pace teaches me")
+        shot("3-teach")
+        tap("Adult")
+        waitUntilGone("Why do we save water?")
+        shot("3-teach-adult")
+        back()
+        tap("Class")
+        shot("3-class-adult")
+    }
+
+    @Test
+    fun aLearnerOutsideSchoolBeginsWithQuestions() {
+        onboardOutside()
+        waitFor("Where do we begin?")
+        shot("4-questions")
+        tap("Start")
+        repeat(5) { i ->
+            waitFor("Question ${i + 1} of 5")
+            if (i == 0) shot("4-question")
+            tap(if (i == 3) "I don't know" else model.path.state.value.test[i].let { it.choices[it.correctIndex] })
+        }
+        waitFor("4 of 5 correct")
+        shot("4-result")
+        tap("To my class")
+        waitFor("The questions showed a gap here")
+        shot("4-class")
+    }
+
+    private fun onboardOutside() {
+        tap("Biology")
+        tap("Not in school")
+        tap("25 or over")
+        waitFor("my work")
+        shot("4-reason")
+        tap("my work")
+        tap("a little")
     }
 
     @Test
     fun progressIsSavedAndComesBackOnANewPhone() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        press("Profile and settings")
+        sample()
+        back()
+        tap("Me")
+        tap("Settings")
         tap("Sign in with Google")
         waitFor("Your progress is saved")
         waitFor("Last saved")
@@ -156,15 +250,14 @@ class AppFlowTest {
         ui.activity.getSharedPreferences("account", 0).edit().clear().commit()
         model = StudyViewModel(repository, PageReader(ui.activity), store, accounts())
         newPhone.value = model
-        waitFor("Get started")
-        tap("Get started")
-        ui.onNodeWithText("Your age").performTextInput("21")
-        tap("Next")
-        waitFor("Used Learnstead before?")
+        tap("I have used Learnstead before")
+        tap("19 to 24")
+        waitFor("Now sign in with Google")
         shot("account-welcome")
         tap("Sign in with Google")
-        waitFor("1 of 5 done")
-        assertEquals(21, model.study.profile.age)
+        waitFor("Practise")
+        assertEquals(19, model.study.profile.age)
+        assertEquals(1, model.study.ownSets.size)
         assertEquals("Biology", model.study.subject.name)
         assertEquals("sara@example.com", model.account!!.value.email)
 
@@ -173,7 +266,8 @@ class AppFlowTest {
             online.save("test-sara", repository.backup.make()!!.data, null, replace = true)
             repository.updateProfile { it.copy(points = 777) }
         }
-        press("Profile and settings")
+        tap("Me")
+        tap("Settings")
         tap("Save now")
         waitFor("Which progress do you want to keep?")
         tap("Keep what is on this phone")
@@ -182,147 +276,83 @@ class AppFlowTest {
         tap("Delete everything")
         waitFor("and your saved progress from your account")
         tap("Delete")
-        waitFor("Your pages become your lessons")
+        waitFor("I want to learn")
         assertEquals(null, model.account!!.value.email)
         assertEquals(null, kotlinx.coroutines.runBlocking { online.load("test-sara", null) })
-    }
-
-    @Test
-    fun aNewStudentIsGuidedOnceThroughEverything() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        assertTrue(model.study.profile.reminderOn)
-        shot("1-steps")
-        tap("Read the short notes")
-        model.study.firstNotes!!.notes.sortedBy { it.position }.forEach { note ->
-            waitFor(note.heading)
-            repeat(note.bullets.size - 1) { tap("Next point") }
-            ui.onAllNodes(hasText("Next note") or hasText("Finish"))[0].performScrollTo().performClick()
-            ui.waitForIdle()
-        }
-        tap("Review the flashcards")
-        waitFor("Say the answer in your head")
-        tap("Got it")
-        waitUntilGone("Say the answer in your head")
-        repeat(10) { tap("Show answer"); tap("I knew it") }
-        tap("Continue learning")
-        waitFor("3 of 5 done")
-
-        tap("Take a short quiz")
-        waitFor("Pick one answer")
-        repeat(10) { i ->
-            val question = model.quiz.value!!.question!!
-            tap(question.choices[(question.correctIndex + 1) % 4])
-            if (i == 0) waitFor("explains this question from your own page")
-            tap(if (i == 9) "Finish" else "Next question")
-            if (i == 0) waitUntilGone("Pick one answer")
-        }
-        tap("Continue learning")
-        tap("Ask the tutor")
-        waitFor("Ask in your own words")
-        ui.onNode(hasSetTextAction()).performTextInput("What is ATP?")
-        tap("Send")
-        waitFor("Test reply")
-        tap("Study")
-        waitFor("You know the basics")
-        shot("1-steps-done")
-        tap("Got it")
-        waitFor("Fix your mistakes")
-
-        // Later tips come one at a time.
-        waitFor("You have made progress")
-        tap("Got it")
-        waitFor("Your plan shows what comes next")
-        ui.onAllNodesWithText("See plan").let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollTo().performClick()
-        waitFor("Readiness combines")
-        back()
-        waitFor("makes your streak longer")
-        tap("Got it")
-        waitUntilGone("makes your streak longer")
-
-        press("Profile and settings")
-        tap("Open the guide")
-        shot("1-guide")
-        tap("Show the first steps and tips again")
-        waitFor("4 of 5 done")
     }
 
     private fun waitUntilGone(text: String) = ui.waitUntil(10_000) { ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
 
     @Test
     fun sampleChapterFromCardsToFinishedDay() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        shot("2-today")
-        tap("Practise with flashcards")
-        tap("Show answer")
-        shot("3-card")
-        tap("Didn't know it")
+        sample()
+        shot("5-learn")
+        tap("Cards")
+        tap("Turn the card")
+        tap("Forgot")
         // The open card can be swiped as well: left to see it again, right when it was known.
-        tap("Show answer")
+        tap("Turn the card")
         swipeCard(right = false)
         assertEquals(0, model.cards.value!!.remembered)
-        tap("Show answer")
+        tap("Turn the card")
         swipeCard(right = true)
         assertEquals(1, model.cards.value!!.remembered)
-        repeat(9) { tap("Show answer"); tap("I knew it") }
+        repeat(9) { tap("Turn the card"); tap(if (it % 2 == 0) "Easy" else "Hard") }
         waitFor("You remembered 10 cards")
-        tap("Take a short quiz")
+        shot("5-cards-done")
+        heard.clear()
+        tap("Now the quiz")
         repeat(10) { i ->
             waitFor("Question ${i + 1} of 10")
             val question = model.quiz.value!!.question!!
             tap(question.choices[if (i == 0) (question.correctIndex + 1) % 4 else question.correctIndex])
-            if (i == 0) { waitFor("Not quite"); shot("4-quiz") }
-            tap(if (i == 9) "Finish" else "Next question")
+            if (i == 0) {
+                waitFor("Not quite")
+                shot("5-quiz-wrong")
+                tap("See the board")
+                tap("Back to the quiz")
+            }
+            if (i == 3) shot("5-quiz-right")
+            tap(if (i == 9) "Finish" else "Next")
         }
-        waitFor("9 of 10 correct")
+        waitFor("9 of 10 right")
         // One wrong answer first. After that, every right one in a row is a step higher.
         assertEquals(listOf(Sound.WRONG to 0) + (0..8).map { Sound.RIGHT to it }, heard.filter { it.first == Sound.WRONG || it.first == Sound.RIGHT })
         ui.waitUntil(5_000) { heard.any { it.first == Sound.FINISH || it.first == Sound.BADGE } }
-        shot("4-quiz-result")
+        shot("5-grade")
         tap("Explain my mistakes")
         waitFor("You missed 1 question here")
-        shot("4-mistakes")
+        shot("6-mistakes")
         tap("Explain my mistakes")
         waitFor("You picked")
         waitFor("Got it now?")
-        shot("4-explained")
+        shot("6-explained")
         tap("Try these questions again")
         tap(model.quiz.value!!.question!!.rightAnswer)
         tap("Finish")
         waitFor("off your list")
-        shot("4-fixed")
+        shot("6-fixed")
         assertTrue(model.study.mistakes.isEmpty())
-        tap("Continue learning")
-        waitFor("Today's plan is done")
-        shot("5-done")
-        tap("Library")
-        waitFor("Your study sets")
-        assertTrue(ui.onAllNodes(hasContentDescription("Covered")).fetchSemanticsNodes().isNotEmpty())
-        shot("6-library")
+        tap("Back to my class")
+        waitFor("Today is done")
+        shot("7-class")
+        tap("My notes")
+        waitFor("Made from my pages")
+        shot("7-notes")
         ui.onNodeWithText("Cellular Respiration", substring = true).performClick()
+        tap("Notes")
+        shot("7-topic-notes")
+        tap("Notes, cards and questions")
         waitFor("Core Equation")
-        shot("6-notes")
-        val notes = model.study.sets.single().notes.sortedBy { it.position }
-        tap("Learn step by step")
-        notes.forEachIndexed { i, note ->
-            waitFor(note.heading)
-            repeat(note.bullets.size - 1) { tap("Next point") }
-            waitFor("say it in your own words")
-            if (i == 0) shot("6b-learn")
-            tap(if (note == notes.last()) "Finish" else "Next note")
-        }
-        waitFor("You went through ${notes.size} notes")
-        shot("6c-learned")
+        shot("7-manage")
         back()
-        ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         back()
-        tap("Study")
-        tap("See plan")
+        tap("Me")
+        tap("I have an exam")
         waitFor("Your days")
-        shot("7-plan")
+        shot("8-plan")
         back()
-        press("Profile and settings")
+        tap("Settings")
         waitFor("Daily reminder")
         shot("8-settings")
         tap("Listen to one")
@@ -333,26 +363,31 @@ class AppFlowTest {
         ui.waitUntil(5_000) { ui.waitForIdle(); !model.study.profile.vibrationOn }
         heard.clear()
         back()
-        tap("Study")
-        tap("Take another quiz")
+        tap("How Learnstead works")
+        shot("8-guide")
+        back()
+        tap("Class")
+        tap("Quizzes")
+        shot("8-quizzes")
+        tap("Quick quiz")
         waitFor("Question 1 of 10")
         tap(model.quiz.value!!.question!!.rightAnswer)
-        waitFor("Correct")
+        waitFor("Right!")
         assertTrue(heard.isEmpty())
     }
 
     @Test
     fun gamesFoldersSearchAndTheFocusTimer() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        press("Add material")
+        sample()
+        back()
         addNotes("Photosynthesis", NOTES)
 
-        tap("Library")
-        ui.onNodeWithText("Cellular Respiration", substring = true).performScrollTo().performClick()
-        waitFor("Core Equation")
+        openSet("Cellular Respiration")
+        tap("Notes")
+        tap("Games and tests")
+        waitFor("Quick quiz")
         shot("30-set")
-        tap("Fill in the blank")
+        tap("Fill the blank")
         waitFor("Which word is missing?")
         shot("30-blank")
         val rounds = model.blanks.value!!.items.size
@@ -378,7 +413,7 @@ class AppFlowTest {
         shot("30-blank-done")
         tap("Back to the set")
 
-        tap("Match")
+        tap("Match game")
         waitFor("Tap a question, then its answer.")
         val first = model.match.value!!
         tap(first.question(first.left[0]))
@@ -398,18 +433,15 @@ class AppFlowTest {
         // A text field in a dialog never lets this test environment rest, so the name does not go through the dialog.
         model.setFolder(model.study.sets.first { it.set.title.startsWith("Cellular") }.set.id, "Term 1")
         back()
+        back()
         waitFor("In Term 1")
         shot("31-library")
         tap("Term 1")
         waitUntilGone("Photosynthesis")
         tap("All")
-        ui.onNodeWithText("Search your sets").performTextInput("photo")
-        waitUntilGone("Cellular Respiration")
-        tap("Clear")
-        tap("A to Z")
-        waitFor("Cellular Respiration")
+        waitFor("Photosynthesis")
 
-        tap("Study")
+        tap("Me")
         tap("Focus timer")
         waitFor("How long do you want to study?")
         shot("32-focus")
@@ -422,6 +454,7 @@ class AppFlowTest {
         waitFor("Paused")
         waitForLabel("15 minutes left")
         back()
+        tap("Class")
         waitFor("15 minutes left, paused")
         shot("32-study")
         tap("Focus timer")
@@ -438,15 +471,15 @@ class AppFlowTest {
         model.refresh()
         waitFor("Your break is over")
         tap("Done for now")
-        waitFor("Study without a break, then rest")
+        waitFor("Practise")
     }
 
     @Test
     fun questionsAreSolvedAndWrittenWorkIsGraded() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        press("Add material")
-        tap("A photo of your homework, step by step")
+        sample()
+        back()
+        tap("Ask")
+        tap("Solve photo")
         waitFor("Or type the question")
         ui.onNode(hasSetTextAction()).performTextInput("I want to kill myself")
         tap("Show me how")
@@ -472,9 +505,9 @@ class AppFlowTest {
         waitFor("4 questions left this month")
         back()
 
-        tap("Library")
-        ui.onNodeWithText("Cellular Respiration", substring = true).performScrollTo().performClick()
-        waitFor("Core Equation")
+        openSet("Cellular Respiration")
+        tap("Notes")
+        tap("Games and tests")
         tap("Written test")
         shot("41-written")
         tap("Make a written test")
@@ -498,9 +531,9 @@ class AppFlowTest {
         waitFor("A full answer")
         shot("41-answers")
         tap("Back to the set")
-        waitFor("I have covered this topic")
-
-        tap("Podcast")
+        waitFor("Quick quiz")
+        back()
+        tap("Listen")
         shot("42-podcast")
         tap("Make a podcast")
         waitFor("Part 1 of")
@@ -518,8 +551,8 @@ class AppFlowTest {
         back()
         back()
         back()
-        tap("Study")
-        tap("Grade my paper")
+        tap("Ask")
+        tap("Check work")
         ui.onNodeWithText("Or paste your answer").performTextInput("Respiration needs glucose and oxygen, and it happens in the mitochondria.")
         shot("43-paper")
         tap("Grade my paper")
@@ -532,11 +565,9 @@ class AppFlowTest {
 
     @Test
     fun aRecordedLectureBecomesASet() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        press("Add material")
-        shot("44-menu")
-        tap("Record a lecture")
+        sample()
+        back()
+        tap("A lecture")
         waitFor("Language of the lecture")
         shot("44-lecture")
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
@@ -548,7 +579,9 @@ class AppFlowTest {
         tap("Pause")
         waitFor("Paused")
         back()
+        tap("Class")
         waitFor("Recording your lecture")
+        shot("44-class")
         tap("Recording your lecture")
         tap("Finish")
         waitFor("Your recording is ready")
@@ -561,12 +594,12 @@ class AppFlowTest {
         waitFor("words written down")
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput("Photosynthesis lecture")
         shot("44-words")
-        tap("Make study set")
-        waitFor("Your study set is ready")
+        tap("Make my lesson")
+        waitFor("Ask about this")
         assertEquals(app.learnstead.lecture.Tape.EMPTY, model.recorder!!.state.value.tape)
         back()
-        press("Add material")
-        tap("Record a lecture")
+        tap("My notes")
+        tap("A lecture")
         waitFor("You have used your free lecture")
         shot("44-used")
     }
@@ -574,7 +607,7 @@ class AppFlowTest {
     private fun waitForLabel(text: String) = ui.waitUntil(10_000) { ui.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun swipeCard(right: Boolean) {
-        ui.onNodeWithText("Answer").performTouchInput { if (right) swipeRight(0f, 500f) else swipeLeft(500f, 0f) }
+        ui.onNodeWithText(model.cards.value!!.card!!.back).performTouchInput { if (right) swipeRight(0f, 500f) else swipeLeft(500f, 0f) }
         ui.waitForIdle()
     }
 
@@ -584,27 +617,23 @@ class AppFlowTest {
     }
 
     private fun addNotes(title: String, text: String) {
-        // The welcome opens this page by itself.
-        waitFor("What do you have?")
+        tap("My notes")
         shot("9-add")
-        tap("Type or paste notes")
+        tap("Type it")
         ui.onNodeWithText("Paste or type your notes").performTextInput(text)
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput(title)
         shot("9-new-set")
-        tap("Make study set")
-        waitFor("I have covered this topic")
+        tap("Make my lesson")
+        waitFor("Ask about this")
         shot("10-new-set-made")
         back()
     }
 
     @Test
     fun severalPagesArePhotographedForOneSet() {
-        onboard("20", "Try a sample chapter")
-        waitFor("1 of 5 done")
-        press("Add material")
-        waitFor("What do you have?")
-        shot("26-menu")
-        tap("Take photos")
+        onboard()
+        tap("My notes")
+        tap("Photos")
         // Google's scanner is missing here, so the phone's own camera opens.
         photograph()
         waitFor("1 page of 20")
@@ -629,47 +658,41 @@ class AppFlowTest {
 
     @Test
     fun ownNotesBecomeASetAndTheStreakEndsAfterMissedDays() {
-        onboard("20", "Add my material")
+        onboard()
         addNotes("Photosynthesis", NOTES)
-        waitFor("1 of 5 done")
-        val cards = model.study.dueCards.size
-        tap("Practise with flashcards")
-        repeat(cards) { tap("Show answer"); tap("I knew it") }
-        tap("Take a short quiz")
-        val questions = model.quiz.value!!.questions.size
-        repeat(questions) {
-            val question = model.quiz.value!!.question!!
-            tap(question.choices[question.correctIndex])
-            tap(if (it == questions - 1) "Finish" else "Next question")
-        }
-        tap("Continue learning")
+        openSet("Photosynthesis")
+        tap("Cards")
+        rateAllCards()
+        tap("Now the quiz")
+        answerQuiz()
+        tap("Back to my class")
         // The first finished quiz on the student's own material is the moment to show Pro, once.
         waitFor("You finished a quiz from your own material")
         shot("11-upgrade")
         back()
-        waitFor("Your streak is 1 day")
+        tap("Me")
+        waitFor("1 day in a row")
         clock.advance(Duration.ofDays(14))
         model.refresh()
-        press("Streak: 0 days. See your rewards")
-        waitFor("Streak: 0 days")
+        waitFor("No streak yet")
     }
 
     @Test
     fun tutorExamSubjectsAndRewards() {
-        onboard("20", "Add my material")
+        onboard()
         addNotes("Photosynthesis", NOTES)
-
-        tap("Tutor")
-        waitFor("Ask about anything")
-        ui.onNode(hasSetTextAction()).performTextInput("What do the light reactions make?")
-        tap("Send")
+        openSet("Photosynthesis")
+        ui.onNodeWithText("Ask about this").performTextInput("What do the light reactions make?")
+        press("Send")
         waitFor("Test reply")
         tap("Simpler")
         waitFor("In short")
         shot("12-tutor")
 
-        tap("Study")
-        tap("See plan")
+        back()
+        back()
+        tap("Me")
+        tap("I have an exam")
         tap("New practice exam")
         tap("Make practice exam")
         waitFor("Question 1 of")
@@ -692,16 +715,18 @@ class AppFlowTest {
         waitFor("Your personal plan")
         shot("15-plan-pro")
 
-        back() // From any tab, back leads to Today.
-        press("Subject: Biology. Change or add a subject")
-        tap("Add a subject")
-        ui.onNodeWithText("Subject name").performTextInput("History")
-        shot("16-subjects")
-        tap("Save subject")
-        waitFor("History")
-        press("Subject: History. Change or add a subject")
+        back()
+        back() // From any tab, back leads to the class.
         tap("Biology")
-        press("Streak: 0 days. See your rewards")
+        shot("16-subjects")
+        tap("Add a subject")
+        listOf("History", "Class 11", "nothing yet").forEach(::tap)
+        waitFor("Class 11")
+        tap("History")
+        tap("Biology")
+        waitUntilGone("History")
+        tap("Me")
+        tap("Badges")
         waitFor("First set")
         shot("17-rewards")
 
@@ -714,58 +739,42 @@ class AppFlowTest {
     }
 
     @Test
-    fun theAiTeachesTheWholeCourse() {
-        onboard("20", "Let the AI write my material")
-        waitFor("No material? No problem")
-        ui.onNodeWithText("Paste your syllabus (optional)").performScrollTo().performTextInput("Cells\nEnergy\nGenes\nPlants")
-        shot("20-path-form")
-        tap("Make my topic list")
-        waitFor("0 of 4 topics done")
-        shot("21-path")
-        tap("Start this topic")
-        waitFor("Page 1 of 4. Written by AI")
-        shot("22-lesson")
-        repeat(3) { tap("Next page") }
-        tap("Finish")
-        waitFor("You finished the lesson")
-        tap("Take a short quiz")
-        val questions = model.quiz.value!!.questions.size
-        repeat(questions) { i ->
-            val question = model.quiz.value!!.question!!
-            tap(question.choices[(question.correctIndex + if (i == 0) 1 else 0) % 4])
-            tap(if (i == questions - 1) "Finish" else "Next question")
-        }
+    fun theTopicsCanBeChangedAndProOpensThemAll() {
+        onboard()
+        tap("Start")
+        tap("Quiz")
+        answerQuiz(setOf(0))
         tap("Explain my mistakes")
         tap("Extra lesson on this (Pro)")
         waitFor("Let the AI teach you the whole course")
         back()
         back()
-        waitFor("Keep going with Pro")
-        shot("23-path-locked")
-        tap("See Pro")
+        tap("Back to my class")
+        waitFor("Pro opens all topics")
+        shot("23-class-locked")
+        tap("Open with Pro")
         tap("Start free trial")
         waitFor("You have Pro")
         back()
-        waitFor("Energy")
-        tap("Start this topic")
-        waitFor("Page 1 of 4. Written by AI")
+        tap("Start")
+        waitFor("Ask about this")
         back()
+        tap("1 of 12 done")
+        shot("23-topics")
         tap("Change topics")
-        ui.onNodeWithText("New topic").performScrollTo().performTextInput("Evolution")
+        ui.onNodeWithText("New topic").performScrollTo().performTextInput("Immune system")
         tap("Add topic")
-        waitFor("Evolution")
+        waitFor("Immune system")
         tap("Done")
-        assertEquals(5, model.study.path.size)
-        back()
-        tap("AI Study Path")
-        waitFor("1 of 5 topics done")
+        assertEquals(13, model.study.path.size)
     }
 
     @Test
-    fun proFindsOutFirstWhatTheStudentKnows() {
+    fun theTopicsFollowTheBookAndProTestsAllOfThem() {
         store.pro.value = app.learnstead.store.ProPlan("token")
-        onboard("20", "Let the AI write my material")
-        tap("Make my topic list")
+        onboard()
+        waitFor("0 of 12 done")
+        tap("0 of 12 done")
         tap("Match them with my book")
         waitFor("Match your own course")
         // A photographed contents page arrives as text that the student can correct.
@@ -781,21 +790,33 @@ class AppFlowTest {
             tap(if (i == 3) "I don't know" else "Right")
         }
         waitFor("7 of 8 correct")
-        shot("24-start-test")
-        tap("See my path")
-        waitFor("The start test showed that this one needs work")
+        tap("To my class")
         assertEquals("Causes and effects", model.study.nextTopic!!.title)
         tap("Start this topic")
-        waitFor("Page 1 of 4. Written by AI")
+        waitFor("Ask about this")
         val topic = model.study.sets.single()
-        back()
-        back()
         model.startQuiz(topic)
         model.answer((model.quiz.value!!.question!!.correctIndex + 1) % 4)
         ui.waitUntil(10_000) { ui.waitForIdle(); model.study.mistakes.isNotEmpty() }
-        tap("Tutor")
+        back()
+        back()
+        tap("Ask")
         tap("Write me an extra lesson on this")
-        waitFor("Page 5 of 5. Written by AI")
+        waitFor("5 of 5")
+    }
+
+    @Test
+    fun errorsAreShownOnTheBoardAndTheSampleHelps() {
+        ai.offline = true
+        onboard()
+        waitFor("That didn't work")
+        shot("26-error")
+        tap("See a sample")
+        waitFor("Ask about this")
+        back()
+        ai.offline = false
+        tap("Try again")
+        waitFor("0 of 12 done")
     }
 
     private val StudyViewModel.study get() = (screen.value as Screen.Ready).study

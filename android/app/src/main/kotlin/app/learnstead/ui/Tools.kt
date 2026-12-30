@@ -130,7 +130,7 @@ fun SolveScreen(state: StudyState, now: ToolState, tool: Tool, model: StudyViewM
         when {
             now.busy -> {
                 PanelHead("Working it out", "This takes about half a minute.", Kind.EXAM, R.drawable.art_solve)
-                MakingScene(Kind.EXAM)
+                MakingScene()
                 Waiting("I show every step, not just the answer.", "At the end you get a similar question to try alone.")
             }
             now.opened != null -> if (work != null) {
@@ -236,7 +236,7 @@ fun WrittenScreen(state: StudyState, full: FullSet, now: ToolState, tool: Tool, 
         when {
             now.busy -> {
                 PanelHead(if (test == null) "Writing your test" else "Reading your answers", "This takes about half a minute.", Kind.EXAM, if (test == null) R.drawable.art_written else R.drawable.art_grade)
-                MakingScene(Kind.EXAM)
+                MakingScene()
                 if (test == null) Waiting("Answer in your own words, as in a real exam.", "You get points for each right idea, not for long sentences.")
                 else Waiting("Each answer is compared with your own pages.", "You will see what was good and what was missing.")
             }
@@ -318,7 +318,7 @@ fun PaperScreen(state: StudyState, now: ToolState, tool: Tool, model: StudyViewM
         when {
             now.busy -> {
                 PanelHead("Reading your paper", "This takes about half a minute.", Kind.QUIZ, R.drawable.art_grade)
-                MakingScene(Kind.QUIZ)
+                MakingScene()
                 Waiting("I look for the right ideas in each answer.", "You will see how to get the missing points.")
             }
             now.opened != null -> if (work != null) {

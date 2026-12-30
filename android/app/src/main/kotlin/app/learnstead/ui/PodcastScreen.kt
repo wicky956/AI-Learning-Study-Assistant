@@ -192,7 +192,7 @@ fun PodcastScreen(state: StudyState, full: FullSet, now: ToolState, tool: Tool, 
         when {
             now.busy -> {
                 PanelHead("Writing your podcast", "This can take a minute.", Kind.STREAK, R.drawable.art_podcast)
-                MakingScene(Kind.STREAK)
+                MakingScene()
                 Waiting("One voice explains and the other one asks.", "Listen on the way to school, then take the quiz.")
             }
             now.opened != null -> if (work != null) {
@@ -266,9 +266,9 @@ private enum class Shape { PLAY, PAUSE, BACK, NEXT }
 
 @Composable
 private fun Control(name: String, size: Int, enabled: Boolean, shape: Shape, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.vivid
+    val ink = LocalLook.current.board
     Push(
-        onClick, Modifier.size(size.dp, (size + 5).dp).semantics { contentDescription = name }, Color.White, Color(0xFFFFD2B5), enabled = enabled,
+        onClick, Modifier.size(size.dp, (size + 5).dp).semantics { contentDescription = name }, Color.White, Color(0xFFC9D3CF), enabled = enabled,
         radius = (size / 2).dp, lip = 5.dp, sound = null,
     ) {
         androidx.compose.foundation.Canvas(Modifier.size((size * 0.42f).dp)) {

@@ -46,9 +46,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -222,6 +224,7 @@ fun PaceSays(text: String, mood: Mood = Mood.CALM) = Row(Modifier.fillMaxWidth()
 fun RunBar(progress: Float, color: Color) {
     val shown by grow(progress.coerceIn(0f, 1f), wait = 0)
     val lids by blink()
+    if (!LocalLook.current.showsPace) return Bar(progress, color, wait = 0)
     val rest = MaterialTheme.colorScheme.surfaceVariant
     Canvas(Modifier.fillMaxWidth().height(40.dp)) {
         val r = 11.dp.toPx()
@@ -237,46 +240,81 @@ fun RunBar(progress: Float, color: Color) {
     }
 }
 
-/** Shown while the AI works: a page is read line by line, and cards come out of it. */
-@Composable
-fun MakingScene(kind: Kind) {
-    val time by rememberInfiniteTransition(label = "making").animateFloat(
-        0.5f, 1.5f, infiniteRepeatable(tween(3_200, easing = LinearEasing)), label = "making",
-    )
-    val paper = MaterialTheme.colorScheme.surfaceContainerLow
-    val line = MaterialTheme.colorScheme.outlineVariant
-    val wash = kind.wash
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = wash) {
-        Canvas(Modifier.fillMaxWidth().height(190.dp)) {
-            val t = time % 1f
-            val page = Rect(Offset(size.width * 0.27f, size.height * 0.5f) - Offset(48.dp.toPx(), 62.dp.toPx()), Size(96.dp.toPx(), 124.dp.toPx()))
-            drawRoundRect(paper, page.topLeft, page.size, CornerRadius(12.dp.toPx()))
-            val at = page.top + page.height * (0.1f + 0.8f * t)
-            repeat(7) { i ->
-                val y = page.top + page.height * (0.16f + i * 0.115f)
-                val width = page.width * (if (i % 3 == 2) 0.45f else 0.74f)
-                drawLine(if (y < at) kind.bright else line, Offset(page.left + page.width * 0.13f, y), Offset(page.left + page.width * 0.13f + width, y), 5.dp.toPx(), StrokeCap.Round)
-            }
-            drawLine(Kind.CARDS.bright, Offset(page.left - 8.dp.toPx(), at), Offset(page.right + 8.dp.toPx(), at), 3.dp.toPx(), StrokeCap.Round)
+/** The small drawings that Pace makes while the AI works. Each one is a list of lines, in the order of drawing. */
+private fun DrawScope.doodle(at: Int, area: Rect): List<Pair<Path, Color>> {
+    val w = area.width
+    val h = area.height
+    fun x(part: Float) = area.left + w * part
+    fun y(part: Float) = area.top + h * part
+    fun line(vararg points: Pair<Float, Float>) = Path().apply { points.forEachIndexed { i, (a, b) -> if (i == 0) moveTo(x(a), y(b)) else lineTo(x(a), y(b)) } }
+    fun box(l: Float, t: Float, r: Float, b: Float) = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(x(l), y(t), x(r), y(b)), CornerRadius(9.dp.toPx()))) }
+    fun words(l: Float, r: Float, t: Float) = line(l to t, r to t)
+    return when (at) {
+        // Three steps
+        0 -> listOf(
+            box(0f, 0.28f, 0.26f, 0.72f) to ChalkYellow, words(0.06f, 0.2f, 0.5f) to ChalkWhite, line(0.28f to 0.5f, 0.35f to 0.5f) to ChalkWhite,
+            box(0.37f, 0.28f, 0.63f, 0.72f) to ChalkBlue, words(0.43f, 0.57f, 0.5f) to ChalkWhite, line(0.65f to 0.5f, 0.72f to 0.5f) to ChalkWhite,
+            box(0.74f, 0.28f, 1f, 0.72f) to ChalkPink, words(0.8f, 0.94f, 0.5f) to ChalkWhite,
+        )
+        // Two things next to each other
+        1 -> listOf(
+            line(0.5f to 0.02f, 0.5f to 0.98f) to ChalkWhite, line(0.06f to 0.26f, 0.94f to 0.26f) to ChalkWhite,
+            words(0.14f, 0.36f, 0.12f) to ChalkGreen, words(0.64f, 0.86f, 0.12f) to ChalkPink,
+            words(0.12f, 0.4f, 0.46f) to ChalkWhite, words(0.12f, 0.33f, 0.66f) to ChalkWhite, words(0.12f, 0.38f, 0.86f) to ChalkWhite,
+            words(0.6f, 0.86f, 0.46f) to ChalkWhite, words(0.6f, 0.9f, 0.66f) to ChalkWhite, words(0.6f, 0.8f, 0.86f) to ChalkWhite,
+        )
+        // A graph
+        2 -> listOf(
+            line(0.14f to 0.04f, 0.14f to 0.92f, 0.92f to 0.92f) to ChalkWhite,
+            Path().apply { moveTo(x(0.16f), y(0.86f)); cubicTo(x(0.42f), y(0.82f), x(0.44f), y(0.12f), x(0.6f), y(0.12f)); cubicTo(x(0.72f), y(0.12f), x(0.72f), y(0.6f), x(0.9f), y(0.7f)) } to ChalkYellow,
+            line(0.6f to 0.2f, 0.6f to 0.9f) to ChalkBlue,
+        )
+        // A tree
+        else -> listOf(
+            box(0.36f, 0.02f, 0.64f, 0.32f) to ChalkYellow, line(0.5f to 0.34f, 0.17f to 0.62f) to ChalkWhite, line(0.5f to 0.34f, 0.5f to 0.62f) to ChalkWhite, line(0.5f to 0.34f, 0.83f to 0.62f) to ChalkWhite,
+            box(0.04f, 0.64f, 0.3f, 0.94f) to ChalkBlue, box(0.37f, 0.64f, 0.63f, 0.94f) to ChalkPink, box(0.7f, 0.64f, 0.96f, 0.94f) to ChalkGreen,
+        )
+    }
+}
 
-            // Three cards fly out one after another and land in a fan.
-            repeat(3) { i ->
-                val p = ((t - 0.12f - i * 0.22f) / 0.28f).coerceIn(0f, 1f).let { 1 - (1 - it) * (1 - it) }
-                if (p == 0f) return@repeat
-                val gone = ((t - 0.92f) / 0.08f).coerceIn(0f, 1f)
-                val from = page.center
-                val to = Offset(size.width * 0.63f + i * 30.dp.toPx(), size.height * 0.42f + (i - 1) * 16.dp.toPx())
-                val spot = Offset(from.x + (to.x - from.x) * p, from.y + (to.y - from.y) * p - sin(p * 3.14f) * 34.dp.toPx())
-                val card = Size(62.dp.toPx() * (0.5f + p / 2), 80.dp.toPx() * (0.5f + p / 2))
-                val color = listOf(Kind.CARDS, Kind.QUIZ, Kind.TUTOR)[i].bright
-                val corner = spot - Offset(card.width / 2, card.height / 2)
-                drawRoundRect(paper, corner, card, CornerRadius(12.dp.toPx()), alpha = (p * 3).coerceAtMost(1f) * (1 - gone))
-                drawRoundRect(color, corner, card, CornerRadius(12.dp.toPx()), style = Stroke(3.dp.toPx()), alpha = (p * 3).coerceAtMost(1f) * (1 - gone))
-                drawLine(color, corner + Offset(card.width * 0.22f, card.height * 0.35f), corner + Offset(card.width * 0.78f, card.height * 0.35f), 5.dp.toPx(), StrokeCap.Round, alpha = p * (1 - gone))
-                drawLine(line, corner + Offset(card.width * 0.22f, card.height * 0.58f), corner + Offset(card.width * 0.6f, card.height * 0.58f), 5.dp.toPx(), StrokeCap.Round, alpha = p * (1 - gone))
+private const val DOODLES = 4
+
+/** Shown while the AI works: Pace gets the board ready, one drawing after the other. It never claims how far the AI is. */
+@Composable
+fun MakingScene() {
+    // It begins in the middle of a drawing, for phones that show no animations.
+    val time by rememberInfiniteTransition(label = "making").animateFloat(
+        0.6f, DOODLES + 0.6f, infiniteRepeatable(tween(DOODLES * 3_400, easing = LinearEasing)), label = "making",
+    )
+    val measure = remember { PathMeasure() }
+    val pace = LocalLook.current.showsPace
+    Board(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(206.dp)) {
+            val part = time % 1f
+            val side = if (pace) 92.dp.toPx() else 22.dp.toPx()
+            val area = Rect(22.dp.toPx(), 26.dp.toPx(), size.width - side, size.height - 26.dp.toPx())
+            val lines = doodle(time.toInt() % DOODLES, area)
+            val drawn = (part / 0.78f).coerceAtMost(1f)
+            val wiped = ((part - 0.88f) / 0.12f).coerceIn(0f, 1f)
+            val lengths = lines.map { (path, _) -> measure.setPath(path, false); measure.length }
+            var left = lengths.sum() * drawn
+            val edge = area.left - 30.dp.toPx() + (area.width + 60.dp.toPx()) * wiped
+            clipRect(left = if (wiped > 0f) edge else 0f) {
+                lines.forEachIndexed { i, (path, color) ->
+                    if (left <= 0f) return@forEachIndexed
+                    measure.setPath(path, false)
+                    val now = left.coerceAtMost(lengths[i])
+                    drawPath(Path().also { measure.getSegment(0f, now, it) }, color, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
+                    if (now < lengths[i]) chalkTip(measure.getPosition(now), color, part * 40)
+                    left -= lengths[i]
+                }
             }
-            val hop = abs(sin(time * 12.56f))
-            drawPace(Offset(size.width * 0.86f, size.height * 0.76f), 17.dp.toPx(), Mood.CALM, step = sin(time * 25.1f), lift = hop * 0.25f)
+            if (wiped > 0f && wiped < 1f) {
+                val y = area.center.y - 30.dp.toPx() + sin(wiped * 12f) * area.height * 0.3f
+                drawRoundRect(Color(0xFF3B4A53), Offset(edge - 14.dp.toPx(), y), Size(16.dp.toPx(), 60.dp.toPx()), CornerRadius(4.dp.toPx()))
+                drawRoundRect(Color(0xFFE3B071), Offset(edge, y), Size(12.dp.toPx(), 60.dp.toPx()), CornerRadius(4.dp.toPx()))
+            }
+            if (pace) drawPace(Offset(size.width - 46.dp.toPx(), size.height * 0.64f), 25.dp.toPx(), Mood.CALM, step = 0f, lift = abs(sin(time * 9.42f)) * 0.1f)
         }
     }
 }

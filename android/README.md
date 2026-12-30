@@ -39,6 +39,6 @@ Do the steps in `../server/README.md` first. Then:
 6. Fill in the Play Console forms: the privacy policy address (`learnstead.serverUrl` followed by `/privacy`), the target audience of 13 and older, ads, and data safety. For data safety: the app sends page text and tutor questions to the server and to the AI company, a device id for the limits, purchase data, photos of questions and papers that the student sends to be solved or graded, and what the AdMob SDK collects. Lecture recordings are written down on the phone and never sent.
 7. The app records lectures with a foreground service of the type microphone. Play Console asks for a declaration under App content: the task is "Recording a lecture that the student started", and it needs a short video of the feature.
 
-The Lexend font (`app/src/main/assets/licenses/lexend.txt`, OFL) and the Material Symbols icons (Apache 2.0) are free to use in the app.
+The Lexend and Patrick Hand fonts (`app/src/main/assets/licenses`, OFL) and the Material Symbols icons (Apache 2.0) are free to use in the app.
 
 `core/src/test/resources/fsrs_reference.csv` holds results from py-fsrs 6.3.4, the open-source FSRS reference, with fuzzing off.

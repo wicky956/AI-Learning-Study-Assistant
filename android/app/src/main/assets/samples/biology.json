@@ -263,6 +263,38 @@
       "supportingQuote": "glucose is oxidized (loses electrons) while oxygen is reduced (gains electrons)."
     }
   ],
+  "words": [
+    {
+      "word": "NADH",
+      "meaning": "Carries high-energy electrons to the last stage",
+      "sourcePage": 1,
+      "supportingQuote": "Electron carriers NAD+ and FAD shuttle high-energy electrons as NADH and FADH2 to the electron transport chain."
+    },
+    {
+      "word": "Glycolysis",
+      "meaning": "Splits one glucose into two pyruvate, without oxygen",
+      "sourcePage": 2,
+      "supportingQuote": "Glycolysis consists of an energy investment phase (consuming 2 ATP) followed by an energy payoff phase (producing 4 ATP by substrate-level phosphorylation and 2 NADH)."
+    },
+    {
+      "word": "acetyl-CoA",
+      "meaning": "What pyruvate becomes before it enters the cycle",
+      "sourcePage": 3,
+      "supportingQuote": "The pyruvate dehydrogenase complex converts each 3-carbon pyruvate into a 2-carbon acetyl-CoA, releasing 1 CO2 and generating 1 NADH per pyruvate (2 CO2 and 2 NADH per glucose)."
+    },
+    {
+      "word": "ATP synthase",
+      "meaning": "The enzyme that makes ATP while H+ flows through it",
+      "sourcePage": 5,
+      "supportingQuote": "Protons diffuse down their electrochemical gradient exclusively through ATP synthase, a rotary molecular turbine embedded in the inner membrane."
+    },
+    {
+      "word": "Fermentation",
+      "meaning": "Makes NAD+ again when there is no oxygen",
+      "sourcePage": 6,
+      "supportingQuote": "In lactic acid fermentation (used by human skeletal muscle during intense sprints and certain bacteria), pyruvate is reduced directly by NADH to form lactate, releasing no CO2."
+    }
+  ],
   "boards": [
     {
       "page": 1,

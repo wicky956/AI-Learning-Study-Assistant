@@ -121,6 +121,7 @@ fun Track(progress: () -> Float, modifier: Modifier = Modifier, content: @Compos
     val path = remember { Path() }
     val measure = remember { PathMeasure() }
     val lids by blink()
+    val pace = LocalLook.current.showsPace
     Box(modifier.fillMaxWidth().height(172.dp), Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val width = 34.dp.toPx()
@@ -147,7 +148,7 @@ fun Track(progress: () -> Float, modifier: Modifier = Modifier, content: @Compos
             val runner = if (at == 0f) Offset(bounds.center.x, bounds.bottom) else measure.getPosition(at)
             // The feet move with the distance, so Pace stands still when the progress does.
             val step = if (progress() in 0.001f..0.999f) sin(at / 9.dp.toPx()) else 0f
-            drawPace(runner - Offset(0f, 9.dp.toPx()), 14.dp.toPx(), if (progress() >= 1f) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.15f)
+            if (!pace) drawCircle(onHero, 10.dp.toPx(), runner) else drawPace(runner - Offset(0f, 9.dp.toPx()), 14.dp.toPx(), if (progress() >= 1f) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.15f)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }

@@ -221,6 +221,44 @@
       "supportingQuote": "A third-person limited narrator follows the thoughts of one character."
     }
   ],
+  "words": [
+    {
+      "word": "Simile",
+      "meaning": "Compares two things with like or as",
+      "sourcePage": 1,
+      "supportingQuote": "A simile compares two things with the word like or as, such as her smile was as bright as the sun."
+    },
+    {
+      "word": "Metaphor",
+      "meaning": "Says that one thing is another",
+      "sourcePage": 1,
+      "supportingQuote": "A metaphor says that one thing is another, such as the classroom was a zoo."
+    },
+    {
+      "word": "Personification",
+      "meaning": "Gives human qualities to something not human",
+      "sourcePage": 2,
+      "supportingQuote": "Personification gives human qualities to something that is not human, such as the wind whispered through the trees."
+    },
+    {
+      "word": "Tone",
+      "meaning": "The attitude of the writer",
+      "sourcePage": 3,
+      "supportingQuote": "Writers build tone and mood through word choice, details and the rhythm of sentences."
+    },
+    {
+      "word": "Mood",
+      "meaning": "The feeling of the reader",
+      "sourcePage": 3,
+      "supportingQuote": "Writers build tone and mood through word choice, details and the rhythm of sentences."
+    },
+    {
+      "word": "Omniscient",
+      "meaning": "Knows everything about every character",
+      "sourcePage": 4,
+      "supportingQuote": "An omniscient narrator knows the thoughts and feelings of every character."
+    }
+  ],
   "boards": [
     {
       "page": 1,

@@ -191,15 +191,6 @@ fun RowScope.PickTile(
     }
 }
 
-/** A small round-ended button, such as the streak at the top of a page. */
-@Composable
-fun Pill(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Push(onClick, modifier, edge = colors.outlineVariant.darker(0.06f), radius = 24.dp, lip = 3.dp, line = colors.outlineVariant) {
-        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically, content)
-    }
-}
-
 /** The ways to study one set, as a row of tabs with pictures. */
 @Composable
 fun ArtTabs(tabs: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {

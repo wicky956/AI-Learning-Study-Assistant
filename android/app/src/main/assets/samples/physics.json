@@ -221,6 +221,38 @@
       "supportingQuote": "A cyclist slows down after they stop pedalling because friction and air resistance act against the motion."
     }
   ],
+  "words": [
+    {
+      "word": "Resultant force",
+      "meaning": "One force with the effect of all forces together",
+      "sourcePage": 1,
+      "supportingQuote": "The resultant force is the single force that has the same effect as all the forces on an object together."
+    },
+    {
+      "word": "Friction",
+      "meaning": "A force between surfaces that works against movement",
+      "sourcePage": 2,
+      "supportingQuote": "A cyclist slows down after they stop pedalling because friction and air resistance act against the motion."
+    },
+    {
+      "word": "Acceleration",
+      "meaning": "How fast the velocity changes",
+      "sourcePage": 3,
+      "supportingQuote": "A resultant force of 10 N on a 2 kg trolley gives it an acceleration of 5 m/s^2."
+    },
+    {
+      "word": "Mass",
+      "meaning": "The amount of matter, in kilograms",
+      "sourcePage": 5,
+      "supportingQuote": "On the Moon the mass stays the same, but the weight is about one sixth of the weight on Earth."
+    },
+    {
+      "word": "Weight",
+      "meaning": "The force of gravity on a mass, in newtons",
+      "sourcePage": 5,
+      "supportingQuote": "On the Moon the mass stays the same, but the weight is about one sixth of the weight on Earth."
+    }
+  ],
   "boards": [
     {
       "page": 1,

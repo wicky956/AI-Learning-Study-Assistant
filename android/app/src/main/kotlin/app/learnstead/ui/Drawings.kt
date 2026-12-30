@@ -93,7 +93,7 @@ internal class Sketch(private val measurer: TextMeasurer, private val look: Clas
         val length = hypot(to.x - from.x, to.y - from.y).coerceAtLeast(1f)
         val along = Offset((to.x - from.x) / length, (to.y - from.y) / length)
         val side = Offset(-along.y, along.x)
-        val size = 7.dp.toPx()
+        val size = min(7.dp.toPx(), length * 0.6f)
         line(color, time = 90) {
             val a = to - along * size + side * size
             val b = to - along * size - side * size
@@ -131,7 +131,7 @@ internal class Sketch(private val measurer: TextMeasurer, private val look: Clas
         }
     }
 
-    private companion object { const val SMALLEST = 13f }
+    private companion object { const val SMALLEST = 11f }
 }
 
 internal fun Sketch.draw(drawing: Drawing) = when (drawing.shape) {
@@ -194,7 +194,7 @@ private fun Sketch.parts(d: Drawing) {
 
 private fun Sketch.steps(items: List<String>) {
     val n = items.size
-    val gap = min(26.dp.toPx(), h * 0.3f / n)
+    val gap = min(26.dp.toPx(), h * 0.38f / n)
     val box = min((h - gap * (n - 1) - 4.dp.toPx()) / n, 58.dp.toPx())
     var y = max(2.dp.toPx(), (h - box * n - gap * (n - 1)) / 2)
     items.forEachIndexed { i, text ->
@@ -203,7 +203,7 @@ private fun Sketch.steps(items: List<String>) {
         line(CHALKS[i % CHALKS.size], time = 420) { addRoundRect(RoundRect(Rect(edge, top, w - edge, top + box), CornerRadius(12.dp.toPx()))) }
         label(text, Offset(w / 2, top + box / 2), 24f, w - 4 * edge, box - 6.dp.toPx())
         y += box
-        if (i < n - 1) arrow(Offset(w / 2, y + 3.dp.toPx()), Offset(w / 2, y + gap - 3.dp.toPx()))
+        if (i < n - 1) arrow(Offset(w / 2, y + gap * 0.12f), Offset(w / 2, y + gap * 0.88f))
         y += gap
     }
 }

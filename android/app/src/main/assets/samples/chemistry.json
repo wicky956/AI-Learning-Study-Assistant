@@ -221,6 +221,38 @@
       "supportingQuote": "The atomic number is the number of protons in the nucleus, and it decides which element the atom is."
     }
   ],
+  "words": [
+    {
+      "word": "Proton",
+      "meaning": "A particle in the nucleus with the charge +1",
+      "sourcePage": 1,
+      "supportingQuote": "The atomic number is the number of protons in the nucleus, and it decides which element the atom is."
+    },
+    {
+      "word": "Atomic number",
+      "meaning": "The number of protons in an atom",
+      "sourcePage": 1,
+      "supportingQuote": "The atomic number is the number of protons in the nucleus, and it decides which element the atom is."
+    },
+    {
+      "word": "Isotopes",
+      "meaning": "Atoms of one element with different numbers of neutrons",
+      "sourcePage": 2,
+      "supportingQuote": "Isotopes of an element react in nearly the same way because they have the same number of electrons."
+    },
+    {
+      "word": "Ion",
+      "meaning": "An atom that has lost or gained electrons",
+      "sourcePage": 4,
+      "supportingQuote": "Solid sodium chloride does not conduct electricity, but it conducts when it is melted or dissolved, because the ions can then move."
+    },
+    {
+      "word": "Covalent bond",
+      "meaning": "A pair of electrons that two atoms share",
+      "sourcePage": 5,
+      "supportingQuote": "A covalent bond is a shared pair of electrons between two atoms."
+    }
+  ],
   "boards": [
     {
       "page": 1,

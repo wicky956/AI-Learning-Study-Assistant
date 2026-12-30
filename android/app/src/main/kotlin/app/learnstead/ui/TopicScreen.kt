@@ -100,7 +100,7 @@ private fun TopicTabs(open: TopicTab, onOpen: (TopicTab) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(13.dp)).padding(3.dp)) {
         val wide = maxWidth / TopicTab.entries.size
         val x by animateDpAsState(wide * open.ordinal, spring(0.72f, Spring.StiffnessMediumLow), label = "tab")
-        Box(Modifier.offset(x = x).size(wide, 40.dp).background(colors.surfaceContainerLow, RoundedCornerShape(10.dp)))
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.size(wide, 40.dp).background(colors.surfaceContainerLow, RoundedCornerShape(10.dp)))
         Row {
             TopicTab.entries.forEach { tab ->
                 val on = tab == open

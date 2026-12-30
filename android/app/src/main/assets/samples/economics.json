@@ -221,6 +221,44 @@
       "supportingQuote": "Demand is elastic when the size of this number is greater than 1."
     }
   ],
+  "words": [
+    {
+      "word": "Scarcity",
+      "meaning": "People want more than the resources allow",
+      "sourcePage": 1,
+      "supportingQuote": "Scarcity means that wants are greater than the resources available to meet them."
+    },
+    {
+      "word": "Opportunity cost",
+      "meaning": "The value of the next best choice you give up",
+      "sourcePage": 1,
+      "supportingQuote": "The opportunity cost of a choice is the value of the next best alternative that is given up."
+    },
+    {
+      "word": "Demand",
+      "meaning": "How much buyers want to buy at each price",
+      "sourcePage": 2,
+      "supportingQuote": "The law of demand says that, other things equal, the quantity demanded falls when the price rises."
+    },
+    {
+      "word": "Supply",
+      "meaning": "How much sellers offer at each price",
+      "sourcePage": 3,
+      "supportingQuote": "The law of supply says that, other things equal, the quantity supplied rises when the price rises."
+    },
+    {
+      "word": "Equilibrium",
+      "meaning": "The price where demand and supply are equal",
+      "sourcePage": 4,
+      "supportingQuote": "The equilibrium price is the price at which the quantity demanded equals the quantity supplied."
+    },
+    {
+      "word": "Elastic",
+      "meaning": "The quantity changes by a larger percentage than the price",
+      "sourcePage": 5,
+      "supportingQuote": "If the price of a good rises by 10% and the quantity demanded falls by 20%, the elasticity is -2, so demand is elastic."
+    }
+  ],
   "boards": [
     {
       "page": 1,

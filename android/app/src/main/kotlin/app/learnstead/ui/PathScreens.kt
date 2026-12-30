@@ -152,7 +152,7 @@ fun PathScreen(
     when {
         now.work == PathWork.TOPICS -> {
             PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
-            MakingScene(Kind.TUTOR)
+            MakingScene()
             Waiting("The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
         }
         state.path.isEmpty() || form != null -> PathForm(
@@ -404,7 +404,7 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
         return@SubPage
     }
     PanelHead(if (now.work == PathWork.EXTRA) "Writing an extra lesson" else "Writing your lesson", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
-    MakingScene(Kind.TUTOR)
+    MakingScene()
     Waiting("First the AI writes the lesson.", "Then it checks every fact a second time.", "At the end it makes your cards and questions from the lesson.")
 }
 
@@ -416,7 +416,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
     when {
         now.work == PathWork.TEST -> {
             PanelHead("Making the questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.art_target)
-            MakingScene(Kind.QUIZ)
+            MakingScene()
         }
         now.error != null -> {
             ErrorText(now.error.orEmpty())
@@ -424,7 +424,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
             SecondButton("Go on without the test") { session.skipTest(); session.closeTest(); onBack() }
         }
         now.testFinished -> {
-            val weak = state.path.count { it.known == false }
+            val weak = now.test.zip(now.answers).filter { (q, a) -> q.correctIndex != a }.distinctBy { (q, _) -> q.topic }.size
             val right = now.test.zip(now.answers).count { (q, a) -> q.correctIndex == a }
             ResultHero(
                 "$right of ${now.test.size} correct",

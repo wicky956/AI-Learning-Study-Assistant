@@ -141,7 +141,7 @@ fun PageStrip(photos: PagePhotos, enabled: Boolean) {
                     PageImage(uri, Modifier.fillMaxSize().padding(top = 6.dp, end = 6.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, colors.outlineVariant, RoundedCornerShape(14.dp)))
                     Text(
                         "${i + 1}", Modifier.align(Alignment.BottomStart).padding(8.dp).background(colors.vivid, CircleShape).padding(horizontal = 9.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.onPrimary,
+                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.onTertiary,
                     )
                     Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(enabled = enabled, role = Role.Button) { photos.remove(uri) }) {
                         // The cross is small, but the area to touch is not.

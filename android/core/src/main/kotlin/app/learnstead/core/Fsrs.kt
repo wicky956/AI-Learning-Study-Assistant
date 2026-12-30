@@ -8,7 +8,10 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
 
-/** The app shows three buttons. [grade] is the FSRS grade; 2 (Hard) is not offered. */
+/**
+ * The app shows three buttons: Forgot (AGAIN), Hard and Easy (GOOD). [grade] is the FSRS grade.
+ * A new card that was hard comes back on the next day, because the student did know it.
+ */
 enum class Rating(val grade: Int) { AGAIN(1), HARD(2), GOOD(3), EASY(4) }
 
 enum class CardPhase { LEARNING, REVIEW, RELEARNING }

@@ -292,8 +292,6 @@ private fun RowScope.Tool(art: Int, name: String, onClick: () -> Unit) {
     }
 }
 
-fun missedText(topic: MistakeTopic) = "You missed ${count(topic.questions.size, "question")} on ${topic.title}."
-
 /** The missed questions of one topic: first the tutor explains them, then the student tries them again. */
 @Composable
 private fun MistakePanel(

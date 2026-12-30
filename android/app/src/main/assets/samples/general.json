@@ -221,6 +221,32 @@
       "supportingQuote": "Mistakes are useful when you check them soon."
     }
   ],
+  "words": [
+    {
+      "word": "Retrieval practice",
+      "meaning": "Remembering something without looking at it",
+      "sourcePage": 1,
+      "supportingQuote": "Retrieval practice means that you try to remember something without looking at it."
+    },
+    {
+      "word": "Spaced practice",
+      "meaning": "Study spread over several days",
+      "sourcePage": 2,
+      "supportingQuote": "Spaced practice means that you spread your study over several days instead of doing it all at once."
+    },
+    {
+      "word": "Interleaving",
+      "meaning": "Different kinds of problems in one session",
+      "sourcePage": 3,
+      "supportingQuote": "Interleaving means that you mix different kinds of problems in one session."
+    },
+    {
+      "word": "Feedback",
+      "meaning": "Shows you what you do not know yet",
+      "sourcePage": 4,
+      "supportingQuote": "Feedback shows you what you do not know yet."
+    }
+  ],
   "boards": [
     {
       "page": 1,
