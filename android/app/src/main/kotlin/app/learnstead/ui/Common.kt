@@ -122,7 +122,7 @@ fun ErrorText(text: String) = Text(text, style = MaterialTheme.typography.bodyMe
 fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, modifier: Modifier = Modifier, sound: Sound? = Sound.TAP, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Push(onClick, modifier.fillMaxWidth(), colors.vivid, content = colors.onTertiary, enabled = enabled, face = Modifier.shine(shine && enabled), sound = sound) {
-        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 15.dp), style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 12.5.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 

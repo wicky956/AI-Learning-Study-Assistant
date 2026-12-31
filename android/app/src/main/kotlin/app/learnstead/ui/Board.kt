@@ -100,8 +100,11 @@ private fun DrawScope.smudges(at: Offset, area: Size) = clipRect(at.x, at.y, at.
 @Composable
 fun chalkStyle(size: Float, align: TextAlign = TextAlign.Start): TextStyle = LocalLook.current.let { chalk(size, it.font, it.type, align) }
 
+/** All letters on the board follow this. */
+private const val CHALK_SIZE = 0.86f
+
 internal fun chalk(size: Float, font: FontFamily, type: Float, align: TextAlign = TextAlign.Start) = TextStyle(
-    fontFamily = font, fontSize = (size * type).sp, lineHeight = (size * type * if (type == 1f) 1.18f else 1.34f).sp, textAlign = align,
+    fontFamily = font, fontSize = (size * CHALK_SIZE * type).sp, lineHeight = (size * CHALK_SIZE * type * if (type == 1f) 1.18f else 1.34f).sp, textAlign = align,
     fontWeight = if (type == 1f) FontWeight.Normal else FontWeight.Medium,
 )
 
