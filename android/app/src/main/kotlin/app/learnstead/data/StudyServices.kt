@@ -92,7 +92,7 @@ interface StudyServices {
  */
 class ServerServices(
     private val serverUrl: String,
-    private val deviceId: String,
+    private val deviceId: () -> String,
     private val purchaseToken: () -> String?,
     /** The account, when the student signed in to save progress. */
     private val session: () -> String? = { null },
@@ -218,7 +218,7 @@ class ServerServices(
         JSONArray(pages.map { JSONObject().put("pageNumber", it.pageNumber).put("text", it.text) })
 
     private suspend fun post(path: String, request: JSONObject): JSONObject =
-        request(path, request.put("deviceId", deviceId).put("purchaseToken", purchaseToken()).put("session", session()).toString().toByteArray(), proof = true)
+        request(path, request.put("deviceId", deviceId()).put("purchaseToken", purchaseToken()).put("session", session()).toString().toByteArray(), proof = true)
 
     private suspend fun request(path: String, body: ByteArray, proof: Boolean): JSONObject = withContext(Dispatchers.IO) {
         if (serverUrl.isEmpty()) {

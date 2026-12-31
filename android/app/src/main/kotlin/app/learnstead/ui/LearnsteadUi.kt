@@ -66,6 +66,8 @@ class AppParts(
     val light: LightChoice = LightChoice(),
     /** Tools for testers at the end of Settings. */
     val testPanel: @Composable () -> Unit = {},
+    /** Lets testers go on where the limits stop them. */
+    val testReset: @Composable () -> Unit = {},
 )
 
 @Composable
@@ -410,7 +412,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full -> LessonScreen(full, { model.reportLesson(full, it) }, back) }
             }
             composable("help") { HelpScreen(back) }
-            composable("upgrade") { UpgradeScreen(reason, parts.store, back) }
+            composable("upgrade") { UpgradeScreen(reason, parts.store, parts.testReset, back) }
             composable("subjects") { SubjectsScreen(state, model, { open("addsubject") }, ::openUpgrade, ::openRecord, back) }
             composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color?.name.orEmpty()) } }, ::openRecord, back) }
             composable("record/{id}") { entry ->

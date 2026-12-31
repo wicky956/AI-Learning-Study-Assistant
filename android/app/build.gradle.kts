@@ -29,8 +29,8 @@ android {
         applicationId = "app.learnstead"
         minSdk = 29
         targetSdk = 37
-        versionCode = 29
-        versionName = "0.19.0"
+        versionCode = 30
+        versionName = "0.19.1"
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${setting("googleClientId")}\"")
         buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${setting("cloudProjectNumber").ifEmpty { "0" }}L")
     }

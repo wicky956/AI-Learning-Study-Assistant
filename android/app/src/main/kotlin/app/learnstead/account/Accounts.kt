@@ -56,7 +56,7 @@ class Accounts(
     private val server: AccountServer,
     private val backup: Backup,
     private val saved: SharedPreferences,
-    private val deviceId: String,
+    private val deviceId: () -> String,
     private val now: () -> Instant = Instant::now,
     /** After other progress has replaced what was on this phone. */
     private val onRestored: suspend () -> Unit = {},
@@ -71,7 +71,7 @@ class Accounts(
 
     /** [age] is given in the welcome steps, where saved progress opens at once because there is nothing to lose. */
     suspend fun signIn(activity: Activity, age: Int? = null) = work {
-        val identity = google.ask(activity, deviceId) ?: return@work
+        val identity = google.ask(activity, deviceId()) ?: return@work
         val answer = server.signIn(identity.idToken)
         saved.edit { clear(); putString(SESSION, answer.session); putString(EMAIL, identity.email) }
         current.update { AccountState(identity.email, busy = true) }

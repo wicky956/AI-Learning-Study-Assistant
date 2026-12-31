@@ -62,7 +62,7 @@ class AppFlowTest {
 
     private fun accounts() = Accounts(
         object : GoogleSignIn { override suspend fun ask(activity: android.app.Activity, nonce: String) = GoogleIdentity("test-sara", "sara@example.com") },
-        online, repository.backup, ui.activity.getSharedPreferences("account", 0), "phone",
+        online, repository.backup, ui.activity.getSharedPreferences("account", 0), { "phone" },
     )
 
     @Before

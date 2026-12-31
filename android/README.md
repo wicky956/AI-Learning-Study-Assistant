@@ -19,7 +19,7 @@ Open this folder in Android Studio, or run:
 - While `learnstead.testServerUrl` is empty, simple rules on the phone (`PretendAi`) write the cards, questions, practice exams and tutor replies. With an address, the build uses the test server.
 - Purchases are pretend and cost nothing. They show the planned prices.
 - Ads are Google's test ads.
-- Settings ends with test tools: Pro on or off, go to the next day, and reset the monthly limits.
+- Settings ends with test tools: Pro on or off, go to the next day, and reset all limits (also on the Pro page). After a reset the server counts this phone as a new one.
 
 This code is only in `app/src/debug`. The release build cannot contain it.
 

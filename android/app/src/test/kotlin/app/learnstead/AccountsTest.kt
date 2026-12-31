@@ -49,7 +49,7 @@ class AccountsTest {
         val repository: StudyRepository = repository(context, clock)
         val accounts = Accounts(
             object : GoogleSignIn { override suspend fun ask(activity: Activity, nonce: String) = GoogleIdentity("test-sara", "sara@example.com") },
-            server, repository.backup, context.getSharedPreferences(name, 0), name, now = { clock.instant() },
+            server, repository.backup, context.getSharedPreferences(name, 0), { name }, now = { clock.instant() },
         )
         val state get() = accounts.state.value
         suspend fun data() = repository.data.first()

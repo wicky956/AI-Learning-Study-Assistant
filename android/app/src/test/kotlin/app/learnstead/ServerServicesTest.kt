@@ -36,14 +36,14 @@ class ServerServicesTest {
     private val pages = listOf(SourcePage(4, "Mitochondria release energy from glucose."))
     private val learner = Learner(StudyLevel.MASTERS, Skill.ADVANCED, StudyAim.TOP_GRADE)
     private val phone = deviceId(RuntimeEnvironment.getApplication())
-    private val api by lazy { ServerServices(server.url("/").toString().trimEnd('/'), phone, { "play-token" }) { "proof of $it" } }
+    private val api by lazy { ServerServices(server.url("/").toString().trimEnd('/'), { phone }, { "play-token" }) { "proof of $it" } }
 
     @After
     fun stop() = server.shutdown()
 
     @Test
     fun aSignedInPhoneSendsItsSessionAndUnderstandsTheAnswers() = runBlocking {
-        val signedIn = ServerServices(server.url("/").toString().trimEnd('/'), phone, { null }, { "s1" }) { "proof" }
+        val signedIn = ServerServices(server.url("/").toString().trimEnd('/'), { phone }, { null }, { "s1" }) { "proof" }
         server.enqueue(MockResponse().setBody("{\"ok\":true}"))
         signedIn.addBonusReplies()
         assertEquals("s1", JSONObject(server.takeRequest().body.readUtf8()).getString("session"))

@@ -11,7 +11,6 @@ import app.learnstead.data.PlayIntegrity
 import app.learnstead.data.ServerServices
 import app.learnstead.data.StudyDatabase
 import app.learnstead.data.StudyRepository
-import app.learnstead.data.deviceId
 import app.learnstead.focus.FocusTimer
 import app.learnstead.lecture.PhoneRecorder
 import app.learnstead.lecture.PhoneTranscriber
@@ -49,9 +48,9 @@ class LearnsteadApp : Application() {
     private val server by lazy {
         ServerServices(
             BuildConfig.SERVER_URL,
-            deviceId(this),
+            deviceId = build::deviceId,
             purchaseToken = { store.pro.value?.purchaseToken },
-            session = { accounts?.session },
+            session = { build.countedAccount(accounts?.session) },
             integrityToken = PlayIntegrity(this, BuildConfig.CLOUD_PROJECT_NUMBER)::token,
         )
     }
@@ -59,7 +58,7 @@ class LearnsteadApp : Application() {
     /** Null in a build that cannot sign in with Google. */
     val accounts: Accounts? by lazy {
         build.googleSignIn?.let { google ->
-            Accounts(google, build.accountServer(server), repository.backup, account, deviceId(this), onRestored = {
+            Accounts(google, build.accountServer(server), repository.backup, account, build::deviceId, onRestored = {
                 // The permission for reminders does not come along to a new phone.
                 if (!Reminders.canNotify(this)) repository.updateProfile { it.copy(reminderOn = false) }
                 repository.startDay()
@@ -82,12 +81,13 @@ class LearnsteadApp : Application() {
 
     private val sounds by lazy { SoundPlayer(this) }
 
-    fun parts(onTimeChanged: () -> Unit) = AppParts(
+    fun parts(onTimeChanged: () -> Unit, onReset: () -> Unit) = AppParts(
         store,
         ads,
         sounds,
         privacyUrl = BuildConfig.SERVER_URL.let { if (it.isEmpty()) "" else "$it/privacy" },
         light = app.learnstead.ui.LightChoice(getSharedPreferences("screen", MODE_PRIVATE)),
-        testPanel = { build.TestPanel(repository, onTimeChanged) },
+        testPanel = { build.TestPanel(repository, onTimeChanged, onReset) },
+        testReset = { build.TestReset(repository, onReset) },
     )
 }

@@ -39,7 +39,7 @@ import app.learnstead.store.PlayStore
 import app.learnstead.store.Store
 
 @Composable
-fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = SubPage("Learnstead Pro", onBack) {
+fun UpgradeScreen(reason: UpgradeReason, store: Store, testReset: @Composable () -> Unit, onBack: () -> Unit) = SubPage("Learnstead Pro", onBack) {
     val pro by store.pro.collectAsStateWithLifecycle()
     val offers by store.offers.collectAsStateWithLifecycle()
     val message by store.message.collectAsStateWithLifecycle()
@@ -59,6 +59,7 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
             Text(reason.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }
+    if (pro == null) testReset()
     Compared()
 
     if (pro == null) {

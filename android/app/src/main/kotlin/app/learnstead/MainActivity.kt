@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // The volume keys then change the volume of the app's sounds, also while none is playing.
         volumeControlStream = AudioManager.STREAM_MUSIC
-        val parts = app.parts(onTimeChanged = model::refresh)
+        val parts = app.parts(onTimeChanged = model::refresh, onReset = model.path::forget)
         setContent { LearnsteadUi(model, parts) }
     }
 

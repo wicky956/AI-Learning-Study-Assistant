@@ -9,6 +9,7 @@ import app.learnstead.core.SourcePage
 import app.learnstead.data.ReportKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,6 +31,8 @@ class TestBuildTest {
     @get:Rule(order = 1)
     val ui = createAndroidComposeRule<MainActivity>()
 
+    private var resets = 0
+
     @Test
     fun appStartsAndTheTestToolsWork() {
         ui.waitUntil(10_000) { ui.onAllNodesWithText("I want to learn").fetchSemanticsNodes().isNotEmpty() }
@@ -43,6 +46,16 @@ class TestBuildTest {
         assertNotNull(app.store.pro.value)
         assertEquals(today.plusDays(1), app.repository.today())
         assertEquals(1, changes)
+
+        val parts = BuildParts(app, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
+        val before = parts.deviceId()
+        assertEquals("s1", parts.countedAccount("s1"))
+        ui.onNodeWithText("Reset all limits").performClick()
+        ui.waitUntil(5_000) { resets == 1 }
+        // The server sees another phone and no account, so it counts from zero.
+        assertNotEquals(before, parts.deviceId())
+        assertTrue(Regex("[0-9a-f]{64}").matches(parts.deviceId()))
+        assertEquals(null, parts.countedAccount("s1"))
     }
 
     @Test
@@ -60,5 +73,5 @@ class TestBuildTest {
     }
 
     private fun MainActivity.setPanel(app: LearnsteadApp, onTimeChanged: () -> Unit) =
-        setContentView(androidx.compose.ui.platform.ComposeView(this).apply { setContent { app.parts(onTimeChanged).testPanel() } })
+        setContentView(androidx.compose.ui.platform.ComposeView(this).apply { setContent { app.parts(onTimeChanged) { resets++ }.testPanel() } })
 }
