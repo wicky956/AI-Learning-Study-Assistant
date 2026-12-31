@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,8 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -52,7 +55,7 @@ import kotlinx.coroutines.delay
 fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, isPro: Boolean, onUpgrade: () -> Unit) {
     val recorder = model.recorder
     if (recorder == null || model.transcriber?.works != true) {
-        Panel { PanelHead("This needs Android 12 or newer", "Your phone can't write down speech by itself. Take photos of your lecture notes instead.", Kind.QUIZ, R.drawable.art_lecture) }
+        Panel { PanelHead("This needs a phone with more memory", "Writing down speech takes at least 3 GB. Take photos of your lecture notes instead.", Kind.QUIZ, R.drawable.art_lecture) }
         return
     }
     val recording by recorder.state.collectAsStateWithLifecycle()
@@ -76,9 +79,16 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
 
     when {
         form.reading -> {
+            // Otherwise the screen goes off after a moment, and the phone may stop the app.
+            val view = LocalView.current
+            DisposableEffect(view) {
+                view.keepScreenOn = true
+                onDispose { view.keepScreenOn = false }
+            }
             Panel {
-                PanelHead(if (form.downloading) "Getting ${Spoken.entries[language].label}" else "Writing down the words", if (form.downloading) "Your phone downloads this language once." else "Keep the app open until this is done.", Kind.TUTOR, R.drawable.art_lecture)
+                PanelHead(if (form.downloading) "Getting ${Spoken.entries[language].label}" else "Writing down the words", if (form.downloading) "This happens only once. Later it works without internet." else "Keep the app open until this is done. Nothing is sent, your phone does it by itself.", Kind.TUTOR, R.drawable.art_lecture)
                 MakingScene()
+                Bar(form.part, Kind.TUTOR.bright, Modifier.semantics { contentDescription = "${(form.part * 100).toInt()} percent done" }, wait = 0)
                 if (form.heard.isNotBlank()) Text("…${form.heard.takeLast(160)}", style = MaterialTheme.typography.bodyLarge)
             }
             TextButton({ model.resetNewSet() }) { Text("Stop") }
@@ -91,14 +101,14 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
         recording.tape == Tape.FULL -> {
             Panel {
                 PanelHead("Your recording is ready", "${spoken(recording.millis)} long. It stays on your phone.", Kind.TUTOR, R.drawable.art_done)
-                Language(language) { language = it }
+                Language(model, language) { language = it }
                 MainButton("Write it down", shine = true) { model.writeLecture(recorder.audio, Spoken.entries[language], minutes) }
                 Delete(recorder)
             }
         }
         else -> {
             PaceSays("Put your phone near the teacher. I write down what is said, and you get notes, cards and a quiz.", Mood.LISTEN)
-            Language(language) { language = it }
+            Language(model, language) { language = it }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
                 PickTile(R.drawable.art_lecture, "Record now", "Up to $minutes minutes") { record() }
                 PickTile(R.drawable.art_folder, "Choose a recording", "MP3, M4A or WAV") { pick.launch(arrayOf("audio/*")) }
@@ -116,9 +126,11 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
 }
 
 @Composable
-private fun Language(chosen: Int, onPick: (Int) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Language(model: StudyViewModel, chosen: Int, onPick: (Int) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     PanelTitle("Language of the lecture")
     Chips(Spoken.entries.map { it.label }, chosen, onPick = onPick)
+    val size = remember(chosen) { model.transcriber?.download(Spoken.entries[chosen]) ?: 0 }
+    if (size > 0) Hint("The first time, your phone downloads $size MB for this. Use Wi-Fi if you can.")
 }
 
 @Composable

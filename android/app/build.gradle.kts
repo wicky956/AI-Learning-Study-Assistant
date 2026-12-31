@@ -24,8 +24,10 @@ android {
         applicationId = "app.learnstead"
         minSdk = 29
         targetSdk = 37
-        versionCode = 33
-        versionName = "0.22.0"
+        versionCode = 34
+        versionName = "0.23.0"
+        // The release takes the speech models from the own server. Without a setting they come from their makers.
+        buildConfigField("String", "SPEECH_URL", "\"${setting("speechUrl").ifEmpty { "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models" }.trimEnd('/')}\"")
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${setting("googleClientId")}\"")
         buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${setting("cloudProjectNumber").ifEmpty { "0" }}L")
     }
@@ -85,7 +87,9 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
-    implementation("com.google.mlkit:genai-speech-recognition:1.0.0-beta1")
+    // Writes down lectures on the phone. It is not in a Maven repository, see settings.gradle.kts.
+    implementation("com.k2fsa:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
+    implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("com.google.android.play:integrity:1.7.0")
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")

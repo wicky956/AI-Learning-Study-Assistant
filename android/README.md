@@ -37,6 +37,10 @@ Do the steps in `../server/README.md` first. Then:
 5. Fill in the Play Console forms: the privacy policy address (`learnstead.serverUrl` followed by `/privacy`), the target audience of 13 and older, ads (none), and data safety. For data safety: the app sends page text and tutor questions to the server and to the AI company, a device id for the limits, purchase data, photos of questions and papers that the student sends to be solved or graded. The app has no ads and no advertising ID. Lecture recordings are written down on the phone and never sent.
 6. The app records lectures with a foreground service of the type microphone. Play Console asks for a declaration under App content: the task is "Recording a lecture that the student started", and it needs a short video of the feature.
 
+## Lectures
+
+The phone writes down lectures by itself with sherpa-onnx (Apache 2.0). English uses NVIDIA Parakeet TDT-CTC 110M (CC BY 4.0), the other languages Whisper base (MIT), and Silero VAD (MIT) finds the speech. The models are too large for the app, so the phone loads each one once: 105 MB for English, 208 MB for the others. `learnstead.speechUrl` says from where.
+
 The Lexend and Patrick Hand fonts (`app/src/main/assets/licenses`, OFL) and the Material Symbols icons (Apache 2.0) are free to use in the app.
 
 `core/src/test/resources/fsrs_reference.csv` holds results from py-fsrs 6.3.4, the open-source FSRS reference, with fuzzing off.

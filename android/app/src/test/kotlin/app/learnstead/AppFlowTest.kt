@@ -575,6 +575,7 @@ class AppFlowTest {
         back()
         tap("A lecture")
         waitFor("Language of the lecture")
+        waitFor("downloads 105 MB")
         shot("44-lecture")
         shadowOf(ui.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         tap("Record now")
@@ -596,7 +597,12 @@ class AppFlowTest {
         tap("Write it down")
         waitFor("It can have up to 20 minutes")
         transcriber.length = 95_000
+        transcriber.goesOn.value = false
         tap("Write it down")
+        waitFor("Getting English")
+        waitForLabel("50 percent done")
+        shot("44-download")
+        transcriber.goesOn.value = true
         waitFor("words written down")
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput("Photosynthesis lecture")
         shot("44-words")

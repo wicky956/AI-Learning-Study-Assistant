@@ -13,12 +13,10 @@ import app.learnstead.data.Grading
 import app.learnstead.data.LessonRequest
 import app.learnstead.data.Podcast
 import app.learnstead.data.PodcastLine
-import app.learnstead.data.Solution
-import app.learnstead.data.SolutionStep
-import app.learnstead.data.WrittenQuestion
-import app.learnstead.data.WrittenTest
 import app.learnstead.data.Profile
 import app.learnstead.data.ReportKind
+import app.learnstead.data.Solution
+import app.learnstead.data.SolutionStep
 import app.learnstead.data.StartQuestion
 import app.learnstead.data.StudyDatabase
 import app.learnstead.data.StudyRepository
@@ -29,6 +27,8 @@ import app.learnstead.data.TopicDraft
 import app.learnstead.data.TopicList
 import app.learnstead.data.TutorQuestion
 import app.learnstead.data.TutorReply
+import app.learnstead.data.WrittenQuestion
+import app.learnstead.data.WrittenTest
 import app.learnstead.lecture.Heard
 import app.learnstead.lecture.Recorder
 import app.learnstead.lecture.Recording
@@ -49,6 +49,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -162,10 +163,14 @@ class FakeRecorder(private val clock: TestClock) : Recorder {
 }
 
 class FakeTranscriber(private val text: String, var length: Long = 60_000) : Transcriber {
+    /** While it is false, the download and the writing stop in the middle. */
+    val goesOn = MutableStateFlow(true)
     override val works = true
+    override fun download(language: Spoken) = if (language == Spoken.ENGLISH) 105 else 208
     override fun millis(audio: Uri) = length
     override fun write(audio: Uri, language: Spoken) = flow {
-        emit(Heard.Downloading)
-        text.lines().forEach { emit(Heard.Words(it)) }
+        emit(Heard.Downloading(0.5f))
+        goesOn.first { it }
+        text.lines().forEachIndexed { i, line -> emit(Heard.Words(line, i * 1_000L)) }
     }
 }

@@ -233,6 +233,8 @@ data class NewSet(
     /** While a lecture is written down: the last words, or the language is still coming. */
     val heard: String = "",
     val downloading: Boolean = false,
+    /** How much of the download or the recording is done, from 0 to 1. */
+    val part: Float = 0f,
     val lecture: Uri? = null,
 )
 
@@ -545,10 +547,10 @@ class StudyViewModel(
                 val parts = mutableListOf<String>()
                 transcriber.write(audio, language).collect { heard ->
                     when (heard) {
-                        Heard.Downloading -> newSet.update { it.copy(downloading = true) }
+                        is Heard.Downloading -> newSet.update { it.copy(downloading = true, part = heard.part) }
                         is Heard.Words -> {
-                            parts += heard.text
-                            newSet.update { it.copy(downloading = false, heard = (it.heard + " " + heard.text).takeLast(400)) }
+                            if (heard.text.isNotBlank()) parts += heard.text
+                            newSet.update { it.copy(downloading = false, part = (heard.millis.toFloat() / millis).coerceIn(0f, 1f), heard = (it.heard + " " + heard.text).trim().takeLast(400)) }
                         }
                     }
                 }
