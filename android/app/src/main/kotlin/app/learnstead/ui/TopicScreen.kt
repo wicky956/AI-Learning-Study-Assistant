@@ -296,9 +296,10 @@ fun StepBoard(step: LessonStep, modifier: Modifier = Modifier, onBefore: (() -> 
 
 /** What Pace says next to the board. */
 @Composable
-fun Say(text: String, modifier: Modifier = Modifier, mood: Mood = Mood.CALM) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-    if (LocalLook.current.showsPace) Pace(mood, 72.dp)
-    AnimatedContent(text, Modifier.weight(1f).padding(top = 6.dp).verticalScroll(rememberScrollState()), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "say") {
+fun Say(text: String, modifier: Modifier = Modifier, mood: Mood = Mood.TEACH) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+    if (LocalLook.current.showsPace) Pace(mood, 84.dp, scene = text)
+    val bubble = if (LocalLook.current.showsPace) Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(5.dp, 18.dp, 18.dp, 18.dp)) else Modifier
+    AnimatedContent(text, Modifier.weight(1f).then(bubble).verticalScroll(rememberScrollState()).padding(if (LocalLook.current.showsPace) 12.dp else 0.dp), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "say") {
         SpokenText(it, true, MaterialTheme.colorScheme.onSurface)
     }
 }

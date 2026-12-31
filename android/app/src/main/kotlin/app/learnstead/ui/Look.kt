@@ -191,13 +191,16 @@ fun Celebration(confetti: Boolean, content: @Composable ColumnScope.() -> Unit) 
     if (confetti) Confetti()
 }
 
+/** From here on a result is something special. */
+const val TOP_FROM = 90
+
 /** The end of a session: the score, what it earned, and confetti when it went well. */
 @Composable
 fun ResultHero(title: String, hint: String, percent: Int?, points: Int, celebrate: Boolean, sound: Sound = if (celebrate) Sound.FINISH else Sound.READY) = Celebration(celebrate) {
     if (percent != null) {
         Row(verticalAlignment = Alignment.Bottom) {
             Ring(percent, Gold, 132.dp, track = onHero.copy(alpha = 0.18f))
-            Pace(if (celebrate) Mood.CHEER else Mood.CALM, 84.dp)
+            Pace(if (percent >= TOP_FROM) Mood.PROUD else if (celebrate) Mood.CHEER else Mood.CALM, 96.dp)
         }
     } else {
         Pace(Mood.CHEER, 132.dp)

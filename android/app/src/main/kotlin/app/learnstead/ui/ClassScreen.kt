@@ -119,7 +119,7 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
     return when {
         path.work == PathWork.TOPICS -> OnBoard("Planning your class", "Topics for $name, ${state.stageText.replaceFirstChar(Char::lowercase)}", mood = Mood.THINK)
         path.work != null -> OnBoard("Writing your lesson", "Every fact is checked a second time", "Look", mood = Mood.THINK, go = links.making)
-        path.ready != null -> OnBoard("Your lesson is ready", state.sets.firstOrNull { it.set.id == path.ready.setId }?.set?.title ?: name, "Open it", mood = Mood.CHEER, go = links.making)
+        path.ready != null -> OnBoard("Your lesson is ready", state.sets.firstOrNull { it.set.id == path.ready.setId }?.set?.title ?: name, "Open it", mood = Mood.WOW, go = links.making)
         path.test.isNotEmpty() && !path.testFinished -> OnBoard("Where do we begin?", "${count(path.test.size, "question")} find your place", "Start", "Skip", go = links.check, other = links.skipCheck)
         path.needsPro && state.path.isEmpty() && !state.isPro -> OnBoard("Your free topic lists are used", "Pro plans every subject. Your own pages work too.", "Open with Pro", "My own pages", go = links.upgrade, other = links.ownPages)
         path.error != null && state.path.isEmpty() -> OnBoard("That didn't work", path.error, "Try again", if (state.sets.isEmpty()) "See a sample" else null, Mood.SORRY, links.tryAgain, links.sample)
@@ -133,11 +133,11 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
                 else -> "Learn, words, cards, quiz"
             },
             "Start", go = { links.start(next) },
-            mood = if (state.topicsDone > 0) Mood.CHEER else Mood.CALM,
+            mood = if (state.topicsDone > 0) Mood.HAPPY else Mood.CALM,
         )
-        next != null && state.isPro -> OnBoard("Next: ${topicTitle(next)}", "${Use.TOPICS.pro} topics started. More on the 1st.", "Practise", "My own pages", go = links.quizzes, other = links.ownPages)
+        next != null && state.isPro -> OnBoard("Next: ${topicTitle(next)}", "${Use.TOPICS.pro} topics started. More on the 1st.", "Practise", "My own pages", mood = Mood.HAPPY, go = links.quizzes, other = links.ownPages)
         next != null -> OnBoard("Next: ${topicTitle(next)}", if (state.freeTopicUsed) "Pro opens all topics" else "Your free sets are used", "Open with Pro", "My own pages", go = links.upgrade, other = links.ownPages)
-        state.path.isNotEmpty() -> OnBoard("All topics done!", "Now test the whole subject", "Practice exam", mood = Mood.CHEER, go = links.exam)
+        state.path.isNotEmpty() -> OnBoard("All topics done!", "Now test the whole subject", "Practice exam", mood = Mood.PROUD, go = links.exam)
         // From here on there is no topic list.
         state.ownSets.any { !it.set.covered } -> state.ownSets.last { !it.set.covered }.let { set -> OnBoard(set.set.title, "From your own pages", "Go on", if (state.pathsLeft > 0) "Make my topics" else null, go = { links.open(set) }, other = links.makeTopics) }
         state.pathsLeft > 0 -> OnBoard("Your board is empty.", "I plan the topics, you pick one", "Make my topics", if (state.sets.isEmpty()) "See a sample" else null, go = links.makeTopics, other = links.sample)
@@ -204,7 +204,7 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
                 } else {
                     Box(Modifier.weight(1f).height(56.dp), Alignment.CenterStart) { if (busy) ChalkWaiting() }
                 }
-                if (look.showsPace) Pace(now.mood, 84.dp, Modifier.semantics { contentDescription = "Pace" })
+                if (look.showsPace) Pace(now.mood, 100.dp, Modifier.semantics { contentDescription = "Pace" }, seat = Seat.STEP)
             }
         }
     }

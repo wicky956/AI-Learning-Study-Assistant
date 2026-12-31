@@ -127,7 +127,7 @@ fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: Strin
                     Chalk("${session.correct} of ${session.answered} right", 23f, wait = 260)
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceAround, Alignment.Bottom) {
                         GradeCircle(percent, 122.dp)
-                        if (LocalLook.current.showsPace) Pace(if (good) Mood.CHEER else Mood.CALM, 128.dp)
+                        if (LocalLook.current.showsPace) Pace(if (percent >= TOP_FROM) Mood.PROUD else if (good) Mood.CHEER else Mood.CALM, 136.dp)
                     }
                 }
             }

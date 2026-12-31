@@ -369,7 +369,7 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
         Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (LocalLook.current.showsPace) Pace(if (right) Mood.CHEER else Mood.SORRY, 58.dp)
+            if (LocalLook.current.showsPace) Pace(if (!right) Mood.SORRY else if (session.inARow >= 3) Mood.PROUD else Mood.CHEER, 78.dp)
             Column(Modifier.weight(1f)) {
                 Text(if (right) "Right!" else "Not quite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (!right) Text("It comes back in your next quiz.", style = MaterialTheme.typography.bodySmall)

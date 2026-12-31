@@ -130,7 +130,7 @@ fun RecordScreen(record: SubjectRecord, onBack: () -> Unit) = SubPage(record.sub
     Hero {
         Row(verticalAlignment = Alignment.Bottom) {
             Medal(record.tier, 92.dp, if (record.tier == null) Modifier else Modifier.pop(150))
-            Pace(if (record.rating == null) Mood.CALM else Mood.CHEER, 92.dp)
+            Pace(if (record.tier != null) Mood.PROUD else if (record.rating == null) Mood.CALM else Mood.HAPPY, 100.dp)
         }
         Text(record.rating?.label ?: "No rating yet", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Stars(record.rating, 34.dp)

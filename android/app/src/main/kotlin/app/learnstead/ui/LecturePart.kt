@@ -97,7 +97,7 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
             }
         }
         else -> {
-            PaceSays("Put your phone near the teacher. I write down what is said, and you get notes, cards and a quiz.")
+            PaceSays("Put your phone near the teacher. I write down what is said, and you get notes, cards and a quiz.", Mood.LISTEN)
             Language(language) { language = it }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).rise(), Arrangement.spacedBy(12.dp)) {
                 PickTile(R.drawable.art_lecture, "Record now", "Up to $minutes minutes") { record() }

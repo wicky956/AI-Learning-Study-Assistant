@@ -228,7 +228,7 @@ private fun BlankFeedback(session: BlankSession, set: FullSet?, onNext: () -> Un
         Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Pace(if (session.wasRight) Mood.CHEER else Mood.SORRY, 60.dp)
+            Pace(if (!session.wasRight) Mood.SORRY else if (session.inARow >= 3) Mood.PROUD else Mood.CHEER, 78.dp)
             Column(Modifier.weight(1f)) {
                 Text(if (session.wasRight) "Correct" else "Not quite", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Hint(if (session.wasRight) "+${StudyRepository.POINTS_PER_CORRECT_ANSWER} points" else "It is \"${item.answer}\".")

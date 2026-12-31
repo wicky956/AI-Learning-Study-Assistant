@@ -197,7 +197,7 @@ fun TutorScreen(
             if (chat.waiting) {
                 item {
                     Row(Modifier.animateItem(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        Pace(Mood.THINK, 56.dp)
+                        Pace(Mood.THINK, 72.dp)
                         Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.TUTOR.wash) {
                             Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { Typing() }
                         }
@@ -207,7 +207,7 @@ fun TutorScreen(
             if (state.messages.isEmpty() && state.sets.isNotEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                        Pace(Mood.CALM, if (state.mistakes.isEmpty()) 132.dp else 88.dp, Modifier.pop())
+                        Pace(if (state.mistakes.isEmpty()) Mood.HAPPY else Mood.TEACH, if (state.mistakes.isEmpty()) 132.dp else 88.dp, Modifier.pop())
                         PanelTitle(if (state.mistakes.isEmpty()) "What should we look at?" else "Let's start with what you missed")
                         val topic = (state.weakestSet ?: state.sets.first()).set.title
                         if (state.mistakes.isEmpty()) listOf(

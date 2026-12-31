@@ -71,7 +71,7 @@ fun RewardsScreen(state: StudyState, onColor: (AppColor?) -> Unit, onRecord: (St
     Hero {
         Row(verticalAlignment = Alignment.Bottom) {
             Art(R.drawable.art_exam, 96.dp, Modifier.pop(150))
-            Pace(Mood.CHEER, 92.dp)
+            Pace(Mood.PROUD, 100.dp)
         }
         Text("$level ${if (level == 1) "star" else "stars"}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Bar(inLevel.toFloat() / StudyRules.POINTS_PER_LEVEL, Gold)

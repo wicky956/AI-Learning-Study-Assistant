@@ -76,6 +76,9 @@ import app.learnstead.sound.Sound
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Pace greets, is glad about the subject, explains, and thinks about the plan. */
+private val WELCOME_MOODS = listOf(Mood.HAPPY, Mood.WOW, Mood.TEACH, Mood.THINK)
+
 // The student finishes one sentence on the board. Each blank changes what or how Pace teaches, and nothing else is asked.
 
 /** [start] is written on the board, and [why] says what the answer is for. */
@@ -182,8 +185,11 @@ private fun Sentence(subjects: List<String>, knownAge: Int?, style: TeachStyle, 
                     if (tooYoung) "Learnstead is for people aged ${StudyRules.MIN_AGE} and older." else now.why,
                     Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, MaterialTheme.typography.titleMedium, FontWeight.Bold,
                 )
-                // Pace sits on the edge of the board.
-                Pace(if (tooYoung) Mood.SORRY else Mood.CALM, 84.dp, Modifier.offset(y = (-14).dp), doing = if (at == 0) Doing.WAVE else Doing.READ)
+                // Pace has a room of its own beside the question.
+                Pace(
+                    if (tooYoung) Mood.SORRY else WELCOME_MOODS[at.coerceIn(0, WELCOME_MOODS.lastIndex)], 96.dp,
+                    doing = if (at == 0 && !tooYoung) Doing.WAVE else Doing.STAND, scene = at,
+                )
             }
             if (tooYoung) {
                 Hint("Come back when you are ${StudyRules.MIN_AGE}. Your teacher or parents can help you find an app for your age.")

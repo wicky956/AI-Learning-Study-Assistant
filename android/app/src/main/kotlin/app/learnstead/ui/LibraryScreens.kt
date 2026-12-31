@@ -59,6 +59,7 @@ fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet) ->
     val own = state.ownSets
     GroupHead("Made from my pages", if (own.isEmpty()) null else "${own.size}")
     if (own.isEmpty()) {
+        PaceSays("Bring a page from your book. I turn it into a lesson, cards and a quiz.", Mood.HAPPY)
         WayList(listOf(Way(R.drawable.art_lesson, "See a sample chapter", "It shows what your pages turn into", onClick = onSample)))
         return@TabPage
     }

@@ -49,13 +49,13 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
 
     if (pro != null) {
         Celebration(confetti = true) {
-            Row(verticalAlignment = Alignment.Bottom) { Art(R.drawable.art_crown, 92.dp, Modifier.pop(150)); Pace(Mood.CHEER, 92.dp) }
+            Row(verticalAlignment = Alignment.Bottom) { Art(R.drawable.art_crown, 92.dp, Modifier.pop(150)); Pace(Mood.PROUD, 100.dp) }
             Text("You have Pro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Thank you. Everything below is open.")
         }
     } else {
         Hero {
-            Row(verticalAlignment = Alignment.Bottom) { Art(R.drawable.art_crown, 92.dp, Modifier.pop(150)); Pace(Mood.CHEER, 92.dp) }
+            Row(verticalAlignment = Alignment.Bottom) { Art(R.drawable.art_crown, 92.dp, Modifier.pop(150)); Pace(Mood.PROUD, 100.dp) }
             Text(reason.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }

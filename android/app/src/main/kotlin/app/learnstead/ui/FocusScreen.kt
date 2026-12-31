@@ -90,7 +90,7 @@ fun FocusScreen(timer: FocusTimer, focus: Focus, minutesToday: Int, onStop: () -
         }
         Phase.BREAK_DONE -> {
             Hero {
-                Pace(Mood.CHEER, 132.dp)
+                Pace(Mood.WOW, 132.dp)
                 Text("Your break is over", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Ready for the next round?", style = MaterialTheme.typography.bodyMedium)
             }

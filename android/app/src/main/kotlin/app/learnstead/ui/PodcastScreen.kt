@@ -242,8 +242,7 @@ private fun Player(title: String, podcast: Podcast) {
 
     Hero {
         Row(verticalAlignment = Alignment.Bottom) {
-            Pace(if (play.playing) Mood.CHEER else Mood.CALM, 108.dp)
-            Art(R.drawable.art_podcast, 64.dp, Modifier.pop(150))
+            Pace(if (play.playing) Mood.LISTEN else if (play.finished) Mood.CHEER else Mood.HAPPY, 136.dp)
         }
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(if (play.finished) "That was all. Now take the quiz." else "Part ${play.line + 1} of ${podcast.lines.size}, about ${count(podcast.minutes, "minute")} in all", style = MaterialTheme.typography.bodyMedium)

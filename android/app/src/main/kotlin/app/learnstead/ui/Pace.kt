@@ -2,6 +2,7 @@ package app.learnstead.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +39,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.MotionDurationScale
+import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +69,25 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 /** Pace is the runner of the app. The face always says the same as the words next to it. */
-enum class Mood { CALM, CHEER, SORRY, THINK, SLEEP }
+enum class Mood {
+    CALM, HAPPY, CHEER,
+
+    /** Stars in the eyes, for something special: a top grade, a badge, five right answers in a row. */
+    PROUD,
+
+    /** Sad for a moment, then brave again, because a mistake is no failure. */
+    SORRY,
+    THINK, SLEEP,
+
+    /** With headphones, while something plays or records. */
+    LISTEN,
+
+    /** Explains something, with chalk in the hand. */
+    TEACH,
+
+    /** Good news that nobody expected yet. */
+    WOW,
+}
 
 /** What Pace does while nothing else happens. */
 enum class Doing { STAND, READ, WAVE }
@@ -97,31 +121,6 @@ private class Hop(t: Float) {
     }
 }
 
-/** One time through a book, in seconds: two lines, over with the page, one more line, then a smile at the student. */
-private const val READING = 7.6f
-
-private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-
-private fun reading(t: Float, mood: Mood, lids: Float, hop: Float, squash: Float): Pose {
-    val down = part(t, 0f, 0.5f) - part(t, 6f, 6.4f)
-    val line = when {
-        t < 1.9f -> part(t, 0.5f, 1.8f)
-        t < 3.4f -> part(t, 2f, 3.3f)
-        t < 4.6f -> 1 - part(t, 3.4f, 4.2f)
-        else -> part(t, 4.6f, 5.9f)
-    }
-    val glad = part(t, 6.1f, 6.5f)
-    return Pose(
-        mood, maxOf(lids, 0.2f * down), reads = true, page = part(t, 3.4f, 4.3f),
-        gaze = Offset((line * 1.9f - 0.95f) * down, 1.5f * down),
-        smile = 0.75f - 0.75f * down,
-        ears = sin((t - 6.2f) * 14f) * glad * (1 - part(t, 6.9f, 7.5f)) + 0.25f * sin(t * 1.65f) * down,
-        tilt = (line * 5f - 2.5f) * down + 4f * glad * (1 - part(t, 6.9f, 7.6f)),
-        squash = squash,
-        lift = hop + 0.05f * glad * (1 - part(t, 6.8f, 7.3f)),
-    )
-}
-
 /** Pace as a picture. The words next to it carry the meaning, so it has no description of its own. A calm Pace reads a book. */
 @Composable
 fun Pace(
@@ -130,73 +129,76 @@ fun Pace(
     modifier: Modifier = Modifier,
     doing: Doing = if (mood == Mood.CALM && size >= 60.dp) Doing.READ else Doing.STAND,
     @DrawableRes prop: Int? = null,
+    /** Another value plays the scene again, such as the next words that Pace explains. */
+    scene: Any? = null,
+    seat: Seat = if (size >= 60.dp) Seat.ROOM else Seat.NONE,
 ) {
     val scale = LocalLook.current.pace
     if (scale == 0f) return
     val size = size * if (size > 60.dp) scale else 1f
     val lids by blink()
     val held = prop?.let { painterResource(it) }
-    val move = remember(mood) { Animatable(0f) }
-    LaunchedEffect(mood) {
-        when (mood) {
-            Mood.CHEER -> repeat(4) { move.animateTo(0f, keyframes { durationMillis = 460; 1f at 210 using FastOutSlowInEasing }) }
-            Mood.SORRY -> move.animateTo(0f, keyframes { durationMillis = 700; 1f at 120; -1f at 300; 0.6f at 460 })
-            else -> Unit
+    // The face changes behind closed eyes, so no mood jumps into the next one.
+    var now by remember { mutableStateOf(mood to doing) }
+    val change = remember { Animatable(0f) }
+    LaunchedEffect(mood, doing) {
+        if (now != mood to doing) {
+            change.animateTo(1f, tween(110))
+            now = mood to doing
         }
+        change.animateTo(0f, tween(180))
     }
-    // A tap makes Pace hop. It is only for fun, so screen readers do not hear of it.
+    val (shown, act) = now
+    // Pace comes in with a small bounce.
+    val enter = remember { Animatable(0.72f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(0.42f, 340f)) }
+    val move = remember(shown) { Animatable(0f) }
+    LaunchedEffect(shown) {
+        val jumps = if (shown == Mood.CHEER) 3 else if (shown == Mood.PROUD) 1 else 0
+        repeat(jumps) { move.animateTo(0f, keyframes { durationMillis = 460; 1f at 210 using FastOutSlowInEasing }) }
+    }
+    // A tap makes Pace hop and laugh. It is only for fun, so screen readers do not hear of it.
     val sounds = LocalSounds.current
     val hops = remember { mutableIntStateOf(0) }
     val hop = remember { Animatable(0f) }
-    LaunchedEffect(hops.intValue) { if (hops.intValue > 0) { hop.snapTo(0f); hop.animateTo(1f, tween(620, easing = LinearEasing)); hop.snapTo(0f) } }
-    val time = remember(doing) { Animatable(0f) }
-    LaunchedEffect(doing) {
-        if (doing == Doing.STAND) return@LaunchedEffect
-        withInfiniteAnimationFrameNanos { }
-        val end = if (doing == Doing.READ) READING else 1.8f
+    LaunchedEffect(hops.intValue) { if (hops.intValue > 0) { hop.snapTo(0f); hop.animateTo(1f, tween(900, easing = LinearEasing)); hop.snapTo(0f) } }
+    val time = remember(now, scene) { Animatable(0f) }
+    LaunchedEffect(now, scene) {
+        val plan = actOf(shown, act)
+        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) {
+            time.snapTo(plan.still)
+            return@LaunchedEffect
+        }
+        withInfiniteAnimationFrameNanos { } // Automated tests stop endless animations here.
+        delay(plan.wait)
         while (true) {
-            delay(if (doing == Doing.READ) 900 else 500)
-            time.animateTo(end, tween((end * 1_000).toInt(), easing = LinearEasing))
+            time.animateTo(plan.seconds, tween((plan.seconds * 1_000).toInt(), easing = LinearEasing))
+            if (plan.pause == null) break
             time.snapTo(0f) // Looks the same as the end.
-            delay(if (doing == Doing.READ) 1_400 else 2_600)
+            delay(plan.pause.coerceAtLeast(1))
         }
     }
-    val slow = if (mood == Mood.THINK || mood == Mood.SLEEP) {
-        rememberInfiniteTransition(label = "slow").animateFloat(0f, 1f, infiniteRepeatable(tween(1_300), RepeatMode.Reverse), label = "slow")
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
+    val light by animateColorAsState(roomOf(shown), tween(350), label = "room")
+    val ink = LocalContentColor.current
+    val onBoard = ink == ChalkWhite
+    val wood = LocalLook.current.wood ?: Color(0xFF3E7A68)
     val tap = if (size < 60.dp) Modifier else Modifier.pointerInput(sounds) { detectTapGestures { sounds.play(Sound.JUMP, 0); hops.intValue++ } }
     Canvas(modifier.size(size).then(tap)) {
         val r = this.size.minDimension * 0.3f
         val middle = center + Offset(0f, r * 0.14f)
-        val jump = Hop(if (hop.value > 0f) hop.value else 0f)
-        val lift = maxOf(if (mood == Mood.CHEER) move.value * 0.55f else 0f, jump.lift)
+        val laughs = hop.value > 0f
+        val jump = Hop(if (laughs) (hop.value / 0.69f).coerceAtMost(1f) else 0f)
         // Long in the air, flat on the ground between two jumps.
-        val squash = if (hop.value > 0f) jump.squash else if (mood == Mood.CHEER && move.isRunning) 0.07f - move.value * 0.13f else 0f
+        val squash = if (laughs) jump.squash else if (move.isRunning) 0.07f - move.value * 0.13f else 0f
+        val body = Body(maxOf(lids, change.value), maxOf(move.value * 0.55f, jump.lift), squash + change.value * 0.06f + (1 - enter.value) * 0.6f, move.value)
+        val pose = if (laughs && act != Doing.READ) Pose(Mood.CHEER, lift = body.lift, squash = body.squash, ears = sin(hop.value * 22f) * 0.8f) else poseAt(shown, act, time.value, body, held)
         val ground = Offset(middle.x, middle.y + r * 1.36f)
+        val lift = pose.lift
+        if (seat == Seat.ROOM && onBoard) spotlight(middle, r) else if (seat == Seat.ROOM) room(light, middle, r) else if (seat == Seat.STEP) step(wood, middle, r)
         drawOval(Color.Black.copy(alpha = 0.14f), ground - Offset(r * (0.8f - lift * 0.5f), 0f), Size(r * (1.6f - lift), r * 0.24f))
-        val pose = when (doing) {
-            Doing.READ -> reading(time.value, mood, lids, lift, squash)
-            Doing.WAVE -> {
-                val swing = sin(time.value / 1.8f * 18.85f)
-                Pose(mood, lids, lift = lift, squash = squash, smile = 1f, wave = swing, tilt = 4f + swing * 1.5f, ears = swing * 0.4f)
-            }
-            Doing.STAND -> Pose(
-                mood, lids, step = if (mood == Mood.CHEER) move.value * 0.5f else 0f, lift = lift, squash = squash, smile = 0.7f,
-                ears = if (mood == Mood.SORRY) move.value else slow.value * 0.5f + move.value * 0.6f,
-                tilt = if (mood == Mood.SORRY) move.value * 6f else slow.value * 3f, prop = held,
-            )
-        }
         drawPace(middle, r, pose)
-        if (mood == Mood.SLEEP) {
-            repeat(2) { i ->
-                val s = r * (0.26f + i * 0.12f)
-                val at = center + Offset(r * (1.1f + i * 0.36f), -r * (0.75f + i * 0.5f) - slow.value * r * 0.15f)
-                val z = Path().apply { moveTo(at.x, at.y); lineTo(at.x + s, at.y); lineTo(at.x, at.y + s); lineTo(at.x + s, at.y + s) }
-                drawPath(z, Kind.CARDS.bright, alpha = 0.5f + 0.4f * slow.value, style = Stroke(r * 0.09f, cap = StrokeCap.Round))
-            }
-        }
+        if (act == Doing.STAND && change.value < 0.5f) signs(shown, time.value, middle, r)
+        if (laughs) hearts(hop.value, middle, r)
     }
 }
 
@@ -212,8 +214,8 @@ fun PaceFace(size: Dp, modifier: Modifier = Modifier, back: Color = Color(0xFFFF
 
 /** Pace says one line. */
 @Composable
-fun PaceSays(text: String, mood: Mood = Mood.CALM) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-    Pace(mood, 76.dp)
+fun PaceSays(text: String, mood: Mood = Mood.TEACH) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Pace(mood, 88.dp, scene = text)
     Surface(shape = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp), color = Kind.CARDS.wash) {
         Text(text, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
     }
