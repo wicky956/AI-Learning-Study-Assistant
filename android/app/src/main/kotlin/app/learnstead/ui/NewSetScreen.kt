@@ -37,6 +37,9 @@ private val FILE_TYPES = arrayOf(
     "application/msword", "application/vnd.ms-powerpoint",
 )
 
+/** How many lessons the AI can still write. */
+fun left(sets: Int) = if (sets == 0) "No AI lessons left this month" else "${count(sets, "AI lesson")} left this month"
+
 /** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
 fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that these pages teach. */ topic: PathTopic?, setsLeft: Int, lecturesLeft: Int, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit) = SubPage("Add my pages", onBack) {
@@ -52,23 +55,17 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         AddWay.NOTES, AddWay.LECTURE -> Unit
     }
 
-    if (setsLeft == 0) {
-        Panel {
-            PanelHead("No new sets left this month", "New sets start again on the 1st. You can still study all the sets you have.", Kind.CARDS, R.drawable.art_calendar)
-        }
-        if (onUpgrade != null) MainButton("See Pro", onClick = { onUpgrade(UpgradeReason.SETS) }, icon = R.drawable.ic_crown)
-        return@SubPage
-    }
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!opened) way?.let(::open)
         opened = true
     }
 
+    var quick by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable(form.sourceName) { mutableStateOf(topic?.title ?: form.title) }
     var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
     if (form.creating) {
-        PanelHead("Making your lesson", "This can take a minute.", Kind.CARDS)
+        PanelHead(if (quick) "Making your practice" else "Making your lesson", if (quick) "Your phone does this alone." else "This can take a minute.", Kind.CARDS)
         MakingScene()
         Waiting("Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the lesson is made, it works without the internet.")
         return@SubPage
@@ -83,10 +80,16 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
             }
         }
         AddWay.LECTURE.let { PickRow(it.art, it.title, Modifier.rise(), it.hint) { way = it } }
-        Hint("${count(setsLeft, "new set")} left this month")
+        Hint("${left(setsLeft)}. Quick practice has no limit.")
         return@SubPage
     }
 
+    if (setsLeft == 0 && now == AddWay.LECTURE) {
+        PanelHead("A lecture becomes an AI lesson", "${left(0)}. New ones start on the 1st.", now.kind, now.art)
+        if (onUpgrade != null) MainButton("See Pro", icon = R.drawable.ic_crown) { onUpgrade(UpgradeReason.LECTURE) }
+        TextButton({ way = null }) { Text("Use something else") }
+        return@SubPage
+    }
     val busy = form.reading
     val photographed = now == AddWay.CAMERA || now == AddWay.PHOTOS
     PanelHead(
@@ -139,19 +142,27 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
                 PickRow(null, p.label, hint = if (p.firstPage == p.lastPage) "Page ${p.firstPage}" else "Pages ${p.firstPage} to ${p.lastPage}", chosen = part == i, enabled = !busy) { part = i }
             }
         }
-        MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark) {
-            val chosen = parts[part.coerceAtMost(parts.lastIndex)]
-            model.createSet(
-                title,
-                if (now == AddWay.NOTES) "Typed notes" else form.sourceName,
-                pages.filter { it.pageNumber in chosen.firstPage..chosen.lastPage },
-                lecture = now == AddWay.LECTURE,
-                topicId = topic?.id,
-            )
+        val chosen = parts[part.coerceAtMost(parts.lastIndex)].let { p -> pages.filter { it.pageNumber in p.firstPage..p.lastPage } }
+        val source = if (now == AddWay.NOTES) "Typed notes" else form.sourceName
+        val lecture = now == AddWay.LECTURE
+        val makeQuick = { quick = true; model.createQuickSet(title, source, chosen, topic?.id) }
+        // Lectures are one of the parts that Pro sells, so they only become AI lessons.
+        if (setsLeft > 0) {
+            MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark) {
+                quick = false
+                model.createSet(title, source, chosen, lecture, topic?.id)
+            }
+            Hint("The AI explains it. ${left(setsLeft)}. Only the text ${if (lecture) "of the lecture" else "of these pages"} is sent, and the ${if (lecture) "recording" else "file"} stays on your phone.")
+            if (!lecture) SecondButton("Quick practice", icon = R.drawable.ic_quiz, onClick = makeQuick)
+        } else if (!lecture) {
+            MainButton("Quick practice", shine = true, icon = R.drawable.ic_quiz, onClick = makeQuick)
         }
-        Hint("Only the text ${if (now == AddWay.LECTURE) "of the lecture" else "of these pages"} is sent to make your set. The ${if (now == AddWay.LECTURE) "recording" else "file"} stays on your phone.")
+        if (!lecture) Hint("Quick practice takes cards and a quiz straight from your pages. No limit, no internet, nothing is sent.")
+    }
+    if (setsLeft == 0) {
+        Hint("${left(0)}. New ones start on the 1st.")
+        if (onUpgrade != null) TextButton({ onUpgrade(UpgradeReason.SETS) }) { Text("More AI lessons with Pro") }
     }
     form.error?.let { ErrorText(it) }
-    Hint("${count(setsLeft, "new set")} left this month")
     if (!busy) TextButton({ way = null; model.resetNewSet() }) { Text("Use something else") }
 }

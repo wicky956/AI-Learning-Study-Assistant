@@ -608,6 +608,25 @@ class AppFlowTest {
         tap("A lecture")
         waitFor("You have used your free lecture")
         shot("44-used")
+        back()
+
+        // Without AI lessons left, the phone still makes practice from the pages.
+        kotlinx.coroutines.runBlocking { repository.updateProfile { it.copy(setsUsed = 3, usageMonth = java.time.YearMonth.from(repository.today()).toString()) } }
+        waitFor("No AI lessons left this month")
+        shot("45-notes")
+        tap("Type it")
+        ui.onNodeWithText("Paste or type your notes").performTextInput(NOTES)
+        ui.onNodeWithText("Topic name").performScrollTo().performTextInput("My quick set")
+        shot("45-quick")
+        ui.onNodeWithText("Make my lesson").assertDoesNotExist()
+        tap("Quick practice")
+        waitFor("Ask about this")
+        shot("45-quick-lesson")
+        tap("Cards")
+        shot("45-quick-cards")
+        tap("Quiz")
+        shot("45-quick-quiz")
+        assertEquals(0, model.screen.value.let { (it as app.learnstead.ui.Screen.Ready).study.setsLeft })
     }
 
     private fun waitForLabel(text: String) = ui.waitUntil(10_000) { ui.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty() }

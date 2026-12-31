@@ -6,6 +6,7 @@ import app.learnstead.core.Fsrs
 import app.learnstead.core.MAX_PAGES_PER_SET
 import app.learnstead.core.Material
 import app.learnstead.core.PassageSearch
+import app.learnstead.core.QuickSet
 import app.learnstead.core.Rating
 import app.learnstead.core.Readiness
 import app.learnstead.core.Safety
@@ -289,13 +290,42 @@ class StudyRepository(
             throw StudyException("There wasn't enough in these pages to make cards or questions. Try more pages.")
         }
         val id = save(subject.id, content, title.ifBlank { content.title }.ifBlank { "Study set" }, sourceName, sample = false)
-        // Pages of the student's own book can take the place of the AI's lesson.
-        topicId?.let { wanted -> dao.pathTopics(subject.id).firstOrNull { it.id == wanted } }?.let { dao.savePathTopics(listOf(it.copy(setId = id))) }
+        putInPath(subject.id, topicId, id)
         countUse(Use.SETS)
         if (lecture) countUse(Use.LECTURES)
         startDay()
         awardBadges()
         return id
+    }
+
+    /**
+     * Practice from the student's own pages, made on the phone without the AI and the internet.
+     * It costs nothing, so it has no limit and does not count as one of the sets.
+     */
+    suspend fun createQuickSet(title: String, sourceName: String, chosen: List<SourcePage>, topicId: String? = null): String {
+        val subject = openSubject() ?: error("No subject yet")
+        val pages = QuickSet.repair(chosen)
+        val made = withContext(Dispatchers.Default) { QuickSet.make(pages, random) }
+        if (made.cards.size + made.questions.size < FEWEST_QUICK) {
+            throw StudyException("The phone found too few clear sentences in these pages. Try pages with more text, or make an AI lesson.")
+        }
+        val content = StudySetContent(
+            title, pages,
+            made.notes.map { DraftNote(it.heading, it.lines, it.page) },
+            made.cards.map { DraftCard(it.front, it.back, it.page) },
+            made.questions,
+            made.words.map { DraftWord(it.word, it.meaning, it.page) },
+        )
+        val id = save(subject.id, content, title.ifBlank { made.notes.firstOrNull()?.heading }?.ifBlank { null } ?: "Quick practice", sourceName, sample = false)
+        putInPath(subject.id, topicId, id)
+        startDay()
+        awardBadges()
+        return id
+    }
+
+    /** Pages of the student's own book can take the place of the AI's lesson. */
+    private suspend fun putInPath(subjectId: String, topicId: String?, setId: String) {
+        topicId?.let { wanted -> dao.pathTopics(subjectId).firstOrNull { it.id == wanted } }?.let { dao.savePathTopics(listOf(it.copy(setId = setId))) }
     }
 
     suspend fun addSample(): String {
@@ -866,6 +896,7 @@ class StudyRepository(
         const val POINTS_PER_EXAM = 50
         const val SECONDS_PER_EXAM_QUESTION = 90
         const val MIN_EXAM_QUESTIONS = 10
+        private const val FEWEST_QUICK = 3
         private const val MAX_TUTOR_MESSAGES = 8
         private const val MAX_WORK_TITLE = 120
         private const val MAX_TUTOR_MISTAKES = 4

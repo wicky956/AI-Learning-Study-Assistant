@@ -17,6 +17,14 @@ data class LessonStep(
 private const val MOST_LINES = 4
 private val SENTENCE = Regex("""(?<=[.!?])\s+""")
 
+/** What Pace says about notes that nobody explained. Only advice on how to learn them, never a fact. */
+private val COACH = listOf(
+    "These are the main lines of your page. Read them, then look away and say them in your own words.",
+    "Which line is new for you? Read that one twice, and slowly.",
+    "Pick one line and tell it to a friend, or to me, as if you were the teacher.",
+    "Cover the board with your hand. How many lines do you still know?",
+)
+
 /** The first sentences of a page, for lessons without words for the teacher. */
 private fun opening(text: String) = text.trim().split(SENTENCE).take(2).joinToString(" ").take(260)
 
@@ -41,9 +49,8 @@ fun lessonOf(full: FullSet): List<LessonStep> {
             )
         }
     }
-    return notes.flatMap { note ->
-        note.bullets.chunked(MOST_LINES).map { LessonStep(note.sourcePage, note.heading, "", null, null, it) }
-    }
+    return notes.flatMap { note -> note.bullets.chunked(MOST_LINES).map { note to it } }
+        .mapIndexed { i, (note, lines) -> LessonStep(note.sourcePage, note.heading, COACH[i % COACH.size], null, null, lines) }
 }
 
 data class Term(val word: String, val meaning: String, val page: Int)
@@ -56,6 +63,6 @@ fun wordsOf(full: FullSet): List<Term> {
     if (full.words.isNotEmpty()) return full.words.sortedBy { it.position }.map { Term(it.word, it.meaning, it.sourcePage) }
     val cards = full.cards.sortedBy { it.position }
     val asked = cards.mapNotNull { card -> ASKS_FOR_MEANING.find(card.front.trim())?.let { Term(it.groupValues[1].replaceFirstChar(Char::uppercase), card.back, card.sourcePage) } }
-    val answers = cards.filter { it.back.trim().split(' ').size <= 3 && it.back.any(Char::isLetter) }.map { Term(it.back.trim().trimEnd('.').replaceFirstChar(Char::uppercase), it.front, it.sourcePage) }
+    val answers = cards.filter { it.back.trim().split(' ').size <= 3 && it.back.any(Char::isLetter) && "_____" !in it.front }.map { Term(it.back.trim().trimEnd('.').replaceFirstChar(Char::uppercase), it.front, it.sourcePage) }
     return (asked + answers).distinctBy { it.word.lowercase() }.take(MOST_TERMS)
 }

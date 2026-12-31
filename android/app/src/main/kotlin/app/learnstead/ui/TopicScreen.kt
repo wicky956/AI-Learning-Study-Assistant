@@ -252,7 +252,7 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         if (step.simpler != null) SecondButton(if (easy) "Back" else "Simpler", modifier = Modifier.weight(0.4f), icon = if (easy) R.drawable.ic_back else R.drawable.ic_bulb) { easy = !easy }
-        MainButton(if (at == steps.lastIndex) "Now the words" else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f).spot(button), icon = if (adult || at == steps.lastIndex) R.drawable.ic_next else R.drawable.ic_check) {
+        MainButton(if (at == steps.lastIndex) (if (remember(full) { wordsOf(full).isEmpty() }) "Now the cards" else "Now the words") else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f).spot(button), icon = if (adult || at == steps.lastIndex) R.drawable.ic_next else R.drawable.ic_check) {
             if (at == steps.lastIndex) onDone() else { button.center()?.let(stars::send); onStep(at + 1) }
         }
     }

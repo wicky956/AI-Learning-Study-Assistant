@@ -180,7 +180,7 @@ fun levelWith(badges: Int) = (badges + 1).coerceAtMost(TOP_LEVEL)
 enum class UpgradeReason(val text: String) {
     MENU("Study with everything Learnstead has."),
     FIRST_QUIZ("You finished a quiz from your own material. Pro makes many more."),
-    SETS("You have used this month's free study sets."),
+    SETS("You have used this month's free AI lessons."),
     REPLIES("You have used this month's free tutor replies."),
     EXAM("You have used your free practice exam."),
     SUBJECT("The free version has $FREE_SUBJECTS subjects. Pro opens all of them."),
@@ -582,6 +582,19 @@ class StudyViewModel(
                 if (lecture && newSet.value.lecture == recorder?.audio) recorder?.discard()
                 newSet.value = NewSet(createdId = id)
                 if ((screen.value as? Screen.Ready)?.study?.setsLeft == 0) suggestUpgrade(UpgradeReason.SETS)
+            } catch (e: StudyException) {
+                newSet.update { it.copy(creating = false, error = e.message) }
+            }
+        }
+    }
+
+    /** Practice made on the phone. It has no limit, and nothing is sent. */
+    fun createQuickSet(title: String, sourceName: String, pages: List<SourcePage>, topicId: String? = null) {
+        if (newSet.value.creating) return
+        newSetWork = viewModelScope.launch {
+            newSet.update { it.copy(creating = true, error = null) }
+            try {
+                newSet.value = NewSet(createdId = repository.createQuickSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT }, topicId))
             } catch (e: StudyException) {
                 newSet.update { it.copy(creating = false, error = e.message) }
             }

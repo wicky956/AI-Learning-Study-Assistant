@@ -98,7 +98,8 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
         Text("Pro", Modifier.width(62.dp).background(colors.vivid, CircleShape).padding(vertical = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onTertiary)
     }
     listOf(
-        Offered(R.drawable.art_cards, "Study sets a month", "${Use.SETS.free}", "${Use.SETS.pro}"),
+        Offered(R.drawable.art_quiz, "Quick practice from your own pages", "No limit", "No limit"),
+        Offered(R.drawable.art_cards, "AI study sets a month", "${Use.SETS.free}", "${Use.SETS.pro}"),
         Offered(R.drawable.art_tutor, "Tutor replies a month", "${Use.REPLIES.free}", "${Use.REPLIES.pro}"),
         Offered(R.drawable.art_exam, "Practice exams a month", "1 in all", "${Use.EXAMS.pro}"),
         Offered(R.drawable.art_solve, "Homework questions solved a month", "${Use.SOLVES.free}", "${Use.SOLVES.pro}"),

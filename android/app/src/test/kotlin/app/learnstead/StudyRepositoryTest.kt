@@ -275,6 +275,18 @@ class StudyRepositoryTest {
         assertEquals(10, left(Use.REPLIES))
     }
 
+    @Test
+    fun quickPracticeHasNoLimitAndNeverAsksTheServer() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val text = listOf(SourcePage(1, "Mitochondria release energy from glucose during respiration. The nucleus controls the cell and holds the genetic material. Osmosis is the movement of water through a membrane. Chloroplasts contain the green pigment chlorophyll."))
+        repeat(5) { repository.createQuickSet("Quick $it", "Typed notes", text) }
+        assertEquals(5, data().sets.size)
+        assertEquals(3, left(Use.SETS))
+        assertTrue(data().sets.all { full -> full.cards.isNotEmpty() && full.cards.any { it.front == "What is osmosis?" } })
+        assertThrows(StudyException::class.java) { runBlocking { repository.createQuickSet("", "Typed notes", listOf(SourcePage(1, "x = 4"))) } }
+        Unit
+    }
+
     private fun wrong(question: Question) = (question.correctIndex + 1) % 4
 
     @Test

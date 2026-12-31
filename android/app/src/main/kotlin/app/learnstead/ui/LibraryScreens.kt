@@ -55,7 +55,7 @@ fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet) ->
     AddWay.entries.filter { it != AddWay.PHOTOS }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().rise(), Arrangement.spacedBy(10.dp)) { pair.forEach { AddTile(it) { onAdd(it) } } }
     }
-    Hint(if (state.setsLeft == 0) "No new sets left this month. More on the 1st." else "${count(state.setsLeft, "new set")} left this month")
+    Hint("Quick practice has no limit. ${left(state.setsLeft)}.")
     val own = state.ownSets
     GroupHead("Made from my pages", if (own.isEmpty()) null else "${own.size}")
     if (own.isEmpty()) {
