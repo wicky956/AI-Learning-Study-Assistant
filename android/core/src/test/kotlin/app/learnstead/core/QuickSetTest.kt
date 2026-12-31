@@ -74,4 +74,52 @@ class QuickSetTest {
             assertTrue(empty.cards.isEmpty() && empty.questions.isEmpty() && empty.notes.isEmpty())
         }
     }
+
+    private val lesson = QuickSet.make(
+        listOf(
+            page(
+                1,
+                "The nucleus controls the cell. The nucleus holds the chromosomes in most animals. Plants absorb carbon dioxide through the stomata during the day. " +
+                    "Chloroplasts convert light energy into chemical energy inside the leaf. The mitochondria release energy from glucose in the cell. The membrane protects the cell from harmful bacteria. " +
+                    "The stomata control the loss of water from the leaf. Glucose is stored as starch in the root.",
+            ),
+            page(
+                2,
+                "Queen Victoria ruled the British Empire in the nineteenth century. George Stephenson opened the first public railway in 1825. The factory owners employed many children in the cotton mills of Lancashire. " +
+                    "The British Parliament passed the Factory Act in 1833. The Great Exhibition was opened by Queen Victoria in 1851. In 1914, the German army invaded Belgium.",
+            ),
+        ),
+        Random(5),
+    )
+    private val asked = lesson.questions.associate { it.question to it.choices[it.correctIndex] } + lesson.cards.associate { it.front to it.back }
+
+    @Test
+    fun asksRealQuestionsAboutTheSentences() {
+        assertEquals("stomata", asked["What controls the loss of water from the leaf?"], asked.toString())
+        assertEquals("1833", asked["When did the British Parliament pass the Factory Act?"], asked.toString())
+        assertEquals("1914", asked["When did the German army invade Belgium?"], asked.toString())
+        assertTrue(asked.keys.count { it.startsWith("What ") || it.startsWith("When ") || it.startsWith("Who ") } >= 8, asked.toString())
+    }
+
+    @Test
+    fun onlyPeopleAreAskedForWithWho() {
+        val asking = Asking(listOf("Isaac Newton described gravity in 1687.", "The cell absorbs water from the soil.", "Farmers planted wheat in the valley of the river.").map(Grammar.load()::read))
+        assertTrue(asking.isPerson("Isaac Newton") && asking.isPerson("farmers"))
+        assertFalse(asking.isPerson("cell") || asking.isPerson("gravity"))
+        assertTrue(asking.ask(Grammar.load().read("Farmers planted wheat in the valley of the river.")).any { it.text == "Who planted wheat in the valley of the river?" && it.answer == "farmers" })
+    }
+
+    @Test
+    fun givesUpWhereTheSentenceIsNotSure() {
+        val asking = Asking(emptyList())
+        val grammar = Grammar.load()
+        // It is not clear who "they" are, that is one of several, and the last has no verb.
+        for (text in listOf("They moved the capital to another city in the north.", "Some farmers planted wheat in the valley of the river.", "The long road to the city in the north.")) assertEquals(emptyList(), asking.ask(grammar.read(text)).map { it.text }, text)
+    }
+
+    @Test
+    fun otherLanguagesStillGetGaps() {
+        val german = QuickSet.make(listOf(SourcePage(1, "Die Zelle ist die kleinste Einheit des Lebens. Der Zellkern steuert die Zelle und enthält die Chromosomen. Die Mitochondrien liefern der Zelle Energie aus Zucker. Die Membran schützt die Zelle vor Bakterien.")), Random(2))
+        assertTrue(german.cards.isNotEmpty() && german.cards.none { it.front.startsWith("What ") || it.front.startsWith("Who ") }, german.cards.toString())
+    }
 }

@@ -15,8 +15,8 @@ data class QuickResult(val notes: List<QuickNote>, val words: List<QuickWord>, v
 /**
  * Turns the student's pages into practice on the phone, without the AI. It costs nothing, so it has no limit.
  *
- * It never writes a fact of its own: a card or question is a sentence of the page with one part taken out, or a
- * meaning that the page gives. It leaves out what it is not sure about, so few good ones win over many poor ones.
+ * It never writes a fact of its own: a card or question is a sentence of the page turned into a question, the sentence
+ * with one part taken out, or a meaning that the page gives. It leaves out what it is not sure about, so few good ones win over many poor ones.
  */
 object QuickSet {
     private const val MOST = 30
@@ -24,6 +24,7 @@ object QuickSet {
     private const val LINES_PER_NOTE = 3
     private const val CHOICES = 4
     private const val TIMES_PER_ANSWER = 2
+    private const val MOST_PER_ANSWER = 3
     private const val LONGEST_MEANING = 170
     private const val SHORT_TEXT = 40
     private const val GAP = "_____"
@@ -39,17 +40,30 @@ object QuickSet {
     private class Meaning(val word: QuickWord, val said: Said)
 
     fun make(pages: List<SourcePage>, random: Random): QuickResult {
-        val said = read(pages)
-        val terms = terms(said)
+        val read = read(pages)
+        // The model knows English only.
+        val grammar = if (isEnglish(read)) Grammar.load() else null
+        val tagged = if (grammar == null) emptyMap() else read.associateWith { grammar.read(it.text) }
+        val said = read.filter { one -> tagged[one]?.let(::isWhole) != false }
+        val asking = Asking(said.mapNotNull(tagged::get))
+        val terms = terms(said).let { if (grammar == null) it else onlyNouns(it, tagged.values) }
         val meanings = said.mapNotNull(::meaning).distinctBy { key(it.word.word) }
         val defined = meanings.map { it.said }.toSet()
 
         val used = mutableMapOf<String, Int>()
-        val gaps = said.filter { it !in defined && isClear(it.text) }.mapNotNull { gap(it, terms) }.sortedByDescending { it.second.weight }
+        val clear = said.filter { it !in defined && isClear(it.text) }
+        val asked = clear.associateWith { one -> tagged[one]?.let(asking::ask).orEmpty().mapNotNull { real(one, it, terms, asking, random) } }.filterValues { it.isNotEmpty() }
+        val gaps = clear.filter { it !in asked }.mapNotNull { gap(it, terms, tagged[it]) }.sortedByDescending { it.second.weight }
             .filter { (_, term) -> used.merge(key(term.text), 1, Int::plus)!! <= TIMES_PER_ANSWER }
 
-        val questions = meanings.mapNotNull { which(it, meanings, terms, random) } + gaps.mapNotNull { (from, term) -> missing(from, term, terms, random) }
+        // The card and the quiz ask for different parts of the same sentence where they can.
+        val answers = mutableMapOf<String, Int>()
+        val real = asked.values.map { it.sortedBy { one -> answers[key(one.answer)] ?: 0 }.also { one -> answers.merge(key(one.first().answer), 1, Int::plus) } }
+            .filter { answers.getValue(key(it.first().answer)) <= MOST_PER_ANSWER || it.first() === it.last() }
+        val questions = meanings.mapNotNull { which(it, meanings, terms, random) } + real.map { it.first().question } +
+            gaps.mapNotNull { (from, term) -> missing(from, term, terms, random) }
         val cards = meanings.map { QuickCard("What ${if (isPlural(it.word.word)) "are" else "is"} ${inside(it.word.word, it.said)}?", it.word.meaning, it.word.page) } +
+            real.map { it.last() }.map { QuickCard(it.question.question, it.answer, it.question.sourcePage) } +
             gaps.map { (from, term) -> QuickCard(from.text.replaceFirst(term.text, GAP), term.text, from.page) }
         return QuickResult(
             notes(said, terms),
@@ -159,6 +173,67 @@ object QuickSet {
         return text.first().isUpperCase() && !WORKED.containsMatchIn(text) && text.count(Char::isDigit) * 8 < text.length && WORD.find(lower)?.value !in POINTS_BACK && OPENS_WITH.none { lower.startsWith(it) } && !ABOUT_THE_BOOK.containsMatchIn(text)
     }
 
+    // With the class of each word
+
+    private val ENGLISH = words("the of and is are was were in to a that with for by from")
+
+    private fun isEnglish(said: List<Said>): Boolean {
+        val all = said.flatMap { WORD.findAll(it.text.lowercase()).map { w -> w.value } }
+        return all.isNotEmpty() && all.count { it in ENGLISH } * 7 >= all.size
+    }
+
+    /** "As shows, every cell": here the number of a figure is missing, so the sentence is not whole. */
+    private fun isWhole(sentence: Tagged): Boolean {
+        val words = sentence.words
+        if (NO_NUMBER.containsMatchIn(sentence.text)) return false
+        return ':' in sentence.text || words.withIndex().none { (i, it) -> it.tag == "VERB" && it.lower.endsWith('s') && (i == 0 || words[i - 1].text == "." || i == 1 && words[0].lower == "as") }
+    }
+
+    private val NO_NUMBER = Regex("""(?:\bas|^|[.,;:]) (?:illustrates|shows|depicts|lists|summarizes|compares|describes)\b""", RegexOption.IGNORE_CASE)
+
+    private fun onlyNouns(terms: List<Term>, sentences: Collection<Tagged>): List<Term> {
+        val seen = mutableMapOf<String, Int>()
+        val noun = mutableMapOf<String, Int>()
+        val describes = mutableMapOf<String, Int>()
+        for (word in sentences.flatMap { it.words }) {
+            seen.merge(word.lower, 1, Int::plus)
+            if (word.isNoun) noun.merge(word.lower, 1, Int::plus) else if (word.tag == "ADJ") describes.merge(word.lower, 1, Int::plus)
+        }
+        return terms.filter { term ->
+            val parts = term.text.lowercase().split(' ')
+            term.kind == Kind.YEAR || !term.text.endsWith('-') && parts.size <= 3 && parts.last().let { (noun[it] ?: 0) * 5 >= (seen[it] ?: 0) * 3 } &&
+                (term.kind == Kind.NAME || parts.dropLast(1).all { ((noun[it] ?: 0) + (describes[it] ?: 0)) * 5 >= (seen[it] ?: 0) * 3 })
+        }
+    }
+
+    /** "Polysaccharides" may be right too where "monosaccharides" is the answer. */
+    private fun isKin(a: String, b: String) = key(a).takeLast(7).let { it.length == 7 && it == key(b).takeLast(7) }
+
+    private val TOO_WIDE = words("region regions product products portion portions substance substances compound compounds object objects")
+    private val PEOPLE = listOf("farmer", "soldier", "merchant", "sailor", "miner", "tailor", "priest", "pilot")
+    private val ANYONE = words("people humans persons men women children")
+
+    private class Real(val question: QuizQuestion, val answer: String)
+
+    private fun real(from: Said, asked: Asking.Asked, terms: List<Term>, asking: Asking, random: Random): Real? {
+        fun known(text: String) = terms.firstOrNull { key(it.text) == key(text) }
+        val answer = if (known(asked.answer) == null && known(asked.short) != null) asked.short else asked.answer
+        val wrong = if (asked.kind == Asking.Answer.YEAR) years(answer.toInt(), terms, from.text, random) else {
+            val head = answer.substringBefore(" of ").substringAfterLast(' ')
+            if (answer in TOO_WIDE) return null
+            val known = known(answer) ?: known(head)
+            val kind = if (answer.first().isUpperCase()) Kind.NAME else Kind.WORD
+            // What the chapter hardly talks about is not worth a question.
+            if (known == null && kind == Kind.WORD && ' ' !in answer && (head.length < 5 || head in COMMON)) return null
+            val person = asked.kind == Asking.Answer.PERSON
+            alike(Term(answer, kind, known?.weight ?: 2.0), terms.filter { asking.isPerson(it.text) == person && it.text.lowercase() !in ANYONE && !isKin(it.text, answer) }, from.text, null, random).let { found ->
+                // A chapter names few groups of people, so the rest comes from outside. They are not on the page.
+                if (!person || kind == Kind.NAME) found else found + PEOPLE.shuffled(random).map { if (isPlural(answer) || answer.substringAfterLast(' ') in ANYONE) it + "s" else it }.filter { key(it) !in from.text.lowercase() && !shareWord(it, answer) && it !in found }.take(CHOICES - 1 - found.size)
+            }
+        }
+        return question(asked.text, answer, wrong, from, random)?.let { Real(it, answer) }
+    }
+
     // Terms
 
     private val WORD = Regex("""\p{L}[\p{L}\p{N}]*(?:['’-][\p{L}\p{N}]+)*""")
@@ -238,9 +313,17 @@ object QuickSet {
 
     // Gaps
 
-    private fun gap(from: Said, terms: List<Term>): Pair<Said, Term>? {
+    private fun gap(from: Said, terms: List<Term>, tagged: Tagged?): Pair<Said, Term>? {
         val text = from.text
-        return terms.firstOrNull { term -> stands(term.text, text) && WORD.findAll(text).count { key(it.value) == key(term.text.substringAfterLast(' ')) } <= 1 && isWhole(term, text) }?.let { from to it }
+        return terms.firstOrNull { term -> stands(term.text, text) && WORD.findAll(text).count { key(it.value) == key(term.text.substringAfterLast(' ')) } <= 1 && isWhole(term, text) && fits(term, tagged) }?.let { from to it }
+    }
+
+    /** "1764" in "the 1764 act" and "British" in "uniquely British" are no names here. */
+    private fun fits(term: Term, tagged: Tagged?): Boolean {
+        val words = tagged?.words ?: return true
+        val at = tagged.text.indexOf(term.text) + term.text.length
+        val last = words.indexOfFirst { it.end == at }.takeIf { it >= 0 } ?: return true
+        return if (term.kind == Kind.YEAR) words.getOrNull(last + 1)?.let { it.isNoun || it.tag == "ADJ" } != true else words[last].isNoun
     }
 
     private fun stands(term: String, text: String): Boolean {
@@ -319,7 +402,7 @@ object QuickSet {
         val parts = name.lowercase().split(' ')
         val meant = full.split(MORE_FOLLOWS).first()
         if (parts.any { it in NO_NAME || it in POINTS_BACK } || parts.last() in COMMON || parts.last() in BEFORE_NOUN || parts.last() in AFTER_NOUN || parts.any { it.endsWith("ly") } || name.length < 3 || name.last().isDigit()) return null
-        if (meant.length !in 15..LONGEST_MEANING || ABOUT_THE_BOOK.containsMatchIn(meant) || !isBalanced(meant)) return null
+        if (meant.length !in (if (colon == null) 30 else 15)..LONGEST_MEANING || ABOUT_THE_BOOK.containsMatchIn(meant) || !isBalanced(meant)) return null
         if (Regex("""^(?:the|an?) (?:result|reason|same|most|best|first|only|part|example|key|main|good|great|very|important|major|common)\b""").containsMatchIn(meant)) return null
         return Meaning(QuickWord(name.replaceFirstChar(Char::uppercase), meant.replaceFirstChar(Char::uppercase), from.page), from)
     }
@@ -355,8 +438,9 @@ object QuickSet {
 
     // Helpers
 
+    private val ONE_WITH_S = words("diabetes species series lens")
     private fun words(text: String) = text.split(' ').toSet()
-    private fun isPlural(word: String) = word.endsWith('s') && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is") && !word.endsWith("ics")
+    private fun isPlural(word: String) = word !in ONE_WITH_S && word.endsWith('s') && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is") && !word.endsWith("ics")
 
     /** The same for "cell" and "Cells". */
     private fun key(word: String): String = word.lowercase().let { if (it.length > 4 && it.endsWith("ies")) it.dropLast(3) else if (it.length > 3 && isPlural(it)) it.dropLast(1) else it }
