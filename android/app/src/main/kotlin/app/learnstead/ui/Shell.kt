@@ -30,6 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +91,9 @@ fun TabPage(title: String, hint: String?, onTitle: (() -> Unit)? = null, trailin
                     ),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // A long subject name gets smaller before it is cut off.
+                        val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                        BasicText(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(style.fontSize * 0.65f, style.fontSize, 0.5.sp))
                         if (onTitle != null) Canvas(Modifier.size(12.dp, 7.dp)) {
                             val thick = 2.dp.toPx()
                             drawLine(colors.onSurfaceVariant, Offset(thick / 2, thick / 2), Offset(center.x, size.height - thick / 2), thick, StrokeCap.Round)
@@ -98,6 +103,7 @@ fun TabPage(title: String, hint: String?, onTitle: (() -> Unit)? = null, trailin
                     if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 trailing()
+                LightButton()
             }
             content()
         }

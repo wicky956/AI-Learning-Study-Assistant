@@ -1,6 +1,5 @@
 package app.learnstead.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +59,7 @@ private val Dark = darkColorScheme(
 )
 
 /** Right and wrong are also told apart by words, never by colour alone. */
-val rightColor @Composable get() = if (isSystemInDarkTheme()) Color(0xFF6EE7B7) else Color(0xFF047857)
+val rightColor @Composable get() = if (isDark()) Color(0xFF6EE7B7) else Color(0xFF047857)
 
 /** Lexend was drawn to make reading easier. */
 @OptIn(ExperimentalTextApi::class)
@@ -161,7 +160,9 @@ val ColorScheme.vivid get() = tertiary
 @Composable
 fun LearnsteadTheme(style: TeachStyle = TeachStyle.YOUNG, color: AppColor? = null, content: @Composable () -> Unit) {
     PacePart.use(LocalContext.current)
+    val dark = isDark()
+    BarIcons(dark)
     CompositionLocalProvider(LocalLook provides lookOf(style, color)) {
-        MaterialTheme((color ?: AppColor.GREEN).scheme(isSystemInDarkTheme()), shapes = RoundShapes, typography = Type, content = content)
+        MaterialTheme((color ?: AppColor.GREEN).scheme(dark), shapes = RoundShapes, typography = Type, content = content)
     }
 }

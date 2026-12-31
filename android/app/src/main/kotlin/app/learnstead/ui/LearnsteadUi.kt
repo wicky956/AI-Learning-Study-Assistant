@@ -63,6 +63,7 @@ class AppParts(
     val ads: Ads? = null,
     val sounds: Sounds = Sounds { _, _ -> },
     val privacyUrl: String = "",
+    val light: LightChoice = LightChoice(),
     /** Tools for testers at the end of Settings. */
     val testPanel: @Composable () -> Unit = {},
 )
@@ -71,7 +72,9 @@ class AppParts(
 fun LearnsteadUi(model: StudyViewModel, parts: AppParts) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val profile = (screen as? Screen.Ready)?.study?.profile
-    LearnsteadTheme(profile?.teachStyle ?: TeachStyle.YOUNG, AppColor.of(profile?.color.orEmpty())) { Content(screen, model, parts) }
+    CompositionLocalProvider(LocalLight provides parts.light) {
+        LearnsteadTheme(profile?.teachStyle ?: TeachStyle.YOUNG, AppColor.of(profile?.color.orEmpty())) { Content(screen, model, parts) }
+    }
 }
 
 @Composable

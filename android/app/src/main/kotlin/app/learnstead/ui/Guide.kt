@@ -46,6 +46,7 @@ private val HelpTopics = listOf(
     "See your progress" to listOf(
         HelpTopic("Rating and badges", "Each subject has a rating out of 5 from your last 10 results, and badges from Bronze to Diamond. You can share them as a picture without your name.", Kind.CARDS, R.drawable.art_exam),
         HelpTopic("Save your progress", "Sign in with Google in the settings. Learnstead then saves your subjects, sets and results each time you leave the app. On a new phone, sign in with the same account to get everything back.", Kind.QUIZ, R.drawable.art_cloud),
+        HelpTopic("Light and dark", "Press the moon or the sun at the top of Class, My notes or Me. In the settings you can also choose \"Same as phone\", so that Learnstead changes together with your phone.", Kind.TUTOR, R.drawable.art_moon),
         HelpTopic("Sounds", "Short sounds go with the board, buttons, cards and chat. Answers, finished steps and new badges have their own. Exam answers stay silent, so a sound never tells you if you were right. They use the media volume of your phone and stay off on silent. You can turn sounds and vibration off in the settings.", Kind.TUTOR, R.drawable.art_bell),
         HelpTopic("Streak and points", "Finish your plan every day to keep your streak. One rest day a week is fine. Points open new colors for your board.", Kind.STREAK),
     ),

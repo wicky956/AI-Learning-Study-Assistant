@@ -73,9 +73,10 @@ class AppFlowTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(ui.activity)
         model = StudyViewModel(repository(ui.activity, clock, ai, store).also { repository = it }, PageReader(ui.activity), store, accounts(), app.learnstead.focus.FocusTimer { clock.time.toEpochMilli() }, FakeRecorder(clock), transcriber)
         newPhone.value = model
-        ui.setContent { LearnsteadUi(newPhone.value!!, AppParts(store, sounds = { sound, step -> heard += sound to step })) }
+        ui.setContent { LearnsteadUi(newPhone.value!!, AppParts(store, light = light, sounds = { sound, step -> heard += sound to step })) }
     }
 
+    private val light = app.learnstead.ui.LightChoice()
     private val ai = object : app.learnstead.data.StudyServices by PretendAi(delayMillis = 0) {
         var offline = false
         val real = PretendAi(delayMillis = 0)
@@ -354,7 +355,10 @@ class AppFlowTest {
         back()
         tap("Settings")
         waitFor("Daily reminder")
+        tap("Dark")
+        assertEquals(app.learnstead.ui.LightMode.DARK, light.mode)
         shot("8-settings")
+        tap("Same as phone")
         tap("Listen to one")
         assertEquals(Sound.FINISH, heard.last().first)
         tap("Sounds")
@@ -798,6 +802,27 @@ class AppFlowTest {
         waitFor("Immune system")
         tap("Done")
         assertEquals(13, model.study.path.size)
+    }
+
+    @Test
+    fun oneTapChangesBetweenLightAndDark() {
+        onboard()
+        fun label(text: String) { waitForLabel(text); ui.onNode(hasContentDescription(text)).performClick(); ui.waitForIdle() }
+        label("Switch to dark mode")
+        assertEquals(app.learnstead.ui.LightMode.DARK, light.mode)
+        val bars = { androidx.core.view.WindowCompat.getInsetsController(ui.activity.window, ui.activity.window.decorView).isAppearanceLightStatusBars }
+        assertEquals(false, bars())
+        shot("50-dark-class")
+        tap("Me")
+        shot("51-dark-me")
+        label("Switch to light mode")
+        assertEquals(app.learnstead.ui.LightMode.LIGHT, light.mode)
+        assertEquals(true, bars())
+        shot("52-light-me")
+        // The next start of the app keeps the choice.
+        val saved = ui.activity.getSharedPreferences("screen", 0)
+        app.learnstead.ui.LightChoice(saved).choose(app.learnstead.ui.LightMode.DARK)
+        assertEquals(app.learnstead.ui.LightMode.DARK, app.learnstead.ui.LightChoice(saved).mode)
     }
 
     @Test

@@ -87,6 +87,7 @@ class LearnsteadApp : Application() {
         ads,
         sounds,
         privacyUrl = BuildConfig.SERVER_URL.let { if (it.isEmpty()) "" else "$it/privacy" },
+        light = app.learnstead.ui.LightChoice(getSharedPreferences("screen", MODE_PRIVATE)),
         testPanel = { build.TestPanel(repository, onTimeChanged) },
     )
 }

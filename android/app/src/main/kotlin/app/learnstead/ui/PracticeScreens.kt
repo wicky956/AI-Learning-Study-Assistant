@@ -24,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -175,7 +174,7 @@ private fun Answer(text: String, @DrawableRes icon: Int, level: CardLevel, modif
     val colors = MaterialTheme.colorScheme
     Push(onClick, modifier, edge = level.bright, line = level.bright, sound = Sound.SWIPE) {
         Row(Modifier.padding(vertical = 13.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            Icon(painterResource(icon), null, Modifier.size(17.dp), tint = if (isSystemInDarkTheme()) level.bright else level.bright.darker(0.3f))
+            Icon(painterResource(icon), null, Modifier.size(17.dp), tint = if (isDark()) level.bright else level.bright.darker(0.3f))
             Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface)
         }
     }

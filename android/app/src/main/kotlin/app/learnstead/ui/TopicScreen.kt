@@ -146,6 +146,15 @@ fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage:
     val steps = remember(full.pages, full.notes, full.set) { lessonOf(full) }
     var tab by rememberSaveable { mutableStateOf(firstTab) }
     var step by rememberSaveable { mutableIntStateOf(steps.indexOfFirst { it.page == firstPage }.coerceAtLeast(0)) }
+    // A new extra lesson can reach this page a moment after it opens. Then the page moves there once.
+    val there = steps.indexOfFirst { it.page == firstPage }
+    var found by rememberSaveable { mutableStateOf(there >= 0) }
+    LaunchedEffect(there) {
+        if (!found && there >= 0) {
+            found = true
+            if (step == 0) step = there
+        }
+    }
     var text by rememberSaveable { mutableStateOf("") }
     val sounds = LocalSounds.current
     var greeted by rememberSaveable { mutableStateOf(!isNew) }

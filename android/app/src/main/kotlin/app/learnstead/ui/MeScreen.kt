@@ -64,7 +64,7 @@ fun MeScreen(state: StudyState, links: MeLinks) = TabPage("Me", null, trailing =
             Way(R.drawable.art_calendar, "I have an exam", state.subject.examDate?.let { "${it.pretty()}. See my daily plan" } ?: "Add the date, get a daily plan", onClick = links.exam),
             Way(R.drawable.art_timer, "Focus timer", "Study, then a break", onClick = links.focus),
             links.save?.let { Way(R.drawable.art_cloud, "Save my progress", "Sign in with Google", onClick = it) },
-            Way(R.drawable.art_bell, "Settings", "Reminder, sounds, my data", onClick = links.settings),
+            Way(R.drawable.art_bell, "Settings", "Dark mode, reminder, sounds, my data", onClick = links.settings),
             Way(R.drawable.art_crown, if (state.isPro) "Learnstead Pro is active" else "Learnstead Pro", if (state.isPro) "Your plan" else "All topics, more of everything, no ads", onClick = links.pro),
             Way(R.drawable.art_lesson, "How Learnstead works", "Every feature in a few words", onClick = links.help),
         ),

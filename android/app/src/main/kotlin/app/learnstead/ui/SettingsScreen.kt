@@ -83,6 +83,11 @@ fun SettingsScreen(
     }
 
     Panel {
+        val light = LocalLight.current
+        Text("Light or dark")
+        Choices(LightMode.entries, light.mode, { it.label }, light::choose)
+    }
+    Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Daily reminder", Modifier.weight(1f))
             Switch(profile.reminderOn, { on ->

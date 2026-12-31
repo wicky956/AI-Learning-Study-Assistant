@@ -9,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,10 +66,10 @@ enum class Kind(@param:DrawableRes val icon: Int, @param:DrawableRes val art: In
     ;
 
     /** Readable as text on the page. */
-    val text @Composable get() = if (isSystemInDarkTheme()) pale else strong
+    val text @Composable get() = if (isDark()) pale else strong
 
     /** A light wash for backgrounds. */
-    val wash @Composable get() = bright.copy(alpha = if (isSystemInDarkTheme()) 0.24f else 0.13f)
+    val wash @Composable get() = bright.copy(alpha = if (isDark()) 0.24f else 0.13f)
 }
 
 val Ink = Color(0xFF14213D)
