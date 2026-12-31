@@ -34,7 +34,7 @@ private val HelpTopics = listOf(
     ),
     "My notes" to listOf(
         HelpTopic("Your own pages", "Photos of up to 20 pages, a PDF, Word or PowerPoint file, or typed notes become a lesson with cards and a quiz. Every item names its page, so you can check it. Save old .doc files as .docx first.", Kind.STREAK, R.drawable.art_pdf),
-        HelpTopic("Quick practice, no limit", "Your phone turns your own pages into cards and a quiz, as often as you like and without the internet. Every question is a sentence of your page with one word or year missing, or a meaning that the page gives. An AI lesson explains more, and its number is limited.", Kind.CARDS, R.drawable.art_quiz),
+        HelpTopic("Quick practice, no limit", "Your phone turns your own pages into cards and a quiz, as often as you like and without the internet. Every question is a sentence of your page with one word or year missing, or a meaning that the page gives. It is made without AI, so some questions can be too easy or a little off. An AI lesson asks better questions and explains more, and its number is limited.", Kind.CARDS, R.drawable.art_quiz),
         HelpTopic("Record a lecture", "Your phone writes down the words, and they become a lesson. Free recordings can have $FREE_LECTURE_MINUTES minutes, Pro ones $PRO_LECTURE_MINUTES. It needs Android 12 or newer and works best in English. Ask your teacher first.", Kind.QUIZ, R.drawable.art_lecture),
         HelpTopic("Folders", "Open a set, then Notes and \"Notes, cards and questions\". Press the three dots and choose \"Move to a folder\". My notes then shows your folders.", Kind.QUIZ, R.drawable.art_folder),
     ),

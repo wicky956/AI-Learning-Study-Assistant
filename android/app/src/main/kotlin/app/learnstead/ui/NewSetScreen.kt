@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +27,7 @@ import app.learnstead.core.FREE_LECTURE_MINUTES
 import app.learnstead.core.MAX_PAGES_PER_SET
 import app.learnstead.core.Material
 import app.learnstead.core.PRO_LECTURE_MINUTES
+import app.learnstead.core.Use
 import app.learnstead.data.PageReader
 import app.learnstead.data.PathTopic
 
@@ -145,7 +147,15 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         val chosen = parts[part.coerceAtMost(parts.lastIndex)].let { p -> pages.filter { it.pageNumber in p.firstPage..p.lastPage } }
         val source = if (now == AddWay.NOTES) "Typed notes" else form.sourceName
         val lecture = now == AddWay.LECTURE
-        val makeQuick = { quick = true; model.createQuickSet(title, source, chosen, topic?.id) }
+        var asked by rememberSaveable { mutableStateOf(false) }
+        if (asked) {
+            QuickNotice(
+                onUpgrade?.let { { asked = false; it(if (setsLeft == 0) UpgradeReason.SETS else UpgradeReason.MENU) } },
+                onStart = { asked = false; quick = true; model.createQuickSet(title, source, chosen, topic?.id) },
+                onDismiss = { asked = false },
+            )
+        }
+        val makeQuick = { asked = true }
         // Lectures are one of the parts that Pro sells, so they only become AI lessons.
         if (setsLeft > 0) {
             MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark) {
@@ -166,3 +176,18 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     form.error?.let { ErrorText(it) }
     if (!busy) TextButton({ way = null; model.resetNewSet() }) { Text("Use something else") }
 }
+
+/** Says before the start what practice without the AI can do and what it cannot. [onUpgrade] is null with Pro. */
+@Composable
+private fun QuickNotice(onUpgrade: (() -> Unit)?, onStart: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Made without AI") },
+    text = {
+        Text(
+            "Quick practice takes its questions straight from your pages, so some can be too easy or a little off.\n\n" +
+                "For more accurate questions and full explanations, " + if (onUpgrade == null) "make an AI lesson." else "get ${Use.SETS.pro} AI lessons a month with Pro.",
+        )
+    },
+    confirmButton = { TextButton(onStart) { Text("Start practice") } },
+    dismissButton = onUpgrade?.let { { TextButton(it) { Text("See Pro") } } },
+)
