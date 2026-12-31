@@ -163,7 +163,7 @@ private fun Running(recorder: Recorder, recording: Recording, minutes: Int) = Pa
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
         SecondButton(if (on) "Pause" else "Go on", modifier = Modifier.weight(1f)) { if (on) recorder.pause() else recorder.resume() }
-        MainButton("Finish", modifier = Modifier.weight(1f)) { recorder.stop() }
+        MainButton("Finish", modifier = Modifier.weight(1f), icon = R.drawable.ic_check) { recorder.stop() }
     }
     Hint("You can turn off the screen or use another app. The recording goes on.")
 }

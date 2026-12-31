@@ -160,7 +160,7 @@ fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Fo
             val any = state.sets.isNotEmpty()
             PracticeTile(R.drawable.art_cards, "Cards", any, state.dueCards.size, links.cards)
             PracticeTile(R.drawable.art_quiz, "Quizzes", any, 0, links.quizzes)
-            PracticeTile(R.drawable.art_notes, "Words", any, 0, links.words)
+            PracticeTile(R.drawable.art_language, "Words", any, 0, links.words)
             PracticeTile(R.drawable.art_tutor, "Tutor", true, 0, links.tutor)
             PracticeTile(R.drawable.art_library, "Books", true, 0, links.books)
         }
@@ -195,7 +195,7 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
                 if (now.button != null) {
                     Column(Modifier.weight(1f).widthIn(max = 260.dp)) {
-                        MainButton(now.button, shine = true, onClick = now.go)
+                        MainButton(now.button, shine = true, icon = signOf(now.button), onClick = now.go)
                         if (now.second != null) {
                             TextButton(now.other, Modifier.align(Alignment.CenterHorizontally)) { Text(now.second, color = ChalkWhite, fontWeight = FontWeight.SemiBold) }
                         }
@@ -207,6 +207,14 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
             }
         }
     }
+}
+
+private fun signOf(button: String) = when (button) {
+    "Open with Pro" -> R.drawable.ic_crown
+    "Add my pages" -> R.drawable.ic_add
+    "Make my topics" -> R.drawable.ic_spark
+    "Try again" -> R.drawable.ic_again
+    else -> R.drawable.ic_play
 }
 
 /** A chalk line that is drawn again and again while the AI works. */

@@ -1,9 +1,11 @@
 package app.learnstead.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -56,6 +58,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +78,9 @@ import app.learnstead.data.wordsOf
 import app.learnstead.sound.Sound
 
 /** The parts of a topic, in the order in which they are learned. */
-enum class TopicTab(val label: String) { LEARN("Learn"), WORDS("Words"), CARDS("Cards"), QUIZ("Quiz"), NOTES("Notes") }
+enum class TopicTab(val label: String, @param:DrawableRes val art: Int) {
+    LEARN("Learn", R.drawable.art_lesson), WORDS("Words", R.drawable.art_language), CARDS("Cards", R.drawable.art_cards), QUIZ("Quiz", R.drawable.art_quiz), NOTES("Notes", R.drawable.art_notes)
+}
 
 /** A page that does not scroll as a whole, so that its buttons are always in the same place. */
 @Composable
@@ -93,6 +98,8 @@ fun FixedPage(title: String, onBack: () -> Unit, trailing: @Composable () -> Uni
 }
 
 /** The tabs of a topic in one bar. The white mark slides to the open one. */
+private val TAB_HEIGHT = 52.dp
+
 @Composable
 private fun TopicTabs(open: TopicTab, onOpen: (TopicTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -100,13 +107,15 @@ private fun TopicTabs(open: TopicTab, onOpen: (TopicTab) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(13.dp)).padding(3.dp)) {
         val wide = maxWidth / TopicTab.entries.size
         val x by animateDpAsState(wide * open.ordinal, spring(0.72f, Spring.StiffnessMediumLow), label = "tab")
-        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.size(wide, 40.dp).background(colors.surfaceContainerLow, RoundedCornerShape(10.dp)))
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.size(wide, TAB_HEIGHT).background(colors.surfaceContainerLow, RoundedCornerShape(10.dp)))
         Row {
             TopicTab.entries.forEach { tab ->
                 val on = tab == open
                 val ink by animateColorAsState(if (on) colors.onSurface else colors.primary, label = "tab ink")
-                Box(Modifier.width(wide).height(40.dp).clip(RoundedCornerShape(10.dp)).selectable(on, role = Role.Tab) { sounds.play(Sound.TAP, 0); onOpen(tab) }, Alignment.Center) {
-                    Text(tab.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink, maxLines = 1)
+                val shown by animateFloatAsState(if (on) 1f else 0f, spring(0.6f, Spring.StiffnessMediumLow), label = "tab picture")
+                Column(Modifier.width(wide).height(TAB_HEIGHT).clip(RoundedCornerShape(10.dp)).selectable(on, role = Role.Tab) { sounds.play(Sound.TAP, 0); onOpen(tab) }, Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    Art(tab.art, 23.dp, Modifier.graphicsLayer { alpha = 0.78f + 0.22f * shown; val s = 0.92f + 0.13f * shown; scaleX = s; scaleY = s })
+                    Text(tab.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink, maxLines = 1)
                 }
             }
         }
@@ -207,7 +216,7 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     val step = steps.getOrNull(at)
     if (step == null) {
         Column(Modifier.weight(1f)) { Hint("These pages have no short lesson. Go on with the cards or the quiz.") }
-        MainButton("Next", onClick = onDone)
+        MainButton("Next", onClick = onDone, icon = R.drawable.ic_next)
         return
     }
     var easy by rememberSaveable(at) { mutableStateOf(false) }
@@ -231,8 +240,8 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
         }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        if (step.simpler != null) SecondButton(if (easy) "Back" else "Simpler", modifier = Modifier.weight(0.4f)) { easy = !easy }
-        MainButton(if (at == steps.lastIndex) "Now the words" else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f).spot(button)) {
+        if (step.simpler != null) SecondButton(if (easy) "Back" else "Simpler", modifier = Modifier.weight(0.4f), icon = if (easy) R.drawable.ic_back else R.drawable.ic_bulb) { easy = !easy }
+        MainButton(if (at == steps.lastIndex) "Now the words" else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f).spot(button), icon = if (adult || at == steps.lastIndex) R.drawable.ic_next else R.drawable.ic_check) {
             if (at == steps.lastIndex) onDone() else { button.center()?.let(stars::send); onStep(at + 1) }
         }
     }

@@ -198,7 +198,7 @@ private fun PathForm(
         Panel {
             PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "Each free subject has one list. You can still add and remove topics yourself.", Kind.TUTOR, R.drawable.art_lock)
         }
-        if (!state.isPro) MainButton("See Pro", onClick = onUpgrade)
+        if (!state.isPro) MainButton("See Pro", onClick = onUpgrade, icon = R.drawable.ic_crown)
         if (onCancel != null) SecondButton("Keep my topics", onClick = onCancel)
         return
     }
@@ -241,7 +241,7 @@ private fun ContentsPhoto(reading: Boolean, onPhotos: (List<Uri>) -> Unit) {
         PageStrip(photos, !reading)
         MainButton(if (reading) "Reading the pages" else "Read ${count(photos.pages.size, "page")}", !reading) { onPhotos(photos.pages) }
     } else {
-        SecondButton("Take photos of the contents page", !reading, onClick = photos.take)
+        SecondButton("Take photos of the contents page", !reading, onClick = photos.take, icon = R.drawable.ic_camera)
     }
     if (!photos.full) TextButton(photos.choose, enabled = !reading) { Text("Choose photos") }
 }
@@ -271,14 +271,14 @@ private fun PathList(
     if (!state.subject.topicsMatched) {
         Panel {
             PanelHead("Do these topics match your book?", "The AI listed what such a course usually covers. Your own course can differ.", Kind.TUTOR, R.drawable.art_library)
-            if (state.isPro) MainButton("Match them with my book") { onForm(PathForm.MATCH) } else SecondButton("Match them with my book (Pro)", onClick = onUpgrade)
+            if (state.isPro) MainButton("Match them with my book") { onForm(PathForm.MATCH) } else SecondButton("Match them with my book (Pro)", onClick = onUpgrade, icon = R.drawable.ic_crown)
             TextButton({ session.edit { confirmTopics() } }) { Text("Yes, they match") }
         }
     }
     if (state.isPro && fresh && !state.subject.startTestDone && state.startTestsLeft > 0) {
         Panel {
             PanelHead("What do you know already?", "8 quick questions. Topics you find hard then come first.", Kind.QUIZ, R.drawable.art_target)
-            MainButton("Take the start test", shine = true, onClick = onTest)
+            MainButton("Take the start test", shine = true, onClick = onTest, icon = R.drawable.ic_play)
             TextButton({ session.skipTest() }) { Text("Skip it") }
         }
     }
@@ -286,7 +286,7 @@ private fun PathList(
     when {
         begun != null -> Panel {
             PanelHead(begun.set.title, "Read the lesson and finish its quiz. Then this topic is done.", Kind.TUTOR, R.drawable.art_notes)
-            MainButton("Continue this topic", shine = true) { onOpen(OpenLesson(begun.set.id)) }
+            MainButton("Continue this topic", shine = true, icon = R.drawable.ic_play) { onOpen(OpenLesson(begun.set.id)) }
         }
         next == null -> Unit
         state.canStartTopic -> Panel {
@@ -297,16 +297,16 @@ private fun PathList(
             )
             if (next.known == false) Hint("The start test showed that this one needs work.")
             if (!state.isPro) Hint("The first topic of a subject is free. It uses one of your ${Use.SETS.free} free sets.")
-            MainButton("Start this topic", shine = true) { onStart(next) }
+            MainButton("Start this topic", shine = true, icon = R.drawable.ic_play) { onStart(next) }
         }
         state.isPro -> Panel { PanelHead("All ${Use.TOPICS.pro} topics of this month started", "New ones come on the 1st. You can still study the ones you have.", Kind.CARDS, R.drawable.art_lock) }
         !fresh || state.freeTopicUsed -> Panel {
             PanelHead("Keep going with Pro", "${pathProgress(state)} Pro opens ${Use.TOPICS.pro} topics a month.", Kind.CARDS, R.drawable.art_crown)
-            MainButton("See Pro", shine = true, onClick = onUpgrade)
+            MainButton("See Pro", shine = true, onClick = onUpgrade, icon = R.drawable.ic_crown)
         }
         else -> Panel {
             PanelHead("Your free sets are used", "The first topic needs one free set. You get new ones on the 1st.", Kind.CARDS, R.drawable.art_lock)
-            SecondButton("See Pro", onClick = onUpgrade)
+            SecondButton("See Pro", onClick = onUpgrade, icon = R.drawable.ic_crown)
         }
     }
 
@@ -329,14 +329,14 @@ private fun PathList(
     if (editing) {
         if (state.path.size < StudyPath.MAX_TOPICS) {
             OutlinedTextField(added, { added = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("New topic") }, singleLine = true)
-            SecondButton("Add topic", added.isNotBlank()) {
+            SecondButton("Add topic", added.isNotBlank(), icon = R.drawable.ic_add) {
                 val title = added.trim()
                 session.edit { addPathTopic(title) }
                 added = ""
             }
         }
         TextButton({ if (state.isPro) onForm(PathForm.NEW) else onUpgrade() }) { Text(if (state.isPro) "Make a new list" else "Make a new list (Pro)") }
-        MainButton("Done") { editing = false }
+        MainButton("Done", icon = R.drawable.ic_check) { editing = false }
     } else {
         SecondButton("Change topics") { editing = true }
     }
@@ -399,7 +399,7 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
     if (now.error != null) {
         PaceSays("That didn't work.", Mood.SORRY)
         ErrorText(now.error.orEmpty())
-        MainButton("Try again") { session.tryAgain() }
+        MainButton("Try again", icon = R.drawable.ic_again) { session.tryAgain() }
         SecondButton("Back", onClick = onBack)
         return@SubPage
     }
@@ -420,7 +420,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
         }
         now.error != null -> {
             ErrorText(now.error.orEmpty())
-            MainButton("Try again") { session.makeTest() }
+            MainButton("Try again", icon = R.drawable.ic_again) { session.makeTest() }
             SecondButton("Go on without the test") { session.skipTest(); session.closeTest(); onBack() }
         }
         now.testFinished -> {
@@ -432,7 +432,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
                 percent = right * 100 / now.test.size, points = 0, celebrate = false,
             )
             now.newSkill?.let { Panel { PanelHead("Your skill is now ${it.label}", "The lessons are written for it.", Kind.CARDS, R.drawable.art_medal) } }
-            MainButton("To my class") { session.closeTest(); onBack() }
+            MainButton("To my class", icon = R.drawable.ic_home) { session.closeTest(); onBack() }
         }
         question != null -> {
             RunBar(now.answers.size.toFloat() / now.test.size, Kind.QUIZ.bright)

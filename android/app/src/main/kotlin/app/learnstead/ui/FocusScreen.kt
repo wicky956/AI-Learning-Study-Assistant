@@ -70,13 +70,13 @@ fun FocusScreen(timer: FocusTimer, focus: Focus, minutesToday: Int, onStop: () -
                 }
             }
             AmbienceRow(ambience) { ambience = it }
-            MainButton("Start", shine = true) { timer.start(minutes) }
+            MainButton("Start", shine = true, icon = R.drawable.ic_play) { timer.start(minutes) }
             if (minutesToday > 0) Hint("Today: ${count(minutesToday, "minute")} with the timer.")
         }
         Phase.FOCUS, Phase.BREAK -> {
             Running(timer, focus)
             AmbienceRow(ambience) { ambience = it }
-            if (focus.endsAt == null) MainButton("Go on") { timer.resume() } else SecondButton("Pause") { timer.pause() }
+            if (focus.endsAt == null) MainButton("Go on", icon = R.drawable.ic_play) { timer.resume() } else SecondButton("Pause", icon = R.drawable.ic_pause) { timer.pause() }
             SecondButton(if (focus.phase == Phase.BREAK) "Skip the break" else "End now") { if (focus.phase == Phase.BREAK) timer.close() else onStop() }
             Hint("The timer also runs while you use another app. The background sound stops then.")
         }

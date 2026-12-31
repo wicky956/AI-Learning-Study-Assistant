@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.learnstead.R
 import app.learnstead.core.FREE_SUBJECTS
 
 @Composable
@@ -34,7 +35,7 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onAdd: () -> Unit, 
         }
 
         val full = !state.isPro && subjects.size >= FREE_SUBJECTS
-        if (newSubjects(state).isNotEmpty()) MainButton("Add a subject") { if (full) onUpgrade(UpgradeReason.SUBJECT) else onAdd() }
+        if (newSubjects(state).isNotEmpty()) MainButton("Add a subject", icon = R.drawable.ic_add) { if (full) onUpgrade(UpgradeReason.SUBJECT) else onAdd() }
         if (!state.isPro) Hint(if (full) "Your $FREE_SUBJECTS free subjects stay the same. Pro opens all ${SUBJECTS.size}." else "The free version has $FREE_SUBJECTS subjects. Choose well, because you can't swap them later.")
 
         subjects.firstOrNull { it.id == delete }?.let { subject ->

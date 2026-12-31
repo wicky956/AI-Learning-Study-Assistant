@@ -236,7 +236,7 @@ fun TutorScreen(
         }
 
         if (state.sets.isEmpty()) {
-            MainButton("Add my own pages", modifier = Modifier.padding(bottom = 12.dp), onClick = onAdd)
+            MainButton("Add my own pages", modifier = Modifier.padding(bottom = 12.dp), onClick = onAdd, icon = R.drawable.ic_add)
             return@Column
         }
         if (state.repliesLeft == 0) {
@@ -247,7 +247,7 @@ fun TutorScreen(
                         session.earnReplies { ads.showRewarded(activity) }
                     }
                 }
-                MainButton("See Pro") { onUpgrade(UpgradeReason.REPLIES) }
+                MainButton("See Pro", icon = R.drawable.ic_crown) { onUpgrade(UpgradeReason.REPLIES) }
             }
             return@Column
         }
@@ -308,7 +308,7 @@ private fun MistakePanel(
 ) = Panel(Modifier.padding(bottom = 8.dp)) {
     if (explained) {
         PanelHead("Got it now?", "A right answer takes a question off your list.", Kind.TUTOR, R.drawable.art_target)
-        MainButton("Try these questions again", onClick = onRetry)
+        MainButton("Try these questions again", onClick = onRetry, icon = R.drawable.ic_again)
     } else {
         PanelHead(topic.title, "You missed ${count(topic.questions.size, "question")} here.", Kind.QUIZ, R.drawable.art_target)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -316,10 +316,10 @@ private fun MistakePanel(
             if (topic.questions.size > 2) Hint("and ${topic.questions.size - 2} more")
         }
         if (canExplain) {
-            MainButton("Explain my mistakes", onClick = onExplain)
-            SecondButton("Try these questions again", onClick = onRetry)
+            MainButton("Explain my mistakes", onClick = onExplain, icon = R.drawable.ic_bulb)
+            SecondButton("Try these questions again", onClick = onRetry, icon = R.drawable.ic_again)
         } else {
-            MainButton("Try these questions again", onClick = onRetry)
+            MainButton("Try these questions again", onClick = onRetry, icon = R.drawable.ic_again)
         }
     }
     if (onExtra != null) TextButton(onExtra) { Text(if (isPro) "Write me an extra lesson on this" else "Extra lesson on this (Pro)") }

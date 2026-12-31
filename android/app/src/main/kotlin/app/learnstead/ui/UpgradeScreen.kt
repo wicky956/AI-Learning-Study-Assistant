@@ -66,7 +66,7 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, onBack: () -> Unit) = Sub
             Offers.Loading -> CircularProgressIndicator()
             Offers.Unavailable -> {
                 Hint("The plans can't be loaded from Google Play right now.")
-                SecondButton("Try again") { store.refresh() }
+                SecondButton("Try again", icon = R.drawable.ic_again) { store.refresh() }
             }
             is Offers.Ready -> o.offers.forEach { offer ->
                 Panel {

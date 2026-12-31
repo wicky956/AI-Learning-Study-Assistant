@@ -113,7 +113,7 @@ fun LevelSteps(level: Int, isNew: Boolean) = Row(Modifier.fillMaxWidth(), Arrang
 fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: String, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onAgain: (() -> Unit)?) {
     if (session == null || session.answered == 0) {
         Column(Modifier.weight(1f)) { Board(Modifier.fillMaxWidth()) { Chalk("There are no questions here.", 25f, Modifier.padding(20.dp), wait = 60) } }
-        MainButton("Back to my class", onClick = onHome)
+        MainButton("Back to my class", onClick = onHome, icon = R.drawable.ic_home)
         return
     }
     val percent = session.correct * 100 / session.answered
@@ -154,7 +154,7 @@ fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: Strin
         }
     }
     val missed = session.correct < session.answered && state.mistakes.isNotEmpty()
-    MainButton("Back to my class", onClick = onHome)
+    MainButton("Back to my class", onClick = onHome, icon = R.drawable.ic_home)
     Row(Modifier.fillMaxWidth(), Arrangement.Center) {
         if (missed) TextButton(onMistakes) { Text("Explain my mistakes") } else if (onAgain != null) TextButton(onAgain) { Text("Another quiz") }
         TextButton(onProfile) { Text("See my profile") }

@@ -210,7 +210,7 @@ fun PodcastScreen(state: StudyState, full: FullSet, now: ToolState, tool: Tool, 
                     Panel {
                         PanelHead("Listen to ${full.set.title}", "Two voices talk about your own pages for a few minutes.", Kind.STREAK, R.drawable.art_podcast)
                         now.error?.let { ErrorText(it) }
-                        MainButton("Make a podcast", shine = true) { model.makePodcast(full.set.id) }
+                        MainButton("Make a podcast", shine = true, icon = R.drawable.ic_spark) { model.makePodcast(full.set.id) }
                         Hint(if (state.isPro) "${count(state.podcastsLeft, "podcast")} left this month" else "The free version includes one podcast.")
                     }
                 }

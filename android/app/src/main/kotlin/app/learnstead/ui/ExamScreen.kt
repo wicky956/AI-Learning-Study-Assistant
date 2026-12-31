@@ -143,7 +143,7 @@ fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, on
                 Hint("Up to 40 new questions from all your ${state.subject.name} material, with a timer and no hints. You can pause and come back.")
             }
             current.error?.let { ErrorText(it) }
-            MainButton("Make practice exam", shine = true) { session.create() }
+            MainButton("Make practice exam", shine = true, icon = R.drawable.ic_spark) { session.create() }
         }
         exam == null -> Unit // It was just saved and shows up in a moment.
         exam.exam.finishedAt == null -> RunningExam(exam, index.coerceIn(exam.questions.indices), { index = it }, submit, { submit = it }, session, onBack)
@@ -169,7 +169,7 @@ private fun Clock(secondsLeft: Int) = Row(
 private fun ExamButtons(index: Int, count: Int, onGo: (Int) -> Unit, onSubmit: () -> Unit) =
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
         SecondButton("Back", index > 0, Modifier.weight(1f)) { onGo(index - 1) }
-        if (index < count - 1) MainButton("Next", modifier = Modifier.weight(2f)) { onGo(index + 1) } else MainButton("Finish exam", modifier = Modifier.weight(2f), onClick = onSubmit)
+        if (index < count - 1) MainButton("Next", modifier = Modifier.weight(2f), icon = R.drawable.ic_next) { onGo(index + 1) } else MainButton("Finish exam", modifier = Modifier.weight(2f), onClick = onSubmit, icon = R.drawable.ic_check)
     }
 
 @Composable
@@ -242,7 +242,7 @@ private fun ExamResultView(
         celebrate = percent >= CELEBRATE_FROM,
     )
     OutcomeNews(outcome, onRecord)
-    if (onMistakes != null) MainButton("Explain my mistakes", onClick = onMistakes)
+    if (onMistakes != null) MainButton("Explain my mistakes", onClick = onMistakes, icon = R.drawable.ic_bulb)
     val byTopic = questions.groupBy { it.setId }.mapNotNull { (id, list) -> sets.firstOrNull { it.set.id == id }?.let { it.set.title to list } }
     if (byTopic.size > 1) {
         Panel {

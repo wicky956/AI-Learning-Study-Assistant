@@ -178,7 +178,7 @@ fun SetScreen(full: FullSet, model: StudyViewModel, onCards: () -> Unit, onQuiz:
             }
         }
         2 -> {
-            if (full.usableQuestions.isEmpty()) Hint("This set has no questions.") else MainButton("Start quiz", shine = true, onClick = onQuiz)
+            if (full.usableQuestions.isEmpty()) Hint("This set has no questions.") else MainButton("Start quiz", shine = true, onClick = onQuiz, icon = R.drawable.ic_play)
             full.usableQuestions.sortedBy { it.position }.forEach { question ->
                 key(question.id) {
                     Panel {
