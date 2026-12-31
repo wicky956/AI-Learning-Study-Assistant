@@ -117,7 +117,7 @@ fun OutcomeNews(outcome: Outcome, onRecord: () -> Unit) {
                     Hint("You earned it with your answers in this subject.")
                 }
             }
-            SecondButton("See and share", onClick = onRecord)
+            SecondButton("See and share", onClick = onRecord, icon = R.drawable.ic_share)
         }
     }
     outcome.newSkill?.let {
@@ -224,7 +224,7 @@ private fun Share(record: SubjectRecord, rating: SubjectRating) = Panel {
             Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(picture.width.toFloat() / picture.height).clip(RoundedCornerShape(18.dp)),
         )
     }
-    MainButton("Share") {
+    MainButton("Share", icon = R.drawable.ic_share) {
         scope.launch { failed = !sharePicture(context, picture.asAndroidBitmap(), "My rating in ${record.subject.name} on Learnstead: ${rating.label}") }
     }
     if (failed) ErrorText("The picture could not be shared. Try again.")

@@ -1,17 +1,18 @@
 package app.learnstead.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,30 +27,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,7 +160,7 @@ fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Fo
             val any = state.sets.isNotEmpty()
             PracticeTile(R.drawable.art_cards, "Cards", any, state.dueCards.size, links.cards)
             PracticeTile(R.drawable.art_quiz, "Quizzes", any, 0, links.quizzes)
-            PracticeTile(R.drawable.art_notes, "Words", any, 0, links.words)
+            PracticeTile(R.drawable.art_language, "Words", any, 0, links.words)
             PracticeTile(R.drawable.art_tutor, "Tutor", true, 0, links.tutor)
             PracticeTile(R.drawable.art_library, "Books", true, 0, links.books)
         }
@@ -183,7 +187,7 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
     val look = LocalLook.current
     // The words are wiped away only when something else is written there.
     Wiped(now.title to now.line) { (title, line) ->
-        Column(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 158.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 138.dp)) {
             Chalk(title, 28f, wait = 120, lines = 2)
             Chalk(line, 21f, Modifier.padding(top = 2.dp), ChalkYellow, wait = 120 + writingTime(title), lines = 3)
             Spacer(Modifier.height(14.dp))
@@ -191,7 +195,7 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
                 if (now.button != null) {
                     Column(Modifier.weight(1f).widthIn(max = 260.dp)) {
-                        MainButton(now.button, shine = true, onClick = now.go)
+                        MainButton(now.button, shine = true, icon = signOf(now.button), onClick = now.go)
                         if (now.second != null) {
                             TextButton(now.other, Modifier.align(Alignment.CenterHorizontally)) { Text(now.second, color = ChalkWhite, fontWeight = FontWeight.SemiBold) }
                         }
@@ -199,10 +203,18 @@ private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidt
                 } else {
                     Box(Modifier.weight(1f).height(56.dp), Alignment.CenterStart) { if (busy) ChalkWaiting() }
                 }
-                if (look.showsPace) Pace(now.mood, 92.dp, Modifier.semantics { contentDescription = "Pace" })
+                if (look.showsPace) Pace(now.mood, 84.dp, Modifier.semantics { contentDescription = "Pace" })
             }
         }
     }
+}
+
+private fun signOf(button: String) = when (button) {
+    "Open with Pro" -> R.drawable.ic_crown
+    "Add my pages" -> R.drawable.ic_add
+    "Make my topics" -> R.drawable.ic_spark
+    "Try again" -> R.drawable.ic_again
+    else -> R.drawable.ic_play
 }
 
 /** A chalk line that is drawn again and again while the AI works. */
@@ -273,36 +285,83 @@ private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
         state.ownSets.reversed().map { set -> Tile(set.set.title, set.set.title, if (set.set.covered) TileLook.DONE else TileLook.OPEN) { links.open(set) } }
     }
     val waiting = path.work == PathWork.TOPICS
-    GroupHead(
-        "Topics",
-        when {
-            state.path.isNotEmpty() -> "${state.topicsDone} of ${state.path.size} done"
-            waiting -> "Coming soon"
-            tiles.isNotEmpty() -> "From my own pages"
-            else -> "None yet"
-        },
-        if (state.path.isEmpty()) null else links.topics,
-    )
-    if (tiles.isEmpty()) return EmptyTiles(waiting)
-    val pages = tiles.chunked(TILES)
-    val here = tiles.indexOfFirst { it.look == TileLook.NOW }.coerceAtLeast(0) / TILES
-    var at by rememberSaveable(state.subject.id, pages.size) { mutableIntStateOf(here) }
-    AnimatedContent(at.coerceAtMost(pages.lastIndex), transitionSpec = { (slideInHorizontally(arrival()) { if (targetState > initialState) it / 3 else -it / 3 } + fadeIn()) togetherWith fadeOut(tween(120)) }, label = "topics") { page ->
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            pages[page].chunked(COLUMNS).forEachIndexed { r, row ->
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                    row.forEachIndexed { c, tile -> TopicTile(tile, Modifier.weight(1f).pop(60 + (r * COLUMNS + c) * 35)) }
-                    repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+    val status = when {
+        state.path.isNotEmpty() -> "${state.topicsDone} of ${state.path.size} done"
+        waiting -> "Coming soon"
+        tiles.isNotEmpty() -> "From my own pages"
+        else -> "None yet"
+    }
+    if (tiles.isEmpty()) {
+        GroupHead("Topics", status)
+        return EmptyTiles(waiting)
+    }
+    var open by rememberSaveable(state.subject.id) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val sounds = LocalSounds.current
+    val turned by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "arrow")
+    Column(Modifier.fillMaxWidth().rise().card(18.dp).clip(RoundedCornerShape(18.dp))) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close the list" else "Show all topics", role = Role.Button) { sounds.play(Sound.TAP, 0); open = !open }
+                .semantics { stateDescription = if (open) "Open" else "Closed" }.padding(horizontal = 16.dp, vertical = 13.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Topics", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                if (state.path.isNotEmpty()) {
+                    val part by animateFloatAsState(state.topicsDone.toFloat() / state.path.size, tween(700), label = "done")
+                    Box(Modifier.fillMaxWidth().height(6.dp).background(colors.outlineVariant, CircleShape)) {
+                        if (part > 0f) Box(Modifier.fillMaxWidth(part).height(6.dp).background(CardLevel.MASTERED.bright, CircleShape))
+                    }
+                }
+            }
+            androidx.compose.foundation.Canvas(Modifier.size(13.dp, 8.dp).graphicsLayer { rotationZ = turned }) {
+                val thick = 2.2.dp.toPx()
+                drawLine(colors.primary, Offset(thick / 2, thick / 2), Offset(center.x, size.height - thick / 2), thick, StrokeCap.Round)
+                drawLine(colors.primary, Offset(size.width - thick / 2, thick / 2), Offset(center.x, size.height - thick / 2), thick, StrokeCap.Round)
+            }
+        }
+        AnimatedVisibility(open, enter = expandVertically(tween(280)) + fadeIn(tween(280)), exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
+            Column {
+                tiles.forEachIndexed { i, tile -> TopicLine(i + 1, tile) }
+                if (state.path.isNotEmpty()) {
+                    TextButton(links.topics, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)) { Text("Change my topics") }
                 }
             }
         }
     }
-    if (pages.size > 1) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            TextButton({ at-- }, enabled = at > 0) { Text("Topics before") }
-            Hint("${at + 1} of ${pages.size}")
-            TextButton({ at++ }, enabled = at < pages.lastIndex) { Text("More topics") }
+}
+
+/** One topic in the open list. */
+@Composable
+private fun TopicLine(number: Int, tile: Tile) {
+    val colors = MaterialTheme.colorScheme
+    val sounds = LocalSounds.current
+    val now = tile.look == TileLook.NOW
+    val locked = tile.look == TileLook.LOCKED
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(colors.outlineVariant.copy(alpha = 0.7f)))
+    Row(
+        Modifier.fillMaxWidth().background(if (now) colors.vivid.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(role = Role.Button) { sounds.play(Sound.POP, 0); tile.onClick() }
+            .semantics(mergeDescendants = true) {
+                contentDescription = tile.title
+                stateDescription = when (tile.look) { TileLook.DONE -> "Done"; TileLook.NOW -> "Next"; TileLook.OPEN -> "Open"; TileLook.LOCKED -> "Locked" }
+            }.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 7.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        val done = tile.look == TileLook.DONE
+        Box(Modifier.size(24.dp).background(if (done) CardLevel.MASTERED.bright.darker(0.35f) else if (now) colors.vivid else colors.outlineVariant.copy(alpha = 0.6f), CircleShape), Alignment.Center) {
+            if (done) Mark(true, Color.White, Modifier.size(17.dp))
+            else Text("$number", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (now) colors.onTertiary else colors.onSurfaceVariant)
         }
+        Text(
+            tile.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = if (now) FontWeight.Bold else FontWeight.Medium,
+            color = if (locked) colors.onSurfaceVariant else colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        if (locked) Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(14.dp), tint = colors.outline)
+        else if (now) Text("Next", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.primary)
     }
 }
 
@@ -329,43 +388,6 @@ private fun EmptyTiles(waiting: Boolean) {
 }
 
 @Composable
-private fun TopicTile(tile: Tile, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val done = tile.look == TileLook.DONE
-    val now = tile.look == TileLook.NOW
-    val face by animateColorAsState(if (now) colors.vivid else if (done) colors.primaryContainer else colors.surfaceContainerLow, tween(500), label = "tile")
-    val edge by animateColorAsState(if (now) colors.vivid.darker() else if (done) CardLevel.MASTERED.bright else colors.outlineVariant.darker(0.06f), tween(500), label = "edge")
-    val glow = if (now) rememberInfiniteTransition(label = "now").animateFloat(0f, 1f, infiniteRepeatable(tween(1_800)), label = "now") else null
-    Box(modifier) {
-        Push(
-            tile.onClick,
-            Modifier.fillMaxWidth().drawBehind {
-                // A ring goes out from the topic that comes next.
-                glow?.let {
-                    val out = 7.dp.toPx() * it.value
-                    drawRoundRect(colors.vivid, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), CornerRadius(12.dp.toPx() + out), alpha = 0.45f * (1 - it.value))
-                }
-            }.semantics {
-                contentDescription = tile.title
-                stateDescription = when (tile.look) { TileLook.DONE -> "Done"; TileLook.NOW -> "Next"; TileLook.OPEN -> "Open"; TileLook.LOCKED -> "Locked" }
-            },
-            face, edge, if (now) colors.onTertiary else colors.onSurface, radius = 12.dp, lip = 3.dp, line = if (now) null else if (done) CardLevel.MASTERED.bright else colors.outlineVariant, sound = Sound.POP,
-        ) {
-            Box(Modifier.heightIn(min = 42.dp).padding(horizontal = 5.dp, vertical = 4.dp), Alignment.Center) {
-                Text(
-                    tile.name, Modifier.graphicsLayer { alpha = if (tile.look == TileLook.LOCKED) 0.62f else 1f }, style = MaterialTheme.typography.labelLarge, fontSize = 12.5.sp, lineHeight = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (done) {
-            Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-6).dp).pop(200).size(18.dp).background(CardLevel.MASTERED.bright.darker(0.35f), CircleShape), Alignment.Center) { Mark(true, Color.White, Modifier.size(15.dp), wait = 350) }
-        }
-        if (tile.look == TileLook.LOCKED) Icon(painterResource(R.drawable.ic_lock), null, Modifier.align(Alignment.TopEnd).padding(5.dp).size(10.dp), tint = colors.outline)
-    }
-}
-
-@Composable
 private fun RowScope.PracticeTile(art: Int, name: String, enabled: Boolean, badge: Int, onClick: () -> Unit) = Box(Modifier.weight(1f)) {
     val colors = MaterialTheme.colorScheme
     Push(
@@ -373,7 +395,7 @@ private fun RowScope.PracticeTile(art: Int, name: String, enabled: Boolean, badg
     ) {
         Column(Modifier.heightIn(min = 62.dp).padding(vertical = 8.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }, Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Art(art, 26.dp)
-            Text(name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, maxLines = 1)
+            Text(name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
     if (badge > 0) {

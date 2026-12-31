@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,10 +55,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -170,7 +173,7 @@ private fun Sentence(subjects: List<String>, knownAge: Int?, style: TeachStyle, 
             Board(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().heightIn(min = if (outside) 262.dp else 224.dp).padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.spacedBy(10.dp)) {
                     blanks.take(at + 1).forEachIndexed { i, blank ->
-                        SentenceLine(if (blank == Blank.STAGE && outside) "I am" else blank.start, written(blank), i == at) { if (!busy && i < at) at = i }
+                        SentenceLine(if (blank == Blank.STAGE && outside) "I am" else blank.start, written(blank), if (blank == Blank.SUBJECT) SUBJECTS.maxBy { it.length } else null, i == at) { if (!busy && i < at) at = i }
                     }
                 }
             }
@@ -223,24 +226,38 @@ private fun Sentence(subjects: List<String>, knownAge: Int?, style: TeachStyle, 
 
 /** One line of the sentence. The answer is written over a chalk line, and an open one has a blinking cursor. */
 @Composable
-private fun SentenceLine(start: String, answer: String?, open: Boolean, onChange: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clickable(!open, onClickLabel = "Change it", role = Role.Button, onClick = onChange), Arrangement.spacedBy(10.dp), Alignment.Bottom,
-) {
-    Chalk(start, 29f, wait = 80)
-    val blink = if (open && answer == null) rememberInfiniteTransition(label = "cursor").animateFloat(
-        1f, 0f, infiniteRepeatable(keyframes { durationMillis = 1_000; 1f at 0; 1f at 500; 0f at 501; 0f at 1_000 }, RepeatMode.Restart), label = "cursor",
-    ) else null
-    val filled by animateFloatAsState(if (answer != null) 1f else 0f, tween(420, easing = LinearEasing), label = "line")
-    Box(
-        Modifier.weight(1f).heightIn(min = 38.dp).drawBehind {
-            val y = size.height - 1.5.dp.toPx()
-            val thick = 2.5.dp.toPx()
-            if (filled < 1f) drawLine(ChalkYellow, Offset(size.width * filled, y), Offset(size.width, y), thick, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 7.dp.toPx())))
-            if (filled > 0f) drawLine(ChalkYellow, Offset(0f, y), Offset(size.width * filled, y), thick, StrokeCap.Round)
-            blink?.let { drawLine(ChalkYellow, Offset(6.dp.toPx(), size.height * 0.18f), Offset(6.dp.toPx(), size.height * 0.82f), 3.dp.toPx(), StrokeCap.Round, alpha = it.value) }
-        }.padding(start = 6.dp, bottom = 5.dp),
-        Alignment.BottomStart,
-    ) { if (answer != null) Chalk(answer, 28f, color = ChalkYellow, wait = 40, lines = 1) }
+private fun SentenceLine(start: String, answer: String?, longest: String?, open: Boolean, onChange: () -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // The line is written small enough for the longest answer, so that no answer is cut off.
+    val part = longest?.let {
+        val pen = rememberTextMeasurer()
+        val room = constraints.maxWidth - with(LocalDensity.current) { 24.dp.toPx() }
+        // Large letters of the phone do not grow evenly, so each size is tried.
+        val sizes = (20 downTo 9).map { part -> part / 20f }
+        val styles = sizes.map { part -> chalkStyle(29f * part) to chalkStyle(28f * part) }
+        val fits = styles.indexOfFirst { (first, second) -> pen.measure(start, first, softWrap = false, maxLines = 1).size.width + pen.measure(it, second, softWrap = false, maxLines = 1).size.width <= room }
+        sizes[if (fits < 0) sizes.lastIndex else fits]
+    } ?: 1f
+    Row(
+        Modifier.fillMaxWidth().clickable(!open, onClickLabel = "Change it", role = Role.Button, onClick = onChange), Arrangement.spacedBy(10.dp), Alignment.Bottom,
+    ) {
+        Chalk(start, 29f * part, wait = 80, lines = 1)
+        val blink = if (open && answer == null) rememberInfiniteTransition(label = "cursor").animateFloat(
+            1f, 0f, infiniteRepeatable(keyframes { durationMillis = 1_000; 1f at 0; 1f at 500; 0f at 501; 0f at 1_000 }, RepeatMode.Restart), label = "cursor",
+        ) else null
+        val filled by animateFloatAsState(if (answer != null) 1f else 0f, tween(420, easing = LinearEasing), label = "line")
+        Box(
+            Modifier.weight(1f).heightIn(min = 38.dp).drawBehind {
+                val y = size.height - 1.5.dp.toPx()
+                val thick = 2.5.dp.toPx()
+                if (filled < 1f) drawLine(ChalkYellow, Offset(size.width * filled, y), Offset(size.width, y), thick, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 7.dp.toPx())))
+                if (filled > 0f) drawLine(ChalkYellow, Offset(0f, y), Offset(size.width * filled, y), thick, StrokeCap.Round)
+                blink?.let { drawLine(ChalkYellow, Offset(6.dp.toPx(), size.height * 0.18f), Offset(6.dp.toPx(), size.height * 0.82f), 3.dp.toPx(), StrokeCap.Round, alpha = it.value) }
+            }.padding(start = 6.dp, bottom = 5.dp),
+            Alignment.BottomStart,
+        ) {
+            if (answer != null) Chalk(answer, 28f * part, color = ChalkYellow, wait = 40, lines = 1)
+        }
+    }
 }
 
 /** Two short answers in a row. */

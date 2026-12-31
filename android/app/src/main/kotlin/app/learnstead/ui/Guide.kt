@@ -15,10 +15,10 @@ private class HelpTopic(val title: String, val text: String, val kind: Kind, @pa
 
 private val HelpTopics = listOf(
     "Your class" to listOf(
-        HelpTopic("The board", "The first page always shows one thing to do next. Below it are all topics of your subject. A green tile is done, and the yellow one comes next.", Kind.TUTOR, R.drawable.art_target),
+        HelpTopic("The board", "The first page always shows one thing to do next. Press Topics below it to open the list of all topics. A green tick means done, and the yellow one comes next.", Kind.TUTOR, R.drawable.art_target),
         HelpTopic("One topic", "Every topic has five parts on one page: Learn, Words, Cards, Quiz and Notes. You can open them in any order. Tap a drawing to see it drawn again, and \"Simpler\" for easier words.", Kind.TUTOR, R.drawable.art_lesson),
         HelpTopic("Topics and lessons", "The AI plans the topics for your class, or for your reason to learn. It writes a lesson when you start a topic, and a second check goes over every fact and drawing. It can still be wrong, so report anything that looks wrong.", Kind.TUTOR, R.drawable.art_spark),
-        HelpTopic("Match my book", "Press \"done\" next to Topics, or open Notes in a topic. A photo of your book's contents page makes the list follow your own course.", Kind.QUIZ, R.drawable.art_library),
+        HelpTopic("Match my book", "With Pro, open Topics and press \"Change my topics\", or open Notes in a topic. A photo of your book's contents page makes the list follow your own course.", Kind.QUIZ, R.drawable.art_library),
         HelpTopic("How Pace teaches", "Your class decides what is taught, and your age group decides how. There are three styles: School, Student and Adult. You can change everything under Me.", Kind.CARDS, R.drawable.art_person),
         HelpTopic("Cards", "Say the answer first, then turn the card. Forgot, Hard or Easy decides when it comes back. You can also swipe: right for Easy, left for Forgot.", Kind.CARDS),
         HelpTopic("Quizzes", "Up to 10 questions with an explanation for each. The ones you missed come back in the next quiz. \"See the board\" shows the drawing again.", Kind.QUIZ),

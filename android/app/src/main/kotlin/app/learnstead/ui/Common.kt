@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,8 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.learnstead.R
@@ -117,20 +121,28 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(
 @Composable
 fun ErrorText(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 
+/** The words of a button, with a small sign in front that shows what it does. */
+@Composable
+private fun ButtonText(text: String, @DrawableRes icon: Int?, space: Dp, style: TextStyle, weight: FontWeight) =
+    Row(Modifier.padding(horizontal = 14.dp, vertical = space), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(18.dp))
+        Text(text, Modifier.weight(1f, fill = false), style = style, fontWeight = weight, textAlign = TextAlign.Center)
+    }
+
 /** The one thing to do next on a page. */
 @Composable
-fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, modifier: Modifier = Modifier, sound: Sound? = Sound.TAP, onClick: () -> Unit) {
+fun MainButton(text: String, enabled: Boolean = true, shine: Boolean = false, modifier: Modifier = Modifier, sound: Sound? = Sound.TAP, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Push(onClick, modifier.fillMaxWidth(), colors.vivid, content = colors.onTertiary, enabled = enabled, face = Modifier.shine(shine && enabled), sound = sound) {
-        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 15.dp), style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        ButtonText(text, icon, 12.5.dp, MaterialTheme.typography.titleMedium, FontWeight.Bold)
     }
 }
 
 @Composable
-fun SecondButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun SecondButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Push(onClick, modifier.fillMaxWidth(), colors.surfaceContainerLow, colors.outlineVariant.darker(0.06f), colors.primary, enabled, line = colors.outlineVariant) {
-        Text(text, Modifier.padding(horizontal = 18.dp, vertical = 14.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        ButtonText(text, icon, 14.dp, MaterialTheme.typography.titleSmall, FontWeight.SemiBold)
     }
 }
 

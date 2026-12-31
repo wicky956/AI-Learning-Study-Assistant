@@ -87,7 +87,7 @@ class Tool(private val scope: CoroutineScope) {
 @Composable
 fun NothingLeft(title: String, pro: String, isPro: Boolean, kind: Kind, @DrawableRes art: Int, onUpgrade: () -> Unit) = Panel {
     PanelHead(title, if (isPro) "You get new ones on the 1st." else pro, kind, art)
-    if (!isPro) MainButton("See Pro", onClick = onUpgrade)
+    if (!isPro) MainButton("See Pro", onClick = onUpgrade, icon = R.drawable.ic_crown)
 }
 
 @Composable
@@ -136,7 +136,7 @@ fun SolveScreen(state: StudyState, now: ToolState, tool: Tool, model: StudyViewM
             now.opened != null -> if (work != null) {
                 key(work.id) { 
                     SolutionView(work, work.solution, now.fresh) {
-                        MainButton("Solve another question") { question = ""; photos.clear(); tool.reset() }
+                        MainButton("Solve another question", icon = R.drawable.ic_camera) { question = ""; photos.clear(); tool.reset() }
                         WorkActions(work, model::reportWork) { tool.reset(); model.deleteWork(it.id) }
                     }
                 }
@@ -209,7 +209,7 @@ private fun SolutionView(work: Work, solution: Solution, fresh: Boolean, end: @C
     if (solution.practice.isNotBlank()) Panel {
         PanelHead("Now you try", null, Kind.QUIZ, R.drawable.art_target)
         Text(solution.practice)
-        if (practice) Text("Answer: ${solution.practiceAnswer}", fontWeight = FontWeight.SemiBold) else SecondButton("Show the answer") { practice = true }
+        if (practice) Text("Answer: ${solution.practiceAnswer}", fontWeight = FontWeight.SemiBold) else SecondButton("Show the answer", icon = R.drawable.ic_bulb) { practice = true }
     }
     end()
 }
@@ -284,7 +284,7 @@ fun WrittenScreen(state: StudyState, full: FullSet, now: ToolState, tool: Tool, 
                     Panel {
                         PanelHead("Write it in your own words", "Five questions from ${full.set.title}. The AI grades your answers and shows what was missing.", Kind.EXAM, R.drawable.art_written)
                         now.error?.let { ErrorText(it) }
-                        MainButton("Make a written test", shine = true) { model.makeWrittenTest(full.set.id) }
+                        MainButton("Make a written test", shine = true, icon = R.drawable.ic_spark) { model.makeWrittenTest(full.set.id) }
                         Hint("${count(state.papersLeft, "test")} or graded ${if (state.papersLeft == 1) "paper" else "papers"} left this month")
                     }
                 }
@@ -301,7 +301,7 @@ private const val MAX_ANSWER = 3_000
 fun PageButtons(index: Int, count: Int, end: String, onGo: (Int) -> Unit, onEnd: () -> Unit) =
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
         SecondButton("Back", index > 0, Modifier.weight(1f)) { onGo(index - 1) }
-        if (index < count - 1) MainButton("Next", modifier = Modifier.weight(2f)) { onGo(index + 1) } else MainButton(end, modifier = Modifier.weight(2f), onClick = onEnd)
+        if (index < count - 1) MainButton("Next", modifier = Modifier.weight(2f), icon = R.drawable.ic_next) { onGo(index + 1) } else MainButton(end, modifier = Modifier.weight(2f), onClick = onEnd)
     }
 
 // Own papers
@@ -323,7 +323,7 @@ fun PaperScreen(state: StudyState, now: ToolState, tool: Tool, model: StudyViewM
             }
             now.opened != null -> if (work != null) {
                 GradingView(work.grading, now.fresh, points = 0) { }
-                MainButton("Grade another paper") { task = ""; text = ""; photos.clear(); tool.reset() }
+                MainButton("Grade another paper", icon = R.drawable.ic_camera) { task = ""; text = ""; photos.clear(); tool.reset() }
                 WorkActions(work, model::reportWork) { tool.reset(); model.deleteWork(it.id) }
             }
             else -> {
@@ -341,7 +341,7 @@ fun PaperScreen(state: StudyState, now: ToolState, tool: Tool, model: StudyViewM
                     )
                     OutlinedTextField(task, { task = it.take(MAX_TASK) }, Modifier.fillMaxWidth(), label = { Text("What was the task? (optional)") }, shape = MaterialTheme.shapes.medium)
                     now.error?.let { ErrorText(it) }
-                    MainButton("Grade my paper", enabled = photos.pages.isNotEmpty() || text.trim().length >= MIN_PAPER_TEXT, shine = true) {
+                    MainButton("Grade my paper", enabled = photos.pages.isNotEmpty() || text.trim().length >= MIN_PAPER_TEXT, shine = true, icon = R.drawable.ic_check) {
                         model.gradePaper(task.trim(), if (photos.pages.isEmpty()) text.trim() else "", photos.pages)
                     }
                     Hint("${count(state.papersLeft, "paper")} or written ${if (state.papersLeft == 1) "test" else "tests"} left this month. Up to $MAX_PAPER_PHOTOS photos. They are sent to the AI and not kept, so cover your name.")

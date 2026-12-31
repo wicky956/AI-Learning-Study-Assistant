@@ -334,7 +334,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         read = if (full.set.aiWritten) ({ open("lesson/${full.set.id}") }) else null,
                         listen = { openTool(model.podcast, "podcast/${full.set.id}") },
                         ownPages = { addMaterial(AddWay.CAMERA) },
-                        matchBook = if (topic == null) null else ({ open("path?match=true") }),
+                        matchBook = if (topic == null) null else ({ if (state.isPro) open("path?match=true") else openUpgrade(UpgradeReason.PATH) }),
                         games = { open("quizzes?set=${full.set.id}") },
                         home = { leave(); goHome() },
                         profile = { leave(); goHome(); openTab(MainTab.ME) },

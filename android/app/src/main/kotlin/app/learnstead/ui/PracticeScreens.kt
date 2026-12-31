@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
@@ -23,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +70,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -75,6 +79,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.learnstead.R
 import app.learnstead.ads.Ads
 import app.learnstead.core.CardLevel
 import app.learnstead.core.Rating
@@ -121,9 +126,9 @@ fun ColumnScope.CardsPane(
                 ads?.Panel()
             }
         }
-        if (onQuiz != null) MainButton("Now the quiz", shine = true, onClick = onQuiz)
-        if (onAgain != null && session != null && session.total > 0) SecondButton("Practise again", onClick = onAgain)
-        if (onBack != null) SecondButton("Back to my class", onClick = onBack)
+        if (onQuiz != null) MainButton("Now the quiz", shine = true, onClick = onQuiz, icon = R.drawable.ic_quiz)
+        if (onAgain != null && session != null && session.total > 0) SecondButton("Practise again", onClick = onAgain, icon = R.drawable.ic_again)
+        if (onBack != null) SecondButton("Back to my class", onClick = onBack, icon = R.drawable.ic_home)
         return
     }
     StarBar(session.remembered.toFloat() / session.total)
@@ -151,25 +156,28 @@ fun ColumnScope.CardsPane(
         Box(Modifier.fillMaxSize(), Alignment.TopCenter) { FlipBoard(face, session.total - session.remembered - 1, { sounds.play(Sound.FLIP, 0); onFlip() }) { good -> rate(if (good) Rating.GOOD else Rating.AGAIN) } }
     }
     if (!session.flipped) {
-        MainButton("Turn the card", sound = null) { sounds.play(Sound.FLIP, 0); onFlip() }
+        MainButton("Turn the card", sound = null, icon = R.drawable.ic_turn) { sounds.play(Sound.FLIP, 0); onFlip() }
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
             Text("How was it?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             SourceButton(sets.firstOrNull { it.set.id == card.setId }, card.sourcePage)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            Answer("Forgot", CardLevel.NEW, Modifier.weight(1f).arrive(0)) { rate(Rating.AGAIN) }
-            Answer("Hard", CardLevel.LEARNING, Modifier.weight(1f).arrive(50)) { rate(Rating.HARD) }
-            Answer("Easy", CardLevel.MASTERED, Modifier.weight(1f).arrive(100)) { rate(Rating.GOOD) }
+            Answer("Forgot", R.drawable.ic_again, CardLevel.NEW, Modifier.weight(1f).arrive(0)) { rate(Rating.AGAIN) }
+            Answer("Hard", R.drawable.ic_bulb, CardLevel.LEARNING, Modifier.weight(1f).arrive(50)) { rate(Rating.HARD) }
+            Answer("Easy", R.drawable.ic_check, CardLevel.MASTERED, Modifier.weight(1f).arrive(100)) { rate(Rating.GOOD) }
         }
     }
 }
 
 @Composable
-private fun Answer(text: String, level: CardLevel, modifier: Modifier, onClick: () -> Unit) {
+private fun Answer(text: String, @DrawableRes icon: Int, level: CardLevel, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Push(onClick, modifier, edge = level.bright, line = level.bright, sound = Sound.SWIPE) {
-        Text(text, Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface)
+        Row(Modifier.padding(vertical = 13.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, Modifier.size(17.dp), tint = if (isSystemInDarkTheme()) level.bright else level.bright.darker(0.3f))
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface)
+        }
     }
 }
 

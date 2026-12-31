@@ -56,7 +56,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         Panel {
             PanelHead("No new sets left this month", "New sets start again on the 1st. You can still study all the sets you have.", Kind.CARDS, R.drawable.art_calendar)
         }
-        if (onUpgrade != null) MainButton("See Pro", onClick = { onUpgrade(UpgradeReason.SETS) })
+        if (onUpgrade != null) MainButton("See Pro", onClick = { onUpgrade(UpgradeReason.SETS) }, icon = R.drawable.ic_crown)
         return@SubPage
     }
     var opened by rememberSaveable { mutableStateOf(false) }
@@ -106,8 +106,8 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
             }
             if (!photos.full) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
-                    SecondButton(if (photos.pages.isEmpty()) "Open the camera" else "Take another page", !busy, Modifier.weight(1f), photos.take)
-                    SecondButton("From gallery", !busy, Modifier.weight(1f), photos.choose)
+                    SecondButton(if (photos.pages.isEmpty()) "Open the camera" else "Take another page", !busy, Modifier.weight(1f), R.drawable.ic_camera, photos.take)
+                    SecondButton("From gallery", !busy, Modifier.weight(1f), R.drawable.ic_add, photos.choose)
                 }
             }
         }
@@ -139,7 +139,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
                 PickRow(null, p.label, hint = if (p.firstPage == p.lastPage) "Page ${p.firstPage}" else "Pages ${p.firstPage} to ${p.lastPage}", chosen = part == i, enabled = !busy) { part = i }
             }
         }
-        MainButton("Make my lesson", shine = true) {
+        MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark) {
             val chosen = parts[part.coerceAtMost(parts.lastIndex)]
             model.createSet(
                 title,

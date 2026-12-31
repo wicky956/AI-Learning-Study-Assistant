@@ -71,12 +71,13 @@ internal val Lexend = FontFamily(
 )
 
 private val Type = Typography().run {
-    fun TextStyle.lexend() = copy(fontFamily = Lexend, letterSpacing = 0.sp)
+    /** [size] is measured on common study apps. Lexend is wide, so it needs a little less than other fonts. */
+    fun TextStyle.lexend(size: Float) = copy(fontFamily = Lexend, letterSpacing = 0.sp, fontSize = size.sp, lineHeight = (size * 1.36f).sp)
     copy(
-        displayMedium = displayMedium.lexend(), headlineMedium = headlineMedium.lexend(), headlineSmall = headlineSmall.lexend(),
-        titleLarge = titleLarge.lexend(), titleMedium = titleMedium.lexend(), titleSmall = titleSmall.lexend(),
-        labelLarge = labelLarge.lexend(), labelMedium = labelMedium.lexend(), labelSmall = labelSmall.lexend(),
-        bodyLarge = bodyLarge.lexend(), bodyMedium = bodyMedium.lexend(), bodySmall = bodySmall.lexend(),
+        displayMedium = displayMedium.lexend(38f), headlineMedium = headlineMedium.lexend(24f), headlineSmall = headlineSmall.lexend(21f),
+        titleLarge = titleLarge.lexend(19f), titleMedium = titleMedium.lexend(15f), titleSmall = titleSmall.lexend(13.5f),
+        labelLarge = labelLarge.lexend(13f), labelMedium = labelMedium.lexend(10.5f), labelSmall = labelSmall.lexend(10f),
+        bodyLarge = bodyLarge.lexend(14.5f), bodyMedium = bodyMedium.lexend(13f), bodySmall = bodySmall.lexend(11.5f),
     )
 }
 

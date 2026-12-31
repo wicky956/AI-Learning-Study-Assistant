@@ -123,7 +123,7 @@ fun PlanScreen(
                     else -> "You have used your free practice exam."
                 },
             )
-            SecondButton("New practice exam", enabled = state.examsLeft > 0 || !state.isPro, onClick = onNewExam)
+            SecondButton("New practice exam", enabled = state.examsLeft > 0 || !state.isPro, onClick = onNewExam, icon = R.drawable.ic_add)
         }
     }
 

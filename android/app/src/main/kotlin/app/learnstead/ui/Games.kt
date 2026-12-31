@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import app.learnstead.R
 import app.learnstead.ads.Ads
 import app.learnstead.core.Blank
 import app.learnstead.core.Blanks
@@ -115,7 +116,7 @@ fun BlankScreen(session: BlankSession?, set: FullSet?, onAnswer: (String) -> Uni
             )
         }
         ads?.Panel()
-        MainButton("Play again", onClick = onAgain)
+        MainButton("Play again", onClick = onAgain, icon = R.drawable.ic_again)
         SecondButton("Back to the set", onClick = onBack)
         return@SubPage
     }
@@ -169,7 +170,7 @@ private fun BlankView(session: BlankSession, item: Blank, typing: Boolean, onSwi
             text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Missing word") }, singleLine = true, shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { if (text.isNotBlank()) give(text) },
         )
-        MainButton("Check", text.isNotBlank(), sound = null) { give(text) }
+        MainButton("Check", text.isNotBlank(), sound = null, icon = R.drawable.ic_check) { give(text) }
     } else if (typing) {
         if (!session.wasRight) Hint("You typed: ${session.given}")
     } else {
@@ -306,7 +307,7 @@ fun MatchScreen(session: MatchSession?, now: () -> Long, onPick: (String, Boolea
             percent = null, points = session.pairs.size * StudyRepository.POINTS_PER_CARD, celebrate = record || session.misses == 0,
         )
         ads?.Panel()
-        MainButton("Play again", onClick = onAgain)
+        MainButton("Play again", onClick = onAgain, icon = R.drawable.ic_again)
         SecondButton("Back to the set", onClick = onBack)
         return@SubPage
     }
