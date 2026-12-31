@@ -1,7 +1,9 @@
 package app.learnstead.data
 
 import androidx.room.withTransaction
+import app.learnstead.core.BONUSES_A_MONTH
 import app.learnstead.core.BONUS_REPLIES
+import app.learnstead.core.FREE_SUBJECTS
 import app.learnstead.core.Fsrs
 import app.learnstead.core.MAX_PAGES_PER_SET
 import app.learnstead.core.Material
@@ -92,6 +94,10 @@ data class Outcome(val newSkill: Skill? = null, val newBadge: Tier? = null)
 fun ratingOf(results: List<QuizResultRow>): SubjectRating? =
     SubjectRating.of(results.filterNot { it.sample }.sortedBy { it.finishedAt }.map { it.toCore() })
 
+/** Without Pro each subject has one lesson from the AI. A lesson that was deleted still counts. */
+fun freeLessonUsed(path: List<PathTopic>, sets: List<FullSet>): Boolean =
+    sets.any { it.set.aiWritten } || path.any { topic -> topic.setId != null && sets.none { it.set.id == topic.setId } }
+
 class StudyRepository(
     private val db: StudyDatabase,
     private val services: StudyServices,
@@ -133,12 +139,18 @@ class StudyRepository(
         openSubject()?.let { dao.saveSubject(change(it)) }
     }
 
-    suspend fun addSubject(subject: Subject) {
-        db.withTransaction {
-            dao.saveSubject(subject)
-            updateProfile { it.copy(subjectId = subject.id) }
+    /** Opens the subject instead when it is there already. Returns false when nothing was added. */
+    suspend fun addSubject(subject: Subject): Boolean {
+        val added = db.withTransaction {
+            val all = dao.subjects()
+            val same = all.firstOrNull { it.name.equals(subject.name, ignoreCase = true) }
+            if (same == null && !isPro() && all.size >= FREE_SUBJECTS) return@withTransaction false
+            if (same == null) dao.saveSubject(subject)
+            updateProfile { it.copy(subjectId = (same ?: subject).id) }
+            same == null
         }
         startDay()
+        return added
     }
 
     suspend fun selectSubject(id: String) {
@@ -146,9 +158,10 @@ class StudyRepository(
         startDay()
     }
 
-    /** The last subject cannot be deleted, because the app always has one open. */
+    /** Free subjects stay. The last one cannot be deleted, because the app always has one open. */
     suspend fun deleteSubject(id: String) {
         db.withTransaction {
+            if (!isPro() && dao.subjects().size <= FREE_SUBJECTS) return@withTransaction
             val other = dao.subjects().firstOrNull { it.id != id } ?: return@withTransaction
             dao.deleteSubject(id)
             updateProfile { if (it.subjectId == id) it.copy(subjectId = other.id) else it }
@@ -225,7 +238,7 @@ class StudyRepository(
             Use.REPLIES -> if (sameMonth) profile.repliesUsed else 0
             Use.EXAMS -> if (!pro) (if (profile.sampleExamUsed) 1 else 0) else if (sameMonth) profile.examsUsed else 0
             Use.PATHS -> if (!pro) listOf(profile.freePathUsed, profile.secondFreePathUsed).count { it } else if (sameMonth) profile.pathsUsed else 0
-            Use.TOPICS -> if (!pro) (if (profile.freeTopicUsed) 1 else 0) else if (sameMonth) profile.topicsUsed else 0
+            Use.TOPICS -> if (!pro) listOf(profile.freeTopicUsed, profile.secondFreeTopicUsed).count { it } else if (sameMonth) profile.topicsUsed else 0
             Use.START_TESTS -> if (sameMonth) profile.startTestsUsed else 0
             Use.EXTRAS -> if (sameMonth) profile.extrasUsed else 0
             Use.SOLVES -> if (sameMonth) profile.solvesUsed else 0
@@ -236,7 +249,10 @@ class StudyRepository(
         return (use.limit(pro) - used).coerceAtLeast(0)
     }
 
-    fun canGetBonus(profile: Profile) = profile.bonusDay != today()
+    fun canGetBonus(profile: Profile): Boolean {
+        val used = if (profile.usageMonth == YearMonth.from(today()).toString()) profile.bonusesUsed else 0
+        return profile.bonusDay != today() && used < BONUSES_A_MONTH
+    }
 
     private suspend fun checkLeft(use: Use, message: String) {
         val profile = dao.profile() ?: error("No profile yet")
@@ -250,14 +266,14 @@ class StudyRepository(
             val p = if (old.usageMonth == month) old else old.copy(
                 usageMonth = month, setsUsed = 0, repliesUsed = 0, examsUsed = 0,
                 pathsUsed = 0, startTestsUsed = 0, topicsUsed = 0, extrasUsed = 0,
-                solvesUsed = 0, papersUsed = 0, podcastsUsed = 0, lecturesUsed = 0,
+                solvesUsed = 0, papersUsed = 0, podcastsUsed = 0, lecturesUsed = 0, bonusesUsed = 0,
             )
             when (use) {
                 Use.SETS -> p.copy(setsUsed = p.setsUsed + amount)
                 Use.REPLIES -> p.copy(repliesUsed = p.repliesUsed + amount)
                 Use.EXAMS -> if (pro) p.copy(examsUsed = p.examsUsed + amount) else p.copy(sampleExamUsed = true)
                 Use.PATHS -> if (pro) p.copy(pathsUsed = p.pathsUsed + amount) else p.copy(freePathUsed = true, secondFreePathUsed = p.freePathUsed)
-                Use.TOPICS -> if (pro) p.copy(topicsUsed = p.topicsUsed + amount) else p.copy(freeTopicUsed = true)
+                Use.TOPICS -> if (pro) p.copy(topicsUsed = p.topicsUsed + amount) else p.copy(freeTopicUsed = true, secondFreeTopicUsed = p.freeTopicUsed)
                 Use.START_TESTS -> p.copy(startTestsUsed = p.startTestsUsed + amount)
                 Use.EXTRAS -> p.copy(extrasUsed = p.extrasUsed + amount)
                 Use.SOLVES -> p.copy(solvesUsed = p.solvesUsed + amount)
@@ -334,6 +350,7 @@ class StudyRepository(
     /** With [check] it returns a few questions that find the place to begin. Their topics are positions in the new path. */
     suspend fun makePath(examBoard: String, syllabus: String, check: Boolean = false): List<StartQuestion> {
         checkLeft(Use.PATHS, "You have used all your topic lists. You can still change the list you have.")
+        if (!isPro() && openSubject()?.let { dao.pathTopics(it.id) }.orEmpty().isNotEmpty()) throw StudyException("Each free subject has one topic list. You can still change the list you have.")
         updateSubject { it.copy(examBoard = examBoard) }
         val subject = openSubject() ?: error("No subject yet")
         val (topics, questions) = services.makeTopics(course(subject), syllabus, check)
@@ -397,9 +414,10 @@ class StudyRepository(
         val sets = dao.sets()
         sets.firstOrNull { it.set.id == topic.setId }?.let { return it.set.id }
         val pro = isPro()
-        checkLeft(Use.TOPICS, if (pro) "You have started all your topics for this month. You can still study them." else "Your free topic is used. Pro opens the others.")
+        checkLeft(Use.TOPICS, if (pro) "You have started all your topics for this month. You can still study them." else "Your free topics are used. Pro opens the others.")
+        if (!pro && freeLessonUsed(path, sets.filter { it.set.subjectId == subject.id })) throw StudyException("Each free subject has one AI topic. Pro opens the others.")
         // The free lesson is also one of the free sets.
-        if (!pro) checkLeft(Use.SETS, "Your first topic is one of your free sets, and you have used them all. You get new ones on the 1st.")
+        if (!pro) checkLeft(Use.SETS, "A free topic is one of your free sets, and you have used them all. You get new ones on the 1st.")
         val own = sets.filter { it.set.subjectId == subject.id && !it.set.sample && !it.set.aiWritten }.flatMap { full ->
             full.pages.sortedBy { it.number }.map { SetPage(full.set.id, SourcePage(it.number, it.text)) }
         }
@@ -719,7 +737,7 @@ class StudyRepository(
     suspend fun addBonusReplies() {
         services.addBonusReplies()
         countUse(Use.REPLIES, -BONUS_REPLIES)
-        updateProfile { it.copy(bonusDay = today()) }
+        updateProfile { it.copy(bonusDay = today(), bonusesUsed = it.bonusesUsed + 1) }
     }
 
     // Solve, written tests, own papers and podcasts

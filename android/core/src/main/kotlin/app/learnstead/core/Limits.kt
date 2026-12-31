@@ -8,11 +8,10 @@ enum class Use(val free: Int, val pro: Int) {
     /** The free practice exam is a single sample. The Pro ones come back each month. */
     EXAMS(free = 1, pro = 20),
 
-    // The AI Study Path. The free ones come once, and the free lesson is also one of the free sets.
-    /** The second free list is for the topics of the student's own book. */
+    // The AI Study Path. The free ones come once, one for each free subject, and a free lesson is also one of the free sets.
     PATHS(free = 2, pro = 10),
     START_TESTS(free = 0, pro = 10),
-    TOPICS(free = 1, pro = 30),
+    TOPICS(free = 2, pro = 30),
     EXTRAS(free = 0, pro = 30),
 
     SOLVES(free = 5, pro = 100),
@@ -30,8 +29,12 @@ enum class Use(val free: Int, val pro: Int) {
     fun limit(isPro: Boolean) = if (isPro) pro else free
 }
 
-/** Replies that a rewarded ad adds, once a day. */
+/** Subjects without Pro. They stay the same, so nobody can go through all of them for free. */
+const val FREE_SUBJECTS = 2
+
+/** Replies that a rewarded ad adds, once a day and up to [BONUSES_A_MONTH] times a month. */
 const val BONUS_REPLIES = 5
+const val BONUSES_A_MONTH = 10
 
 /** The longest recording of a lecture, in minutes. */
 const val FREE_LECTURE_MINUTES = 20

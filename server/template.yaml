@@ -18,7 +18,7 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'false'
     Description: "true accepts test builds that are not from Google Play. Never use it after the launch"
-  # Most uses by all phones together in one day (UTC). They cap the AI bill.
+  # Most uses by all free users together in one day (UTC). They cap the AI bill.
   SetsPerDay:
     Type: Number
     Default: 100
@@ -40,6 +40,25 @@ Parameters:
     Type: Number
     Default: 200
     Description: Solved questions, and the same number of written tests, of graded tests and of podcasts
+  # The same for all Pro students together, so that free users never stop someone who pays.
+  ProSetsPerDay:
+    Type: Number
+    Default: 200
+  ProExamsPerDay:
+    Type: Number
+    Default: 100
+  ProRepliesPerDay:
+    Type: Number
+    Default: 2000
+  ProPathsPerDay:
+    Type: Number
+    Default: 100
+  ProTopicsPerDay:
+    Type: Number
+    Default: 200
+  ProToolsPerDay:
+    Type: Number
+    Default: 400
   OpenAiModel:
     Type: String
     Default: gpt-6-luna
@@ -88,6 +107,12 @@ Resources:
           PATHS_PER_DAY: !Ref PathsPerDay
           TOPICS_PER_DAY: !Ref TopicsPerDay
           TOOLS_PER_DAY: !Ref ToolsPerDay
+          PRO_SETS_PER_DAY: !Ref ProSetsPerDay
+          PRO_EXAMS_PER_DAY: !Ref ProExamsPerDay
+          PRO_REPLIES_PER_DAY: !Ref ProRepliesPerDay
+          PRO_PATHS_PER_DAY: !Ref ProPathsPerDay
+          PRO_TOPICS_PER_DAY: !Ref ProTopicsPerDay
+          PRO_TOOLS_PER_DAY: !Ref ProToolsPerDay
           CONTACT_EMAIL: !Ref ContactEmail
           OPENAI_DEEP_MODEL: !Ref OpenAiDeepModel
           OPENAI_MODEL: !Ref OpenAiModel

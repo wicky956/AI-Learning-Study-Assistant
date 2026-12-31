@@ -76,7 +76,7 @@ class BuildParts(context: Context, @Suppress("UNUSED_PARAMETER") scope: Coroutin
                 repository.updateProfile {
                     it.copy(
                         usageMonth = "", sampleExamUsed = false, bonusDay = null, promptsSeen = emptyList(),
-                        freePathUsed = false, secondFreePathUsed = false, freeTopicUsed = false,
+                        freePathUsed = false, secondFreePathUsed = false, freeTopicUsed = false, secondFreeTopicUsed = false,
                         freePodcastUsed = false, freeLectureUsed = false,
                     )
                 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.learnstead.core.FREE_SUBJECTS
 
 @Composable
 fun SubjectsScreen(state: StudyState, model: StudyViewModel, onAdd: () -> Unit, onUpgrade: (UpgradeReason) -> Unit, onRecord: (String) -> Unit, onBack: () -> Unit) =
@@ -27,13 +28,14 @@ fun SubjectsScreen(state: StudyState, model: StudyViewModel, onAdd: () -> Unit, 
                 val record = state.data.recordOf(subject)
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     TextButton({ onRecord(subject.id) }) { Text(record.rating?.let { "Rating: ${it.label}" + record.tier?.let { t -> ", ${t.label}" }.orEmpty() } ?: "Rating and badges") }
-                    if (subjects.size > 1) TextButton({ delete = subject.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    if (subjects.size > if (state.isPro) 1 else FREE_SUBJECTS) TextButton({ delete = subject.id }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
 
-        MainButton("Add a subject") { if (state.isPro) onAdd() else onUpgrade(UpgradeReason.SUBJECT) }
-        if (!state.isPro) Hint("The free version has one subject.")
+        val full = !state.isPro && subjects.size >= FREE_SUBJECTS
+        if (newSubjects(state).isNotEmpty()) MainButton("Add a subject") { if (full) onUpgrade(UpgradeReason.SUBJECT) else onAdd() }
+        if (!state.isPro) Hint(if (full) "Your $FREE_SUBJECTS free subjects stay the same. Pro opens all ${SUBJECTS.size}." else "The free version has $FREE_SUBJECTS subjects. Choose well, because you can't swap them later.")
 
         subjects.firstOrNull { it.id == delete }?.let { subject ->
             ConfirmDialog(

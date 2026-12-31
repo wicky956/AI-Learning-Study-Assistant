@@ -70,6 +70,9 @@ data class Profile(
     @ColumnInfo(defaultValue = "0") val freePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val secondFreePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val secondFreeTopicUsed: Boolean = false,
+    /** Rewarded ads this month. */
+    @ColumnInfo(defaultValue = "0") val bonusesUsed: Int = 0,
     @ColumnInfo(defaultValue = "1") val soundOn: Boolean = true,
     @ColumnInfo(defaultValue = "1") val vibrationOn: Boolean = true,
     /** How Pace explains. Null in profiles from before 0.17.0, where the age decides. */
@@ -602,8 +605,8 @@ class Converters {
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
         PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class, Work::class, Word::class,
     ],
-    version = 10,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    version = 11,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

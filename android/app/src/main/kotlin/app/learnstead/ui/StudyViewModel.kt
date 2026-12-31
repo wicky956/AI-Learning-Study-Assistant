@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.learnstead.account.AccountState
 import app.learnstead.account.Accounts
+import app.learnstead.core.FREE_SUBJECTS
 import app.learnstead.core.Learner
 import app.learnstead.core.PathStep
 import app.learnstead.core.Planner
@@ -18,6 +19,7 @@ import app.learnstead.core.StudyPath
 import app.learnstead.core.StudyPlan
 import app.learnstead.core.StudyRules
 import app.learnstead.core.Use
+import app.learnstead.data.freeLessonUsed
 import app.learnstead.data.Card
 import app.learnstead.data.FullExam
 import app.learnstead.data.FullSet
@@ -83,9 +85,9 @@ data class StudyState(
     val repliesLeft: Int,
     val examsLeft: Int,
     val canGetBonus: Boolean,
-    val pathsLeft: Int,
+    private val allPathsLeft: Int,
     val startTestsLeft: Int,
-    val topicsLeft: Int,
+    private val allTopicsLeft: Int,
     val extrasLeft: Int,
     val solvesLeft: Int,
     val papersLeft: Int,
@@ -104,6 +106,9 @@ data class StudyState(
 
     /** The AI Study Path, in the order of the course. */
     val path: List<PathTopic> = data.pathOf(subject.id)
+    /** Without Pro each subject has one topic list and one lesson from the AI. */
+    val pathsLeft: Int = if (isPro || path.isEmpty()) allPathsLeft else 0
+    val topicsLeft: Int = if (isPro || !freeLessonUsed(path, sets)) allTopicsLeft else 0
     val topicsDone: Int = path.count { topic -> sets.any { it.set.id == topic.setId && it.set.covered } }
 
     /** Topics without a lesson, in the order in which the student should learn them. */
@@ -111,7 +116,7 @@ data class StudyState(
         StudyPath.order(open.map { PathStep(it.id, made = false, it.known) }).map { step -> open.first { it.id == step.id } }
     }
     val nextTopic: PathTopic? = openTopics.firstOrNull()
-    val freeTopicUsed: Boolean = profile.freeTopicUsed
+    val freeTopicUsed: Boolean = !isPro && topicsLeft == 0
 
     /** The free lesson is also one of the free sets. */
     val canStartTopic: Boolean = topicsLeft > 0 && (isPro || setsLeft > 0)
@@ -179,7 +184,7 @@ enum class UpgradeReason(val text: String) {
     SETS("You have used this month's free study sets."),
     REPLIES("You have used this month's free tutor replies."),
     EXAM("You have used your free practice exam."),
-    SUBJECT("The free version has one subject."),
+    SUBJECT("The free version has $FREE_SUBJECTS subjects. Pro opens all of them."),
     SOLVE("Get every homework question explained step by step."),
     PAPER("Write more tests and get every answer graded."),
     PODCAST("Listen to all your study sets."),
@@ -265,9 +270,9 @@ class StudyViewModel(
                 repliesLeft = repository.left(Use.REPLIES, profile),
                 examsLeft = repository.left(Use.EXAMS, profile),
                 canGetBonus = repository.canGetBonus(profile),
-                pathsLeft = repository.left(Use.PATHS, profile),
+                allPathsLeft = repository.left(Use.PATHS, profile),
                 startTestsLeft = repository.left(Use.START_TESTS, profile),
-                topicsLeft = repository.left(Use.TOPICS, profile),
+                allTopicsLeft = repository.left(Use.TOPICS, profile),
                 extrasLeft = repository.left(Use.EXTRAS, profile),
                 solvesLeft = repository.left(Use.SOLVES, profile),
                 papersLeft = repository.left(Use.PAPERS, profile),
@@ -334,8 +339,8 @@ class StudyViewModel(
     fun updateSubject(change: (Subject) -> Subject) = viewModelScope.launch { repository.updateSubject(change) }
 
     fun addSubject(subject: Subject) = viewModelScope.launch {
-        repository.addSubject(subject)
-        if ((screen.value as? Screen.Ready)?.study?.pathsLeft != 0) planTopics(subject)
+        // The first list of a new subject. The screen can still show the old one.
+        if (repository.addSubject(subject) && repository.data.first().profile?.let { repository.left(Use.PATHS, it) } != 0) planTopics(subject)
     }
 
     fun newSubject(name: String, learner: Learner) = Subject(

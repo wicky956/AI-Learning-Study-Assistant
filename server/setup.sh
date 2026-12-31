@@ -7,8 +7,10 @@ cd "$(dirname "$0")"
 
 case "${1:-test}" in
   # The test server was made while the app was called ExamPace. With this name it keeps its address and its key.
-  test) name=exampace settings=(AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200 PathsPerDay=60 TopicsPerDay=60 ToolsPerDay=60) ;;
-  release) name=learnstead settings=(AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000 PathsPerDay=50 TopicsPerDay=100 ToolsPerDay=200) ;;
+  test) name=exampace settings=(AllowTestBuilds=true SetsPerDay=30 ExamsPerDay=15 RepliesPerDay=200 PathsPerDay=60 TopicsPerDay=60 ToolsPerDay=60
+    ProSetsPerDay=30 ProExamsPerDay=15 ProRepliesPerDay=200 ProPathsPerDay=60 ProTopicsPerDay=60 ProToolsPerDay=60) ;;
+  release) name=learnstead settings=(AllowTestBuilds=false SetsPerDay=100 ExamsPerDay=50 RepliesPerDay=1000 PathsPerDay=50 TopicsPerDay=100 ToolsPerDay=200
+    ProSetsPerDay=200 ProExamsPerDay=100 ProRepliesPerDay=2000 ProPathsPerDay=100 ProTopicsPerDay=200 ProToolsPerDay=400) ;;
   *) echo "Use: setup.sh [release]"; exit 1 ;;
 esac
 

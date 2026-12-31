@@ -73,21 +73,22 @@ function signInCheck(): CheckSignIn {
 
 async function start(): Promise<App> {
   const db = new DynamoDBClient();
-  const totals = {
-    sets: count('SETS_PER_DAY'),
-    exams: count('EXAMS_PER_DAY'),
-    replies: count('REPLIES_PER_DAY'),
+  /** The settings of Pro start with PRO_. */
+  const totals = (plan: '' | 'PRO_') => ({
+    sets: count(`${plan}SETS_PER_DAY`),
+    exams: count(`${plan}EXAMS_PER_DAY`),
+    replies: count(`${plan}REPLIES_PER_DAY`),
     reports: 1000,
-    paths: count('PATHS_PER_DAY'),
-    tests: count('PATHS_PER_DAY'),
-    topics: count('TOPICS_PER_DAY'),
-    extras: count('TOPICS_PER_DAY'),
-    solves: count('TOOLS_PER_DAY'),
-    papers: count('TOOLS_PER_DAY'),
-    gradings: count('TOOLS_PER_DAY'),
-    podcasts: count('TOOLS_PER_DAY'),
+    paths: count(`${plan}PATHS_PER_DAY`),
+    tests: count(`${plan}PATHS_PER_DAY`),
+    topics: count(`${plan}TOPICS_PER_DAY`),
+    extras: count(`${plan}TOPICS_PER_DAY`),
+    solves: count(`${plan}TOOLS_PER_DAY`),
+    papers: count(`${plan}TOOLS_PER_DAY`),
+    gradings: count(`${plan}TOOLS_PER_DAY`),
+    podcasts: count(`${plan}TOOLS_PER_DAY`),
     saves: 20_000,
-  };
+  });
   return createApp({
     ai: openAi({
       apiKey: await secret('openai-api-key'),
@@ -96,7 +97,7 @@ async function start(): Promise<App> {
     }),
     accounts: awsAccounts(db, setting('ACCOUNTS_TABLE'), new S3Client(), setting('PROGRESS_BUCKET')),
     checkSignIn: signInCheck(),
-    limits: dynamoLimits(db, setting('USAGE_TABLE'), totals),
+    limits: dynamoLimits(db, setting('USAGE_TABLE'), { free: totals(''), pro: totals('PRO_') }),
     saveReport: dynamoReports(db, setting('REPORTS_TABLE')),
     contactEmail: setting('CONTACT_EMAIL'),
     ...(await playChecks()),

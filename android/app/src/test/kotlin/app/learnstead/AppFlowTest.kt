@@ -740,6 +740,33 @@ class AppFlowTest {
     }
 
     @Test
+    fun aFreeStudentHasTwoSubjectsThatStay() {
+        onboard()
+        tap("Biology")
+        ui.onNodeWithText("Delete").assertDoesNotExist()
+        shot("24-subjects-free")
+        tap("Add a subject")
+        waitFor("History")
+        // Biology is there already, and nobody can type another one.
+        ui.onNodeWithText("Biology").assertDoesNotExist()
+        ui.onNodeWithText("Type another subject").assertDoesNotExist()
+        shot("24-add-subject")
+        listOf("History", "Class 11", "nothing yet").forEach(::tap)
+        waitFor("Practise")
+        // The second subject has its own topics and its own free lesson.
+        tap("Start")
+        waitFor("Ask about this")
+        back()
+        tap("History")
+        shot("24-subjects-full")
+        ui.onNodeWithText("Delete").assertDoesNotExist()
+        tap("Add a subject")
+        waitFor("The free version has 2 subjects. Pro opens all of them.")
+        shot("24-upgrade")
+        assertEquals(listOf("Biology", "History"), model.study.data.subjects.map { it.name })
+    }
+
+    @Test
     fun theTopicsCanBeChangedAndProOpensThemAll() {
         onboard()
         tap("Start")

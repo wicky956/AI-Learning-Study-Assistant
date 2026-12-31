@@ -501,7 +501,8 @@ test('counts uses for each student and in total', { skip: !AWS }, async () => {
     }),
   );
   let today = new Date('2026-12-28T10:00:00Z');
-  const limits = dynamoLimits(db, TableName, { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5, solves: 5, papers: 5, gradings: 5, podcasts: 5, saves: 5 }, () => today);
+  const totals = { sets: 6, replies: 100, exams: 5, reports: 0, paths: 5, tests: 5, topics: 5, extras: 5, solves: 5, papers: 5, gradings: 5, podcasts: 5, saves: 5 };
+  const limits = dynamoLimits(db, TableName, { free: { ...totals, sets: 5 }, pro: totals }, () => today);
   const free = (id: string) => ({ id, pro: false });
   const results = await Promise.allSettled(Array.from({ length: 5 }, () => limits.reserve('sets', free('one'))));
   const made = results.filter((result) => result.status === 'fulfilled');
@@ -513,6 +514,8 @@ test('counts uses for each student and in total', { skip: !AWS }, async () => {
   await limits.reserve('sets', { id: 'two', pro: true });
   await limits.reserve('sets', free('three'));
   await assert.rejects(limits.reserve('sets', free('four')), { status: 429, message: /tomorrow/ });
+  // Free users have used up their day, and Pro goes on.
+  await limits.reserve('sets', { id: 'two', pro: true });
   await assert.rejects(limits.reserve('reports', free('one')), { status: 429 });
 
   for (let i = 0; i < 10; i++) await limits.reserve('replies', free('one'));
@@ -544,6 +547,22 @@ test('counts uses for each student and in total', { skip: !AWS }, async () => {
   for (let i = 0; i < 10; i++) await limits.reserve('replies', signedIn);
   await limits.addBonusReplies(signedIn);
   await limits.reserve('replies', signedIn);
+
+  // Ten ads count in a month.
+  for (let day = 1; day <= 10; day++) {
+    today = new Date(Date.UTC(2027, 1, day));
+    await limits.addBonusReplies(free('ads'));
+  }
+  today = new Date('2027-02-11T00:00:00Z');
+  await assert.rejects(limits.addBonusReplies(free('ads')), { status: 429, message: /this month/ });
+  await assert.rejects(limits.addBonusReplies(free('ads')), { status: 429, message: /this month/ });
+  today = new Date('2027-03-01T00:00:00Z');
+  await limits.addBonusReplies(free('ads'));
+
+  // One AI lesson for each of the two free subjects.
+  await limits.reserve('topics', free('ads'));
+  await limits.reserve('topics', free('ads'));
+  await assert.rejects(limits.reserve('topics', free('ads')), { status: 429, message: /free AI lessons/ });
 });
 
 test('keeps progress in AWS and ends every session with the account', { skip: !AWS }, async () => {

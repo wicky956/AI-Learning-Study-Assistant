@@ -73,10 +73,11 @@ class StudyRepositoryTest {
             "History" to "First World War", "Geography" to "Plate Tectonics", "English" to "Literary Devices",
             "Computer Science" to "Algorithms", "Economics" to "Supply", "Psychology" to "How to Learn",
         )
+        store.pro.value = ProPlan("token")
         repository.createProfile(profile(), subject())
         titles.forEach { (name, title) ->
-            repository.addSubject(subject(name).copy(id = name))
-            repository.selectSubject(name)
+            repository.addSubject(subject(name))
+            assertEquals(name, data().subjects.first { it.id == data().profile!!.subjectId }.name)
             val id = repository.addSample()
             val set = data().sets.single { it.set.id == id }
             assertTrue("$name: ${set.set.title}", title in set.set.title)
@@ -286,6 +287,16 @@ class StudyRepositoryTest {
         assertFalse(repository.canGetBonus(data().profile!!))
         clock.advance(Duration.ofDays(1))
         assertTrue(repository.canGetBonus(data().profile!!))
+
+        // Ten ads count in a month.
+        repository.updateProfile { it.copy(bonusesUsed = 9) }
+        repository.addBonusReplies()
+        clock.advance(Duration.ofDays(1))
+        assertFalse(repository.canGetBonus(data().profile!!))
+        clock.advance(Duration.ofDays(31))
+        assertTrue(repository.canGetBonus(data().profile!!))
+        repository.addBonusReplies()
+        assertEquals(1, data().profile!!.bonusesUsed)
     }
 
     private fun wrong(question: Question) = (question.correctIndex + 1) % 4
@@ -325,7 +336,7 @@ class StudyRepositoryTest {
     }
 
     @Test
-    fun theFreePathHasOneTopicThatIsAlsoOneOfTheFreeSets() = runBlocking {
+    fun eachFreeSubjectHasOneListAndOneTopicThatIsAlsoAFreeSet() = runBlocking {
         repository.createProfile(profile(), subject())
         repository.createSet("My notes", "Typed notes", pages)
         repository.makePath("AQA", "Glycolysis\nEnzymes\nGenetics")
@@ -348,14 +359,25 @@ class StudyRepositoryTest {
         assertEquals(id, repository.startTopic(path[0].id))
         assertThrows(StudyException::class.java) { runBlocking { repository.startTopic(path[1].id) } }
 
-        // The second free list is for the student's own book, and the lesson moves along.
-        repository.makePath("", "Cells\nEnzymes\nThe steps of glycolysis")
-        assertEquals(listOf("Cells" to null, "Enzymes" to null, "The steps of glycolysis" to id), data().pathOf("biology").map { it.title to it.setId })
+        // The second list and the second lesson are for the second subject, also after a lesson is deleted.
+        assertThrows(StudyException::class.java) { runBlocking { repository.makePath("", "Other") } }
+        repository.deleteSet(id)
+        assertThrows(StudyException::class.java) { runBlocking { repository.startTopic(path[1].id) } }
+        assertEquals(1, left(Use.TOPICS))
+        repository.addSubject(subject("History"))
+        repository.makePath("", "Rome\nGreece")
+        repository.startTopic(data().pathOf("history")[0].id)
+        assertThrows(StudyException::class.java) { runBlocking { repository.startTopic(data().pathOf("history")[1].id) } }
         clock.advance(Duration.ofDays(40))
         assertEquals(0, left(Use.PATHS))
-        assertThrows(StudyException::class.java) { runBlocking { repository.makePath("", "Other") } }
         assertEquals(0, left(Use.TOPICS))
-        assertEquals(1, services.lessons.size)
+        assertEquals(2, services.lessons.size)
+
+        // With Pro a new list follows the student's own book, and the lessons move along.
+        store.pro.value = ProPlan("token")
+        val rome = data().pathOf("history")[0].setId
+        repository.makePath("", "Cities\nThe city of Rome")
+        assertEquals(listOf("Cities" to null, "The city of Rome" to rome), data().pathOf("history").map { it.title to it.setId })
     }
 
     @Test
@@ -454,6 +476,17 @@ class StudyRepositoryTest {
         val days = data().days.associate { it.subjectId to it.cardsReviewed }
         assertEquals(mapOf("biology" to 0, "history" to 1), days)
 
+        // Free subjects stay, there are two, and each is there once.
+        repository.deleteSubject("history")
+        assertEquals(2, data().subjects.size)
+        assertFalse(repository.addSubject(subject("Physics")))
+        assertFalse(repository.addSubject(subject("Biology").copy(id = "again")))
+        assertEquals("biology", data().profile!!.subjectId)
+        assertEquals(2, data().subjects.size)
+
+        store.pro.value = ProPlan("token")
+        assertTrue(repository.addSubject(subject("Physics")))
+        repository.deleteSubject("physics")
         repository.deleteSubject("history")
         assertEquals("biology", data().profile!!.subjectId)
         assertEquals("Cells", data().sets.single().set.title)

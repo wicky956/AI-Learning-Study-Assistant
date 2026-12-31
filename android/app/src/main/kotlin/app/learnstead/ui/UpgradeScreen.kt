@@ -30,6 +30,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
 import app.learnstead.core.FREE_LECTURE_MINUTES
+import app.learnstead.core.FREE_SUBJECTS
 import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Use
 import app.learnstead.store.Offers
@@ -104,9 +105,9 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
         Offered(R.drawable.art_written, "Written tests and graded papers a month", "${Use.PAPERS.free}", "${Use.PAPERS.pro}"),
         Offered(R.drawable.art_podcast, "Podcasts a month", "1 in all", "${Use.PODCASTS.pro}"),
         Offered(R.drawable.art_lecture, "Lectures into study sets", "One, $FREE_LECTURE_MINUTES min", "$PRO_LECTURE_MINUTES min each"),
-        Offered(R.drawable.art_spark, "AI topics a month", "1 in all", "${Use.TOPICS.pro}"),
+        Offered(R.drawable.art_spark, "AI topics a month", "${Use.TOPICS.free} in all", "${Use.TOPICS.pro}"),
         Offered(R.drawable.art_lesson, "Start test and extra lessons on your mistakes", null, "✓"),
-        Offered(R.drawable.art_library, "Subjects", "1", "Any"),
+        Offered(R.drawable.art_library, "Subjects", "$FREE_SUBJECTS", "All ${SUBJECTS.size}"),
         Offered(R.drawable.art_target, "Personal plan: weakest topics first", null, "✓"),
         Offered(R.drawable.art_bars, "Expected readiness on exam day", null, "✓"),
         Offered(R.drawable.art_medal, "Deeper tutor answers", null, "✓"),

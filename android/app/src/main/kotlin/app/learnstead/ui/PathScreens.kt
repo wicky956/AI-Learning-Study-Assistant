@@ -196,7 +196,7 @@ private fun PathForm(
     }
     if (state.pathsLeft == 0) {
         Panel {
-            PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "You can still add and remove topics yourself.", Kind.TUTOR, R.drawable.art_lock)
+            PanelHead("No new topic lists left", if (state.isPro) "You get more on the 1st." else "Each free subject has one list. You can still add and remove topics yourself.", Kind.TUTOR, R.drawable.art_lock)
         }
         if (!state.isPro) MainButton("See Pro", onClick = onUpgrade)
         if (onCancel != null) SecondButton("Keep my topics", onClick = onCancel)
@@ -271,7 +271,7 @@ private fun PathList(
     if (!state.subject.topicsMatched) {
         Panel {
             PanelHead("Do these topics match your book?", "The AI listed what such a course usually covers. Your own course can differ.", Kind.TUTOR, R.drawable.art_library)
-            MainButton("Match them with my book") { onForm(PathForm.MATCH) }
+            if (state.isPro) MainButton("Match them with my book") { onForm(PathForm.MATCH) } else SecondButton("Match them with my book (Pro)", onClick = onUpgrade)
             TextButton({ session.edit { confirmTopics() } }) { Text("Yes, they match") }
         }
     }
@@ -296,7 +296,7 @@ private fun PathList(
                 Kind.CARDS, R.drawable.art_spark,
             )
             if (next.known == false) Hint("The start test showed that this one needs work.")
-            if (!state.isPro) Hint("Your first topic is free. It uses one of your ${Use.SETS.free} free sets.")
+            if (!state.isPro) Hint("The first topic of a subject is free. It uses one of your ${Use.SETS.free} free sets.")
             MainButton("Start this topic", shine = true) { onStart(next) }
         }
         state.isPro -> Panel { PanelHead("All ${Use.TOPICS.pro} topics of this month started", "New ones come on the 1st. You can still study the ones you have.", Kind.CARDS, R.drawable.art_lock) }
@@ -335,7 +335,7 @@ private fun PathList(
                 added = ""
             }
         }
-        TextButton({ onForm(PathForm.NEW) }) { Text("Make a new list") }
+        TextButton({ if (state.isPro) onForm(PathForm.NEW) else onUpgrade() }) { Text(if (state.isPro) "Make a new list" else "Make a new list (Pro)") }
         MainButton("Done") { editing = false }
     } else {
         SecondButton("Change topics") { editing = true }

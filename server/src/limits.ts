@@ -21,16 +21,16 @@ export interface Limits {
    * gives it back to the student. The daily total keeps it, because failed work can cost money too.
    */
   reserve(kind: Kind, user: User): Promise<() => Promise<void>>;
-  /** Adds the replies earned with a rewarded ad. Works once a day for each phone. */
+  /** Adds the replies earned with a rewarded ad. Works once a day and ten times a month for each phone. */
   addBonusReplies(user: User): Promise<void>;
   /** What a phone has used so far also counts for the account that signs in on it. */
   link(phone: string, account: string): Promise<void>;
 }
 
-/** Most uses by all phones together in one day. They cap the AI bill. */
-export type DailyTotals = Record<Kind, number>;
+/** Most uses by all phones together in one day. They cap the AI bill. Free and Pro have their own, so free users never stop someone who pays. */
+export type DailyTotals = Record<'free' | 'pro', Record<Kind, number>>;
 
-const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 1, extras: 0, solves: 5, papers: 2, gradings: 4, podcasts: 1, saves: 1500 };
+const FREE: Record<Kind, number> = { sets: 3, replies: 10, exams: 1, reports: 60, paths: 2, tests: 0, topics: 2, extras: 0, solves: 5, papers: 2, gradings: 4, podcasts: 1, saves: 1500 };
 const PRO: Record<Kind, number> = { sets: 20, replies: 200, exams: 20, reports: 60, paths: 10, tests: 10, topics: 30, extras: 30, solves: 100, papers: 40, gradings: 80, podcasts: 20, saves: 1500 };
 const NAMES: Record<Kind, string> = {
   sets: 'study sets',
@@ -47,9 +47,11 @@ const NAMES: Record<Kind, string> = {
   podcasts: 'podcasts',
   saves: 'saves',
 };
-/** What free users get once and not each month, with the name of one. */
+/** What free users get once and not each month, with the name of one. The app gives a topic list and a lesson to each of the two free subjects. */
 const SAMPLES: Partial<Record<Kind, string>> = { exams: 'practice exam', paths: 'topic list', topics: 'AI lesson', podcasts: 'podcast' };
 export const BONUS_REPLIES = 5;
+/** Rewarded ads that count in one month. */
+const BONUSES_A_MONTH = 10;
 const DAY_SECONDS = 86_400;
 
 export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTotals, now: () => Date = () => new Date()): Limits {
@@ -126,7 +128,8 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
         throw new UserError(429, `You have used all ${limit} ${NAMES[kind]} for this month. You get more on ${reset}.`);
       }
       const day = now().toISOString().slice(0, 10);
-      if (!(await add(`${day}_total_${kind}`, 1, totals[kind], seconds))) {
+      const plan = user.pro ? 'pro' : 'free';
+      if (!(await add(`${day}_total_${plan}_${kind}`, 1, totals[plan][kind], seconds))) {
         await giveBack();
         throw new UserError(429, 'Learnstead is very busy today. Please try again tomorrow.');
       }
@@ -136,9 +139,18 @@ export function dynamoLimits(db: DynamoDBClient, table: string, totals: DailyTot
     async addBonusReplies(user) {
       const { name, expiresAt } = period('replies', user);
       const day = now().toISOString().slice(0, 10);
+      const counted: string[] = [];
       for (const id of owners(user)) {
-        if (!(await add(`${day}_bonus_${id}`, 1, 1, expiresAt))) {
-          throw new UserError(429, 'You can get extra replies once a day. Try again tomorrow.');
+        for (const [own, limit, message] of [
+          [`${day}_bonus_${id}`, 1, 'You can get extra replies once a day. Try again tomorrow.'],
+          [`${name}_bonuses_${id}`, BONUSES_A_MONTH, 'You have used all extra replies for this month.'],
+        ] as const) {
+          if (await add(own, 1, limit, expiresAt)) {
+            counted.push(own);
+            continue;
+          }
+          for (const done of counted) await add(done, -1, limit, expiresAt);
+          throw new UserError(429, message);
         }
       }
       // The count goes down, which leaves room for more replies.

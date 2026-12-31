@@ -86,7 +86,10 @@ private enum class Blank(val start: String, val why: String) {
 
 private class Option(val label: String, val hint: String? = null, val art: Int? = null, /** On the board, when it differs. */ val written: String = label)
 
-private val SUBJECTS = listOf("Biology", "Chemistry", "Physics", "Maths", "History", "Geography", "Business", "Computer Science")
+/** All subjects of the app. */
+val SUBJECTS = listOf("Biology", "Chemistry", "Physics", "Maths", "History", "Geography", "Business", "Computer Science")
+/** What the student can still add. */
+fun newSubjects(state: StudyState) = SUBJECTS.filter { name -> state.data.subjects.none { it.name.equals(name, ignoreCase = true) } }
 private val CLASSES = listOf(Stage.CLASS_8, Stage.CLASS_9, Stage.CLASS_10, Stage.CLASS_11, Stage.CLASS_12, Stage.COLLEGE, Stage.UNIVERSITY)
 private const val OUTSIDE = "Not in school"
 private val REASONS = listOf(Stage.WORK to Option("my work", "Real cases, short lessons"), Stage.EXAM to Option("an exam", "The topics of that exam"), Stage.MYSELF to Option("myself", "From the basics, at my speed"))
@@ -111,7 +114,7 @@ fun WelcomeScreen(model: StudyViewModel) {
         return
     }
     Sentence(
-        null, TeachStyle.YOUNG,
+        SUBJECTS, null, TeachStyle.YOUNG,
         onReturn = if (account == null) null else ({ back = true }),
         onBack = null,
     ) { subject, learner, age ->
@@ -122,10 +125,10 @@ fun WelcomeScreen(model: StudyViewModel) {
 /** The same sentence for one more subject. The age is known already. */
 @Composable
 fun NewSubjectScreen(state: StudyState, model: StudyViewModel, onDone: () -> Unit, onBack: () -> Unit) =
-    Sentence(state.profile.age, state.profile.teachStyle, null, onBack) { subject, learner, _ -> model.addSubject(model.newSubject(subject, learner)); onDone() }
+    Sentence(newSubjects(state), state.profile.age, state.profile.teachStyle, null, onBack) { subject, learner, _ -> model.addSubject(model.newSubject(subject, learner)); onDone() }
 
 @Composable
-private fun Sentence(knownAge: Int?, style: TeachStyle, onReturn: (() -> Unit)?, onBack: (() -> Unit)?, onDone: (String, Learner, Int) -> Unit) {
+private fun Sentence(subjects: List<String>, knownAge: Int?, style: TeachStyle, onReturn: (() -> Unit)?, onBack: (() -> Unit)?, onDone: (String, Learner, Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var at by rememberSaveable { mutableIntStateOf(0) }
     var subject by rememberSaveable { mutableStateOf("") }
@@ -133,7 +136,6 @@ private fun Sentence(knownAge: Int?, style: TeachStyle, onReturn: (() -> Unit)?,
     var outside by rememberSaveable { mutableStateOf(false) }
     var age by rememberSaveable { mutableStateOf(knownAge) }
     var skill by rememberSaveable { mutableStateOf<Skill?>(null) }
-    var typing by rememberSaveable { mutableStateOf(false) }
     var tooYoung by rememberSaveable { mutableStateOf(false) }
     var busy by rememberSaveable { mutableStateOf(false) }
 
@@ -160,15 +162,15 @@ private fun Sentence(knownAge: Int?, style: TeachStyle, onReturn: (() -> Unit)?,
             else onDone(subject.trim(), stage!!.let { Learner(it.level, skill!!, StudyAim.PASS, it) }, age!!)
         }
     }
-    fun before() { if (typing) typing = false else if (tooYoung) tooYoung = false else if (at > 0) at-- else onBack?.invoke() }
-    BackHandler(typing || tooYoung || at > 0 || onBack != null, ::before)
+    fun before() { if (tooYoung) tooYoung = false else if (at > 0) at-- else onBack?.invoke() }
+    BackHandler(tooYoung || at > 0 || onBack != null, ::before)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding(), Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
             Board(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().heightIn(min = if (outside) 262.dp else 224.dp).padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.spacedBy(10.dp)) {
                     blanks.take(at + 1).forEachIndexed { i, blank ->
-                        SentenceLine(if (blank == Blank.STAGE && outside) "I am" else blank.start, written(blank), i == at) { if (!busy && i < at) { typing = false; at = i } }
+                        SentenceLine(if (blank == Blank.STAGE && outside) "I am" else blank.start, written(blank), i == at) { if (!busy && i < at) at = i }
                     }
                 }
             }
@@ -186,27 +188,17 @@ private fun Sentence(knownAge: Int?, style: TeachStyle, onReturn: (() -> Unit)?,
                 return@Column
             }
             AnimatedContent(
-                now to typing,
+                now,
                 transitionSpec = {
-                    val side = if (targetState.first >= initialState.first) 1 else -1
+                    val side = if (targetState >= initialState) 1 else -1
                     (slideInHorizontally(arrival()) { side * it / 3 } + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(tween(180)) { -side * it / 4 } + fadeOut(tween(140)))
                 },
                 label = "options",
-            ) { (blank, types) ->
+            ) { blank ->
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     when (blank) {
-                        Blank.SUBJECT -> if (types) {
-                            var name by rememberSaveable { mutableStateOf("") }
-                            val save = { if (name.isNotBlank()) { val chosen = name.trim().replaceFirstChar(Char::uppercase); pick { subject = chosen; typing = false } } }
-                            OutlinedTextField(
-                                name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("Any subject") }, singleLine = true, shape = MaterialTheme.shapes.medium,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { save() }),
-                            )
-                            MainButton("Write it on the board", enabled = name.isNotBlank(), onClick = save)
-                            TextButton({ typing = false }, Modifier.align(Alignment.CenterHorizontally)) { Text("Show the list") }
-                        } else {
-                            Grid(SUBJECTS.map { Option(it, art = subjectArt(it)) }, subject) { i -> pick { subject = SUBJECTS[i] } }
-                            TextButton({ typing = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Type another subject") }
+                        Blank.SUBJECT -> {
+                            Grid(subjects.map { Option(it, art = subjectArt(it)) }, subject) { i -> pick { subject = subjects[i] } }
                             if (onReturn != null) TextButton(onReturn, Modifier.align(Alignment.CenterHorizontally)) { Text("I have used Learnstead before", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         Blank.STAGE -> Grid(CLASSES.map { Option(it.label) } + Option(OUTSIDE), if (outside) OUTSIDE else stage?.label) { i ->

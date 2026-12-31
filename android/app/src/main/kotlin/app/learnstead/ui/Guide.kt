@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import app.learnstead.R
 import app.learnstead.core.FREE_LECTURE_MINUTES
+import app.learnstead.core.FREE_SUBJECTS
 import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Use
 
@@ -51,8 +52,8 @@ private val HelpTopics = listOf(
     "Free and Pro" to listOf(
         HelpTopic(
             "What is included",
-            "Free: ${Use.SETS.free} study sets and ${Use.REPLIES.free} tutor replies a month, ${Use.SOLVES.free} solved questions, ${Use.PAPERS.free} written tests or graded papers, one podcast, one short lecture, one practice exam, one subject and one topic list with its first topic, with ads. " +
-                "Pro: ${Use.SETS.pro} sets, ${Use.REPLIES.pro} replies and ${Use.EXAMS.pro} exams a month, ${Use.SOLVES.pro} solved questions, ${Use.PAPERS.pro} written tests or graded papers, ${Use.PODCASTS.pro} podcasts, lectures up to $PRO_LECTURE_MINUTES minutes, ${Use.TOPICS.pro} AI topics a month with a start test and extra lessons, more subjects, a personal plan and no ads.",
+            "Free: ${Use.SETS.free} study sets and ${Use.REPLIES.free} tutor replies a month, ${Use.SOLVES.free} solved questions, ${Use.PAPERS.free} written tests or graded papers, one podcast, one short lecture, one practice exam and $FREE_SUBJECTS subjects that stay the same, each with a topic list and its first topic, with ads. " +
+                "Pro: ${Use.SETS.pro} sets, ${Use.REPLIES.pro} replies and ${Use.EXAMS.pro} exams a month, ${Use.SOLVES.pro} solved questions, ${Use.PAPERS.pro} written tests or graded papers, ${Use.PODCASTS.pro} podcasts, lectures up to $PRO_LECTURE_MINUTES minutes, ${Use.TOPICS.pro} AI topics a month with a start test and extra lessons, all ${SUBJECTS.size} subjects, topic lists from your own book, a personal plan and no ads.",
             Kind.CARDS, R.drawable.art_crown,
         ),
     ),
