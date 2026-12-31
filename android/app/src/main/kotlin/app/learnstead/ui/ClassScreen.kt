@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -311,12 +312,7 @@ private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
                     Text("Topics", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                if (state.path.isNotEmpty()) {
-                    val part by animateFloatAsState(state.topicsDone.toFloat() / state.path.size, tween(700), label = "done")
-                    Box(Modifier.fillMaxWidth().height(6.dp).background(colors.outlineVariant, CircleShape)) {
-                        if (part > 0f) Box(Modifier.fillMaxWidth(part).height(6.dp).background(CardLevel.MASTERED.bright, CircleShape))
-                    }
-                }
+                if (state.path.isNotEmpty()) key(state.subject.id) { TopicRun(state.topicsDone, state.path.size) }
             }
             androidx.compose.foundation.Canvas(Modifier.size(13.dp, 8.dp).graphicsLayer { rotationZ = turned }) {
                 val thick = 2.2.dp.toPx()

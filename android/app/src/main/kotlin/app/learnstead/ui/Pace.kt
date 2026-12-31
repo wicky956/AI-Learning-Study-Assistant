@@ -1,6 +1,7 @@
 package app.learnstead.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -55,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.learnstead.core.CardLevel
 import app.learnstead.sound.Sound
 import kotlin.math.PI
 import kotlin.math.abs
@@ -237,6 +239,54 @@ fun RunBar(progress: Float, color: Color) {
         val moving = abs(progress - shown) > 0.002f
         val step = if (moving) sin(shown * size.width / r * 1.6f) else 0f
         drawPace(Offset(tip, top - r * 1.5f), r, if (progress >= 1f) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.25f)
+    }
+}
+
+/** The topics as a track: one dot for each, a flag at the end, and Pace at the last one that is done. After a finished topic Pace runs on to the next dot. */
+@Composable
+fun TopicRun(done: Int, all: Int) {
+    // What the student has seen already. A topic is finished on another page, so the run waits until this one is back.
+    var seen by rememberSaveable { mutableIntStateOf(done) }
+    val place = remember { Animatable(seen.toFloat()) }
+    val party = remember { Animatable(1f) }
+    LaunchedEffect(done) {
+        if (place.value == done.toFloat()) return@LaunchedEffect
+        delay(450)
+        place.animateTo(done.toFloat(), tween(1_100, easing = FastOutSlowInEasing))
+        seen = done
+        party.snapTo(0f)
+        party.animateTo(1f, tween(700))
+    }
+    val colors = MaterialTheme.colorScheme
+    val lids by blink()
+    val showsPace = LocalLook.current.showsPace
+    Canvas(Modifier.fillMaxWidth().height(if (showsPace) 40.dp else 14.dp)) {
+        val thick = 6.dp.toPx()
+        val r = 11.dp.toPx()
+        val line = size.height - 5.dp.toPx()
+        val from = if (showsPace) r else thick
+        val to = size.width - 14.dp.toPx()
+        fun x(topic: Float) = from + (to - from) * topic / all
+        val at = place.value
+        drawLine(colors.outlineVariant, Offset(from, line), Offset(to, line), thick, StrokeCap.Round)
+        if (at > 0f) drawLine(CardLevel.MASTERED.bright, Offset(from, line), Offset(x(at), line), thick, StrokeCap.Round)
+        if (all <= 20) for (topic in 1 until all) drawCircle(if (topic <= at) Color.White else colors.onSurfaceVariant.copy(alpha = 0.45f), 1.5.dp.toPx(), Offset(x(topic.toFloat()), line))
+        // The flag at the end.
+        val pole = Offset(to, line)
+        drawLine(colors.onSurfaceVariant, pole, pole - Offset(0f, 21.dp.toPx().coerceAtMost(line)), 2.dp.toPx(), StrokeCap.Round)
+        if (showsPace) {
+            val top = line - 21.dp.toPx()
+            drawPath(Path().apply { moveTo(to, top); lineTo(to + 12.dp.toPx(), top + 4.5.dp.toPx()); lineTo(to, top + 9.dp.toPx()); close() }, if (at >= all) CardLevel.MASTERED.bright else colors.vivid)
+            val moving = place.isRunning && at != place.targetValue
+            val step = if (moving) sin(x(at) / r * 1.9f) else 0f
+            val hop = if (party.value < 1f) abs(sin(party.value * PI.toFloat() * 2)) * (1 - party.value) * 0.5f else 0f
+            val center = Offset(x(at).coerceAtMost(to - r * 1.05f), line - r * 1.55f)
+            if (party.value < 1f) repeat(8) { i ->
+                val turn = i * PI.toFloat() / 4 + 0.4f
+                drawCircle(CHALKS[i % CHALKS.size].copy(alpha = 1 - party.value), 2.dp.toPx(), center + Offset(cos(turn), sin(turn) * 0.8f) * (r * (1.1f + party.value * 1.4f)))
+            }
+            drawPace(center, r, if (at >= all || party.value < 1f) Mood.CHEER else Mood.CALM, lids, step, abs(step) * 0.25f + hop)
+        }
     }
 }
 
