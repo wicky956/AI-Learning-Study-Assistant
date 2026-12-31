@@ -136,12 +136,15 @@ fun BlankScreen(session: BlankSession?, set: FullSet?, onAnswer: (String) -> Uni
 private fun BlankView(session: BlankSession, item: Blank, typing: Boolean, onSwitch: () -> Unit, onAnswer: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
+    val stars = LocalStars.current
+    val place = remember { Spot() }
     val open = session.given == null
     fun give(text: String) {
         if (!open) return
         val right = Blanks.matches(text, item.answer)
         touch.performHapticFeedback(if (right) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         sounds.play(if (right) Sound.RIGHT else Sound.WRONG, if (right) session.inARow else 0)
+        if (right) place.center()?.let(stars::send)
         onAnswer(text)
     }
     Hint(if (typing) "Type the missing word." else "Which word is missing?")
@@ -154,7 +157,7 @@ private fun BlankView(session: BlankSession, item: Blank, typing: Boolean, onSwi
         }
         append(item.after)
     }
-    Box(Modifier.fillMaxWidth().burst(session.wasRight).card(26.dp).padding(horizontal = 20.dp, vertical = 26.dp)) {
+    Box(Modifier.fillMaxWidth().spot(place).burst(session.wasRight).card(26.dp).padding(horizontal = 20.dp, vertical = 26.dp)) {
         Text(
             line, Modifier.semantics { if (open) contentDescription = "${item.before} blank ${item.after}" },
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, lineHeight = MaterialTheme.typography.headlineMedium.lineHeight,
@@ -190,7 +193,7 @@ private fun BlankView(session: BlankSession, item: Blank, typing: Boolean, onSwi
 
 /** A word or one half of a pair. */
 @Composable
-private fun RowScope.Tile(text: String, look: ChoiceLook, enabled: Boolean, small: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.Tile(text: String, look: ChoiceLook, enabled: Boolean, small: Boolean = false, spot: Spot? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = when (look) {
         // Not the app color: orange is too close to the red of a wrong try.
@@ -200,7 +203,7 @@ private fun RowScope.Tile(text: String, look: ChoiceLook, enabled: Boolean, smal
         else -> null
     }
     Push(
-        onClick, Modifier.weight(1f).fillMaxHeight().react(look).semantics { if (look == ChoiceLook.SELECTED) selected = true },
+        onClick, Modifier.weight(1f).fillMaxHeight().then(if (spot == null) Modifier else Modifier.spot(spot)).react(look).semantics { if (look == ChoiceLook.SELECTED) selected = true },
         accent?.copy(alpha = 0.12f)?.compositeOver(colors.surfaceContainerLow) ?: colors.surfaceContainerLow,
         accent?.darker(0.1f) ?: colors.outlineVariant.darker(0.06f), enabled = enabled, fades = false, line = accent ?: colors.outlineVariant, sound = null,
     ) {
@@ -309,12 +312,14 @@ fun MatchScreen(session: MatchSession?, now: () -> Long, onPick: (String, Boolea
     }
     val sounds = LocalSounds.current
     val touch = LocalHapticFeedback.current
+    val stars = LocalStars.current
+    val places = remember(session.pairs) { mutableMapOf<String, Spot>() }
     RunBar(session.found.size.toFloat() / session.pairs.size, Kind.STREAK.bright)
     Hint("Tap a question, then its answer.")
     fun pick(id: String, left: Boolean) {
         val after = session.pick(id, left, now())
         when {
-            after.found.size > session.found.size -> { sounds.play(Sound.RIGHT, session.found.size); touch.performHapticFeedback(HapticFeedbackType.Confirm) }
+            after.found.size > session.found.size -> { sounds.play(Sound.RIGHT, session.found.size); places[id]?.center()?.let(stars::send); touch.performHapticFeedback(HapticFeedbackType.Confirm) }
             after.misses > session.misses -> { sounds.play(Sound.WRONG, 0); touch.performHapticFeedback(HapticFeedbackType.Reject) }
             else -> sounds.play(Sound.POP, 0)
         }
@@ -322,21 +327,21 @@ fun MatchScreen(session: MatchSession?, now: () -> Long, onPick: (String, Boolea
     }
     session.left.zip(session.right).forEachIndexed { i, (l, r) ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 76.dp).arrive(60 + i * 60), Arrangement.spacedBy(12.dp)) {
-            Half(session, l, true) { pick(l, true) }
-            Half(session, r, false) { pick(r, false) }
+            Half(session, l, true, places.getOrPut(l) { Spot() }) { pick(l, true) }
+            Half(session, r, false, null) { pick(r, false) }
         }
     }
 }
 
 @Composable
-private fun RowScope.Half(session: MatchSession, id: String, left: Boolean, onClick: () -> Unit) {
+private fun RowScope.Half(session: MatchSession, id: String, left: Boolean, spot: Spot?, onClick: () -> Unit) {
     val look = when {
         id in session.found -> ChoiceLook.RIGHT
         id == if (left) session.wrong?.first else session.wrong?.second -> ChoiceLook.WRONG
         id == if (left) session.pickedLeft else session.pickedRight -> ChoiceLook.SELECTED
         else -> ChoiceLook.OPEN
     }
-    Tile(if (left) session.question(id) else session.answer(id), look, enabled = look != ChoiceLook.RIGHT, small = true, onClick = onClick)
+    Tile(if (left) session.question(id) else session.answer(id), look, enabled = look != ChoiceLook.RIGHT, small = true, spot = spot, onClick = onClick)
 }
 
 @Composable

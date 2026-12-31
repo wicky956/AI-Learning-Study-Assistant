@@ -1,118 +1,148 @@
-"""Makes the sounds of the app: python3 tools/make_sounds.py <folder with a checkout of github.com/mirli-ai/soundbox>
+"""Makes all sounds of the app: python3 tools/make_sounds.py [folder]
 
-Needs numpy and ffmpeg. Most sounds are samples of SoundBox (Mirli), made with Stable Audio 3.0 Small SFX. They are cut, tuned to
-C major and set to a level here. Their terms are the Stability AI Community License: free for people and companies with less than
-1 million US dollars of revenue a year, and an Enterprise License above that.
-The sound of a wrong answer is made here, because it has to be soft and must not sound like an alarm.
-The sounds of the board (chalk, wipe and stamp) are made here too. Without a folder, only the sounds that are made here are written.
+Needs numpy and ffmpeg. Every sound is computed here, so none of them has the license of somebody else.
+They are one family: a soft mallet on wood, warm air and a small room around them. All notes are from the C major
+pentatonic scale, so any two of them fit together. Nothing starts hard, and there is little above 3 kHz, which is what
+makes a phone speaker sound sharp. LEVELS says how loud each one is: often means quiet, rare may be a little louder.
 """
-import glob
 import os
 import subprocess
 import sys
 import numpy as np
 
 RATE = 44_100
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/res/raw")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/src/main/res/raw")
+
+C4, E4, G4, A4, C5, D5, E5, G5, A5, C6, D6, E6 = (261.63 * 2 ** (n / 12) for n in (0, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28))
+
+# The loudest 50 ms in dB below full scale, without the lows that a phone cannot play.
+LEVELS = {
+    "chalk": -34, "tap": -32, "wipe": -32, "swipe": -31, "flip": -30, "count": -32, "pop": -29, "jump": -29,
+    "wrong": -26, "stamp": -26, "right": -24, "ready": -24, "finish": -22.5, "badge": -22,
+}
 
 
-def sample(name, start=0.0, end=None, speed=1.0):
-    """A part of a sample, in seconds. A [speed] below 1 makes it lower and longer."""
-    path = glob.glob(os.path.join(sys.argv[1], "site/public/sfx/*", name + ".mp3"))[0]
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    x = np.frombuffer(raw, "<f4").astype(float)
-    x = x[int(start * RATE) : None if end is None else int(end * RATE)]
-    x = np.interp(np.arange(0, len(x) - 1, speed), np.arange(len(x)), x)
-    n = int(0.002 * RATE)
-    x[:n] *= np.linspace(0, 1, n)
-    return x / np.abs(x).max()
-
-
-def note(freq, seconds, ring, bright, attack):
-    """A small wooden bar: the tone rings, the overtones die quickly."""
-    t = np.arange(int(seconds * RATE)) / RATE
-    tone = np.sin(2 * np.pi * freq * t) * np.exp(-t / ring)
-    tone += bright * 0.32 * np.sin(2 * np.pi * freq * 2 * t) * np.exp(-t / (ring * 0.55))
-    tone += bright * 0.16 * np.sin(2 * np.pi * freq * 3.93 * t) * np.exp(-t / (ring * 0.2))
-    return tone * np.minimum(1, t / attack)
+def time(seconds):
+    return np.arange(int(seconds * RATE)) / RATE
 
 
 def low(x, hz):
     """Takes the sharp top away."""
-    spec = np.fft.rfft(x)
-    return np.fft.irfft(spec / (1 + (np.fft.rfftfreq(len(x), 1 / RATE) / hz) ** 4), len(x))
+    return np.fft.irfft(np.fft.rfft(x) / (1 + (np.fft.rfftfreq(len(x), 1 / RATE) / hz) ** 4), len(x))
 
 
 def high(x, hz):
-    """Takes the rumble away, which a phone cannot play."""
     f = np.fft.rfftfreq(len(x), 1 / RATE)
     return np.fft.irfft(np.fft.rfft(x) * (f / hz) ** 4 / (1 + (f / hz) ** 4), len(x))
 
 
-def mix(parts):
+def soft(t, attack):
+    """A start without a click."""
+    return np.sin(np.pi / 2 * np.minimum(1, t / attack)) ** 2
+
+
+def mallet(freq, ring=0.3, attack=0.009, bright=1.0):
+    """A felt mallet on a wooden bar. Two strings that are almost in tune make it warm."""
+    t = time(ring * 5)
+    tone = sum(np.sin(2 * np.pi * freq * d * t) for d in (0.9992, 1.0008)) / 2 * np.exp(-t / ring)
+    tone += 0.20 * bright * np.sin(2 * np.pi * 2 * freq * t) * np.exp(-t / (ring * 0.45))
+    tone += 0.07 * bright * np.sin(2 * np.pi * 3 * freq * t) * np.exp(-t / (ring * 0.2))
+    return tone * soft(t, attack)
+
+
+def pad(freqs, seconds, rise):
+    """A quiet chord that swells and leaves, below the melody."""
+    t = time(seconds)
+    tone = sum(np.sin(2 * np.pi * f * d * t + i) for i, f in enumerate(freqs) for d in (0.998, 1.002))
+    return tone / len(freqs) * soft(t, rise) * np.sin(np.pi / 2 * np.clip((seconds - t) / (seconds - rise), 0, 1)) ** 2
+
+
+def glide(start, end, seconds, ring):
+    """A drop of water: one tone that bends upwards."""
+    t = time(ring * 5 + seconds)
+    freq = start * (end / start) ** (1 - (1 - np.minimum(1, t / seconds)) ** 2)
+    return np.sin(2 * np.pi * np.cumsum(freq) / RATE) * soft(t, 0.008) * np.exp(-np.maximum(0, t - seconds * 0.5) / ring)
+
+
+def air(seconds, seed, lowest, highest, peak=0.4):
+    """Air that swells and fades."""
+    t = time(seconds) / seconds
+    x = high(low(np.random.default_rng(seed).normal(0, 1, len(t)), highest), lowest)
+    return x * np.where(t < peak, np.sin(np.pi / 2 * t / peak), np.cos(np.pi / 2 * (t - peak) / (1 - peak))) ** 2
+
+
+def mix(*parts):
+    """Each part is its start in seconds, its volume and its sound."""
     out = np.zeros(max(int(at * RATE) + len(x) for at, _, x in parts))
     for at, volume, x in parts:
         out[int(at * RATE) :][: len(x)] += volume * x
     return out
 
 
-def save(name, x, peak, fade=0.03):
-    n = min(int(fade * RATE), len(x))
-    x[-n:] *= np.linspace(1, 0, n) ** 2
-    pcm = (x / np.abs(x).max() * peak * 32767).astype("<i2").tobytes()
+def room(x, wet, seconds=0.5):
+    """A small warm room, a little different for each ear."""
+    out = []
+    for ear in (1, 2):
+        t = time(seconds)
+        tail = low(np.random.default_rng(ear).normal(0, 1, len(t)), 2_200) * np.exp(-t / (seconds / 5)) * soft(t, 0.012)
+        tail /= np.sqrt((tail**2).sum())
+        n = len(x) + len(t)
+        out.append(np.pad(x, (0, len(t))) + wet * np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(tail, n), n))
+    return np.array(out)
+
+
+def loudness(x):
+    heard = high(x.mean(0), 350)
+    n = int(0.05 * RATE)
+    heard = np.pad(heard, (0, n))
+    return 10 * np.log10(np.convolve(heard**2, np.ones(n) / n, "valid").max())
+
+
+def save(name, x, seconds, wet=0.2, top=3_800):
+    x = np.array([low(ear, top) for ear in room(x, wet)])[:, : int(seconds * RATE)]
+    n = int(min(0.25, seconds / 3) * RATE)
+    x[:, -n:] *= np.linspace(1, 0, n) ** 2
+    x *= 10 ** ((LEVELS[name] - loudness(x)) / 20)
+    assert np.abs(x).max() < 0.5, name
     subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-",
-         "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "4", os.path.join(OUT, f"sound_{name}.ogg")],
-        input=pcm, check=True,
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
+         "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", os.path.join(OUT, f"sound_{name}.ogg")],
+        input=x.T.astype("<f4").tobytes(), check=True,
     )
 
 
-def noise(seconds, seed, lowest, highest):
-    """Hiss between two pitches."""
-    return high(low(np.random.default_rng(seed).normal(0, 1, int(seconds * RATE)), highest), lowest)
+# Under the finger, many times a day.
+save("tap", mix((0, 1, mallet(C5, 0.028, 0.004, 0.6)), (0, 0.25, air(0.03, 1, 300, 1_200, 0.2))), 0.16, 0.12)
+save("pop", glide(G4, C5, 0.05, 0.045), 0.3)
+save("jump", glide(E4 * 1.5, G5, 0.13, 0.06), 0.45)
+save("flip", mix((0, 1, air(0.24, 2, 350, 1_700, 0.55)), (0.2, 0.5, mallet(G4, 0.05, 0.006, 0.5))), 0.42)
+save("swipe", mix((0, 1, air(0.22, 3, 400, 2_000, 0.3)), (0.03, 0.22, glide(C5, G5, 0.12, 0.04))), 0.36)
+
+# The board.
+def stroke(seconds, seed, middle):
+    """Chalk that glides. The grain is what tells it from air."""
+    t = time(seconds)
+    grain = 0.7 + 0.3 * low(np.random.default_rng(seed + 9).normal(0, 6, len(t)), 90)
+    return air(seconds, seed, middle * 0.6, middle * 1.4, 0.25) * grain
 
 
-def chalk():
-    """Two short strokes on a board: a dry scratch that sticks and slips, and a tick where the chalk lands."""
-    parts = []
-    for at, seconds, pitch, volume in [(0, 0.075, 2_700, 0.8), (0.085, 0.12, 3_300, 1)]:
-        t = np.arange(int(seconds * RATE)) / RATE
-        grain = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 190 * t + 2 * np.sin(2 * np.pi * 31 * t)))
-        shape = np.minimum(1, t / 0.006) * np.exp(-t / (seconds * 0.6))
-        parts.append((at, volume, noise(seconds, pitch, pitch * 0.6, pitch * 1.5) * low(grain, 2_500) * shape))
-        parts.append((at, volume * 2.2, note(820 if at else 740, 0.03, 0.006, 1.5, 0.0008)))
-    return mix(parts)
+save("chalk", mix((0, 0.8, stroke(0.09, 4, 1_500)), (0.1, 1, stroke(0.14, 5, 1_750)), (0, 0.8, mallet(G4, 0.012, 0.003, 0.4)), (0.1, 0.8, mallet(A4, 0.012, 0.003, 0.4))), 0.32, 0.12)
+save("wipe", mix((0, 1, air(0.3, 6, 260, 1_100)), (0.22, 0.8, air(0.32, 7, 260, 1_000))), 0.62, 0.15)
+save("stamp", mix((0, 1, mallet(G4, 0.09, 0.005)), (0.0, 0.7, mallet(C5, 0.16, 0.008)), (0, 0.6, air(0.05, 8, 200, 900, 0.15))), 0.7, 0.25)
+save("count", mix(*((sum(0.07 + 0.012 * j for j in range(i)), 0.6 + 0.07 * i, mallet(f, 0.05, 0.006, 0.4)) for i, f in enumerate((C5, D5, E5, G5, A5, C6)))), 0.95)
 
+# Answers. A wrong one is as kind as a right one, only lower and without a finish.
+save("right", mix((0, 0.8, mallet(E5, 0.16)), (0.09, 1, mallet(G5, 0.26)), (0, 0.35, mallet(C5, 0.3, 0.02))), 0.95, 0.28)
+save("wrong", mix((0, 1, mallet(E5 / 1.189207, 0.1, 0.014, 0.5)), (0.13, 0.9, mallet(C5, 0.16, 0.016, 0.5))), 0.7, 0.22)
 
-def wipe():
-    """A felt eraser that goes over the board: soft air that swells and fades twice."""
-    t = np.arange(int(0.46 * RATE)) / RATE
-    swell = np.sin(np.pi * np.minimum(1, t / 0.25)) ** 1.5 * (t < 0.25) + 0.8 * np.sin(np.pi * np.clip((t - 0.2) / 0.26, 0, 1)) ** 1.5
-    return noise(0.46, 5, 260, 1_500) * swell
-
-
-def stamp():
-    """The grade lands on the board: a soft wooden knock with a little ring."""
-    return mix([(0, 1, note(196.0, 0.3, 0.06, 1.6, 0.002)), (0, 0.5, note(523.25, 0.34, 0.12, 0.7, 0.003)), (0, 1.2, noise(0.03, 3, 300, 1_800) * np.linspace(1, 0, int(0.03 * RATE)) ** 2)])
-
-
-save("wrong", mix([(0, 1, note(440.0, 0.3, 0.09, 2.2, 0.01)), (0.11, 0.85, note(329.63, 0.34, 0.11, 2.2, 0.01))]), 0.6)
-save("chalk", chalk(), 0.34)
-save("wipe", wipe(), 0.4, 0.05)
-save("stamp", stamp(), 0.62, 0.1)
-if len(sys.argv) < 2:
-    sys.exit("The other sounds need a checkout of SoundBox.")
-
-marimba = "notif-marimba-triple"
-save("tap", low(sample("ui-tab-switch"), 3_500), 0.35, 0.012)
-save("pop", sample("notif-chat-message-pop"), 0.5, 0.02)
-save("flip", high(sample("whoosh-page-flip-air", 0.13), 160), 0.55)
-save("swipe", sample("ui-swipe-tick"), 0.45)
-save("jump", low(sample("powerup-double-jump"), 5_000), 0.4, 0.12)
-save("count", high(low(sample("ui-slider-detent"), 6_000), 150), 0.35)
-save("right", mix([(0, 1, sample("notif-ios-style-ping", speed=2 / 3)[: int(0.62 * RATE)]), (0, 0.3, sample("notif-chat-message-pop"))]), 0.7, 0.4)
-save("ready", sample("powerup-stat-boost-chime"), 0.7, 0.25)
-save("finish", mix([(0, 1, sample(marimba)), (0.55, 0.16, sample("ui-success-chime-warm", speed=0.5)[: int(0.9 * RATE)])]), 0.8, 0.4)
-save("badge", mix([
-    (0, 0.9, sample(marimba)), (0.62, 1, sample(marimba, speed=2)), (0.95, 0.3, sample("ui-success-chime-warm")), (0.95, 0.3, sample("game-loot-drop")),
-]), 0.85, 0.5)
+# Rare moments.
+save("ready", mix((0, 0.8, mallet(C5, 0.3)), (0.12, 0.85, mallet(E5, 0.3)), (0.24, 1, mallet(G5, 0.42)), (0, 0.3, pad((C4, G4), 1.4, 0.3))), 1.7, 0.32)
+save("finish", mix(
+    (0, 0.8, mallet(G4, 0.35)), (0.13, 0.85, mallet(C5, 0.35)), (0.26, 0.9, mallet(E5, 0.4)), (0.42, 1, mallet(G5, 0.55)), (0.42, 0.4, mallet(C6, 0.4, 0.014)),
+    (0, 0.4, pad((C4, G4, E5), 2.2, 0.5)),
+), 2.4, 0.34)
+save("badge", mix(
+    (0, 0.8, mallet(C5, 0.35)), (0.12, 0.85, mallet(E5, 0.35)), (0.24, 0.9, mallet(G5, 0.4)), (0.4, 1, mallet(C6, 0.5, 0.012)),
+    (0.72, 0.5, mallet(G5, 0.4)), (0.84, 0.5, mallet(A5, 0.4)), (0.98, 0.6, mallet(D6, 0.45, 0.014)), (1.14, 0.55, mallet(E6, 0.5, 0.016)),
+    (0, 0.45, pad((C4, G4, D5, E5), 2.9, 0.7)),
+), 3.1, 0.36)

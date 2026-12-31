@@ -51,7 +51,7 @@ fun Modifier.pop(wait: Int = 0): Modifier {
     val scale = remember { Animatable(if (seen) 1f else 0f) }
     LaunchedEffect(Unit) {
         delay(wait.toLong())
-        scale.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
+        scale.animateTo(1f, spring(0.62f, 320f))
         seen = true
     }
     return graphicsLayer { scaleX = scale.value; scaleY = scale.value; alpha = (scale.value * 2).coerceIn(0f, 1f) }
@@ -91,16 +91,20 @@ fun Modifier.shine(on: Boolean): Modifier {
     }
 }
 
-/** Small sparks fly from the edge when [on] turns true. */
+/** A soft ring of light and small sparks leave the edge when [on] turns true. */
 @Composable
 fun Modifier.burst(on: Boolean): Modifier {
     val time = remember { Animatable(0f) }
-    LaunchedEffect(on) { if (on) time.animateTo(1f, tween(700, 60, LinearEasing)) }
+    LaunchedEffect(on) { if (on) time.animateTo(1f, tween(900, 60, LinearEasing)) }
     return drawWithContent {
         drawContent()
         val t = time.value
         if (t <= 0f || t >= 1f) return@drawWithContent
         val out = 1 - (1 - t) * (1 - t)
+        val wide = 16.dp.toPx() * out
+        drawRoundRect(
+            Gold, Offset(-wide, -wide), Size(size.width + 2 * wide, size.height + 2 * wide), CornerRadius(14.dp.toPx() + wide), Stroke(3.dp.toPx() * (1 - t) + 0.5f), alpha = 0.6f * (1 - t),
+        )
         repeat(18) { i ->
             val angle = 2 * PI * i / 18
             val edge = Offset(center.x + cos(angle).toFloat() * size.width / 2, center.y + sin(angle).toFloat() * size.height / 2)

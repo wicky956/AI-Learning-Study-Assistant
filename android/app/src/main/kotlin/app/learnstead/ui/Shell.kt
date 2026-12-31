@@ -171,7 +171,7 @@ fun BottomRow(route: String?, onOpen: (MainTab) -> Unit) {
         Row(Modifier.widthIn(max = 560.dp).padding(horizontal = 8.dp)) {
             MainTab.entries.forEach { tab ->
                 val selected = (route ?: MainTab.CLASS.name) == tab.name
-                val on by animateFloatAsState(if (selected) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "tab")
+                val on by animateFloatAsState(if (selected) 1f else 0f, spring(0.55f, 300f), label = "tab")
                 val ink = if (selected) colors.primary else colors.onSurfaceVariant
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).selectable(selected, role = Role.Tab) { sounds.play(Sound.TAP, 0); onOpen(tab) }.heightIn(min = 58.dp).padding(vertical = 7.dp),
@@ -184,7 +184,7 @@ fun BottomRow(route: String?, onOpen: (MainTab) -> Unit) {
                             if (on > 0.01f) drawRoundRect(colors.primaryContainer, Offset((size.width - wide) / 2, 0f), Size(wide, size.height), CornerRadius(size.height / 2), alpha = on.coerceIn(0f, 1f))
                         },
                         Alignment.Center,
-                    ) { Icon(painterResource(tab.icon), null, Modifier.size(21.dp).graphicsLayer { translationY = -on * 1.dp.toPx() }, tint = ink) }
+                    ) { Icon(painterResource(tab.icon), null, Modifier.size(21.dp).graphicsLayer { translationY = -on * 1.5.dp.toPx(); val s = 1 + 0.12f * on; scaleX = s; scaleY = s }, tint = ink) }
                     Text(tab.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = ink, maxLines = 1)
                 }
             }

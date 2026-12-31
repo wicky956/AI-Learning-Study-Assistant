@@ -79,16 +79,16 @@ enum class TopicTab(val label: String) { LEARN("Learn"), WORDS("Words"), CARDS("
 
 /** A page that does not scroll as a whole, so that its buttons are always in the same place. */
 @Composable
-fun FixedPage(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Box(
-    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding(), Alignment.TopCenter,
-) {
-    Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 14.dp).padding(bottom = 10.dp), Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
-            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            trailing()
+fun FixedPage(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = StarPage {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding(), Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 14.dp).padding(bottom = 10.dp), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+                IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                trailing()
+            }
+            content()
         }
-        content()
     }
 }
 
@@ -174,7 +174,7 @@ fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage:
             tab, Modifier.weight(1f).fillMaxWidth(),
             transitionSpec = {
                 val side = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(arrival()) { side * it / 4 } + fadeIn(tween(200, 50))) togetherWith (slideOutHorizontally(tween(170)) { -side * it / 5 } + fadeOut(tween(130)))
+                (slideInHorizontally(arrival()) { side * it / 4 } + fadeIn(tween(200, 50))) togetherWith (slideOutHorizontally(tween(170)) { -side * it / 5 } + fadeOut(tween(130))) using null // The page always fills the same place.
             },
             label = "topic",
         ) { shown ->
@@ -212,6 +212,9 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     }
     var easy by rememberSaveable(at) { mutableStateOf(false) }
     val adult = !LocalLook.current.showsPace
+    val stars = LocalStars.current
+    val button = remember { Spot() }
+    StarBar((at + 1f) / steps.size)
     Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
         StepBoard(step, Modifier.weight(1f, fill = false).heightIn(max = 460.dp).fillMaxHeight(), if (at > 0) ({ onStep(at - 1) }) else null)
         Say(if (easy) step.simpler ?: step.say else step.say, Modifier.heightIn(max = 190.dp))
@@ -229,7 +232,9 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         if (step.simpler != null) SecondButton(if (easy) "Back" else "Simpler", modifier = Modifier.weight(0.4f)) { easy = !easy }
-        MainButton(if (at == steps.lastIndex) "Now the words" else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f)) { if (at == steps.lastIndex) onDone() else onStep(at + 1) }
+        MainButton(if (at == steps.lastIndex) "Now the words" else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f).spot(button)) {
+            if (at == steps.lastIndex) onDone() else { button.center()?.let(stars::send); onStep(at + 1) }
+        }
     }
 }
 

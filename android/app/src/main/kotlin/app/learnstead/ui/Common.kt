@@ -67,7 +67,7 @@ fun SubPage(
     actions: @Composable RowScope.() -> Unit = {},
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = StarPage {
     Scaffold(
         topBar = {
             TopAppBar(

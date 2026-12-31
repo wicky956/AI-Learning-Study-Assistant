@@ -83,7 +83,10 @@ fun Modifier.rise(): Modifier {
     LaunchedEffect(Unit) { if (wait != null) shown.animateTo(1f, tween(560, wait, Settle)) }
     return graphicsLayer {
         alpha = (shown.value * 1.6f).coerceAtMost(1f)
-        translationY = (1 - shown.value) * 32.dp.toPx()
+        val s = 0.97f + 0.03f * shown.value
+        scaleX = s
+        scaleY = s
+        translationY = (1 - shown.value) * 28.dp.toPx()
     }
 }
 
@@ -103,7 +106,7 @@ fun grow(value: Float, wait: Int = 150): State<Float> {
     return shown.asState()
 }
 
-/** A right answer pops, a wrong one shakes its head. */
+/** A right answer swells softly, a wrong one shakes its head a little. */
 @Composable
 fun Modifier.react(look: ChoiceLook): Modifier {
     val move = remember { Animatable(0f) }
@@ -112,17 +115,17 @@ fun Modifier.react(look: ChoiceLook): Modifier {
             move.animateTo(
                 0f,
                 keyframes {
-                    durationMillis = 420
-                    1f at 80
-                    -0.8f at 170
-                    0.5f at 260
-                    -0.25f at 340
+                    durationMillis = 520
+                    1f at 120 using FastOutSlowInEasing
+                    -0.7f at 240 using FastOutSlowInEasing
+                    0.35f at 350 using FastOutSlowInEasing
+                    -0.12f at 440 using FastOutSlowInEasing
                 },
             )
         }
     }
     return graphicsLayer {
-        if (look == ChoiceLook.WRONG) translationX = move.value * 10.dp.toPx()
+        if (look == ChoiceLook.WRONG) translationX = move.value * 7.dp.toPx()
         if (look == ChoiceLook.RIGHT) (1 + move.value.coerceAtLeast(0f) * 0.045f).let { scaleX = it; scaleY = it }
     }
 }
@@ -135,7 +138,7 @@ private class Piece(random: Random) {
     val shape = random.nextInt(3)
     val fromLeft = random.nextBoolean()
     /** How fast it turns over in the air, which shows its thin side. */
-    val flutter = 9 + random.nextFloat() * 10
+    val flutter = 5 + random.nextFloat() * 6
     val phase = random.nextFloat() * 6.28f
 }
 
@@ -146,7 +149,7 @@ fun Confetti() {
     val pieces = remember { Random(7).let { random -> List(90) { Piece(random) } } }
     var done by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!done) time.animateTo(1f, tween(2_600, 200, LinearEasing))
+        if (!done) time.animateTo(1f, tween(3_600, 200, LinearEasing))
         done = true
     }
     if (done) return
@@ -154,13 +157,13 @@ fun Confetti() {
         val t = time.value
         if (t == 0f) return@Canvas
         val reach = 420.dp.toPx()
-        val seconds = t * 2.6f
+        val seconds = t * 3.6f
         // Fast at first, then the air has stopped it.
-        val thrown = 1 - exp(-3.4f * seconds)
+        val thrown = 1 - exp(-2.6f * seconds)
         pieces.forEach { p ->
             val side = if (p.fromLeft) 1 else -1
-            val x = (if (p.fromLeft) 0f else size.width) + side * (cos(p.angle) * p.speed * reach * thrown).toFloat() + sin(p.phase + seconds * 3) * 9.dp.toPx() * thrown
-            val y = 230.dp.toPx() + (sin(p.angle) * p.speed * reach * thrown).toFloat() + 105.dp.toPx() * seconds * seconds
+            val x = (if (p.fromLeft) 0f else size.width) + side * (cos(p.angle) * p.speed * reach * thrown).toFloat() + sin(p.phase + seconds * 2.2f) * 16.dp.toPx() * thrown
+            val y = 230.dp.toPx() + (sin(p.angle) * p.speed * reach * thrown).toFloat() + (46.dp.toPx() * seconds * seconds + 30.dp.toPx() * seconds)
             val turned = abs(cos(p.phase + seconds * p.flutter)).coerceAtLeast(0.15f)
             val alpha = ((1 - t) * 4).coerceAtMost(1f)
             rotate(p.spin * thrown, Offset(x, y)) {

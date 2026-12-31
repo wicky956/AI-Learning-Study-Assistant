@@ -226,7 +226,7 @@ fun RunBar(progress: Float, color: Color) {
     val lids by blink()
     if (!LocalLook.current.showsPace) return Bar(progress, color, wait = 0)
     val rest = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(40.dp).starGoal(progress)) {
         val r = 11.dp.toPx()
         val thick = 10.dp.toPx()
         val top = size.height - thick

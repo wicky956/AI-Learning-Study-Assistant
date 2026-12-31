@@ -4,11 +4,13 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
+import android.os.SystemClock
 import androidx.annotation.RawRes
 import app.learnstead.R
 import kotlin.math.pow
+import kotlin.random.Random
 
-/** The moments that have a sound, from quiet and often to loud and rare. tools/make_sounds.py makes the files. */
+/** The moments that have a sound, from quiet and often to a little louder and rare. tools/make_sounds.py makes the files. */
 enum class Sound(@RawRes val file: Int) {
     /** A button. */
     TAP(R.raw.sound_tap),
@@ -42,6 +44,27 @@ fun interface Sounds {
         private val STEPS = listOf(0, 2, 4, 7, 9, 12)
 
         fun speed(step: Int): Float = 2f.pow(STEPS[step.coerceIn(STEPS.indices)] / 12f)
+
+        /** Higher notes seem louder, so they are played more softly. */
+        fun volume(step: Int): Float = 1f - 0.07f * step.coerceIn(STEPS.indices)
+    }
+}
+
+/** Lets the chalk be heard once for a few lines. On every line it would be a noise instead of a sign. */
+class Calm(private val sounds: Sounds, private val now: () -> Long = SystemClock::uptimeMillis) : Sounds {
+    private var chalk: Long? = null
+
+    override fun play(sound: Sound, step: Int) {
+        if (sound == Sound.CHALK) {
+            val time = now()
+            if (chalk?.let { time - it < CHALK_REST } == true) return
+            chalk = time
+        }
+        sounds.play(sound, step)
+    }
+
+    companion object {
+        const val CHALK_REST = 2_400L
     }
 }
 
@@ -67,11 +90,15 @@ class SoundPlayer(context: Context) : Sounds {
                 .build(),
         )
         .build()
+    private val often = setOf(Sound.TAP, Sound.POP, Sound.CHALK, Sound.SWIPE, Sound.FLIP)
     private val loaded = Sound.entries.associateWith { pool.load(context, it.file, 1) }
 
     override fun play(sound: Sound, step: Int) {
         if (audio.ringerMode == AudioManager.RINGER_MODE_SILENT) return
         // A sound that is not loaded yet is skipped, because it would come too late.
-        pool.play(loaded.getValue(sound), 1f, 1f, 0, 0, Sounds.speed(step))
+        val volume = Sounds.volume(step)
+        // Nothing in nature sounds exactly the same twice. This keeps the sounds that come often from getting on the nerves.
+        val vary = if (sound in often) 0.98f + Random.nextFloat() * 0.04f else 1f
+        pool.play(loaded.getValue(sound), volume, volume, 0, 0, Sounds.speed(step) * vary)
     }
 }

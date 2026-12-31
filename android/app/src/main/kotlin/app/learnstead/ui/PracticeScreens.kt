@@ -3,7 +3,6 @@ package app.learnstead.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInCubic
@@ -50,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +58,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -122,23 +126,29 @@ fun ColumnScope.CardsPane(
         if (onBack != null) SecondButton("Back to my class", onClick = onBack)
         return
     }
-    Bar(session.remembered.toFloat() / session.total, MaterialTheme.colorScheme.primary, wait = 0)
+    StarBar(session.remembered.toFloat() / session.total)
     val sounds = LocalSounds.current
+    val stars = LocalStars.current
+    val place = remember { Spot() }
+    val rate = { rating: Rating ->
+        if (rating != Rating.AGAIN) place.center()?.let(stars::send)
+        onRate(rating)
+    }
     // Where the open card goes: a remembered one leaves to the right, one that comes back leaves to the left.
     val before = remember { intArrayOf(session.remembered) }
     val known = session.remembered > before[0]
     SideEffect { before[0] = session.remembered }
     AnimatedContent(
         CardFace(card, session.flipped),
-        Modifier.weight(1f).fillMaxWidth(),
+        Modifier.weight(1f).fillMaxWidth().spot(place),
         transitionSpec = {
             val side = if (known) 1 else -1
-            (scaleIn(arrival(), 0.92f) + fadeIn(tween(160, 60))) togetherWith (slideOutHorizontally(tween(260, easing = EaseInCubic)) { it * side * 5 / 4 } + fadeOut(tween(260))) using SizeTransform(clip = false)
+            (scaleIn(arrival(), 0.92f) + fadeIn(tween(160, 60))) togetherWith (slideOutHorizontally(tween(260, easing = EaseInCubic)) { it * side * 5 / 4 } + fadeOut(tween(260))) using null
         },
         contentKey = { it.card.id },
         label = "card",
     ) { face ->
-        Box(Modifier.fillMaxSize(), Alignment.TopCenter) { FlipBoard(face, { sounds.play(Sound.FLIP, 0); onFlip() }) { good -> onRate(if (good) Rating.GOOD else Rating.AGAIN) } }
+        Box(Modifier.fillMaxSize(), Alignment.TopCenter) { FlipBoard(face, session.total - session.remembered - 1, { sounds.play(Sound.FLIP, 0); onFlip() }) { good -> rate(if (good) Rating.GOOD else Rating.AGAIN) } }
     }
     if (!session.flipped) {
         MainButton("Turn the card", sound = null) { sounds.play(Sound.FLIP, 0); onFlip() }
@@ -148,9 +158,9 @@ fun ColumnScope.CardsPane(
             SourceButton(sets.firstOrNull { it.set.id == card.setId }, card.sourcePage)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            Answer("Forgot", CardLevel.NEW, Modifier.weight(1f).arrive(0)) { onRate(Rating.AGAIN) }
-            Answer("Hard", CardLevel.LEARNING, Modifier.weight(1f).arrive(50)) { onRate(Rating.HARD) }
-            Answer("Easy", CardLevel.MASTERED, Modifier.weight(1f).arrive(100)) { onRate(Rating.GOOD) }
+            Answer("Forgot", CardLevel.NEW, Modifier.weight(1f).arrive(0)) { rate(Rating.AGAIN) }
+            Answer("Hard", CardLevel.LEARNING, Modifier.weight(1f).arrive(50)) { rate(Rating.HARD) }
+            Answer("Easy", CardLevel.MASTERED, Modifier.weight(1f).arrive(100)) { rate(Rating.GOOD) }
         }
     }
 }
@@ -172,9 +182,9 @@ fun Counter(at: Int, of: Int) = Text(
 
 private data class CardFace(val card: Card, val flipped: Boolean)
 
-/** The question in front and the answer on the back. The open card can be swiped away. */
+/** The question in front and the answer on the back. The open card can be swiped away. [left] cards wait below it. */
 @Composable
-private fun FlipBoard(face: CardFace, onFlip: () -> Unit, onKnown: (Boolean) -> Unit) {
+private fun FlipBoard(face: CardFace, left: Int, onFlip: () -> Unit, onKnown: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
@@ -190,7 +200,23 @@ private fun FlipBoard(face: CardFace, onFlip: () -> Unit, onKnown: (Boolean) -> 
     val far = with(LocalDensity.current) { SWIPE_FAR.toPx() }
     val turn by animateFloatAsState(if (face.flipped) 180f else 0f, spring(0.78f, 260f), label = "flip")
     val back = turn > 90f
-    Box(Modifier.fillMaxWidth().heightIn(max = 430.dp).fillMaxHeight()) {
+    // A short tick tells the finger that letting go is enough now.
+    val enough by remember { derivedStateOf { abs(side.value) > far } }
+    LaunchedEffect(enough) { if (enough && !decided) touch.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
+    val look = LocalLook.current
+    Box(
+        Modifier.fillMaxWidth().heightIn(max = 430.dp).fillMaxHeight().drawBehind {
+            // The cards below come up a little while the open one is pulled away.
+            val up = (abs(side.value) / size.width).coerceIn(0f, 1f)
+            for (i in minOf(left, 2) downTo 1) {
+                val inset = (i - up) * 12.dp.toPx()
+                val face = Size(size.width - 2 * inset, size.height - (2 - i + up) * 7.dp.toPx())
+                val wood = if (look.wood == null) 0f else 7.dp.toPx()
+                drawRoundRect((look.wood ?: look.board).darker(0.16f * (i - up).coerceAtLeast(0f)), Offset(inset, 0f), face, CornerRadius(16.dp.toPx()))
+                drawRoundRect(look.board.darker(0.1f), Offset(inset + wood, wood), Size(face.width - 2 * wood, face.height - 2 * wood - 4.dp.toPx()), CornerRadius(11.dp.toPx()))
+            }
+        }.padding(bottom = 14.dp),
+    ) {
         Board(
             Modifier.fillMaxSize().draggable(
                 rememberDraggableState { by -> scope.launch { side.snapTo(side.value + by) } },
@@ -268,12 +294,12 @@ fun QuizScreen(state: StudyState, session: QuizSession?, model: StudyViewModel, 
 @Composable
 fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (Int) -> Unit, onNext: () -> Unit, onReport: () -> Unit, onAsk: (Question) -> Unit) {
     if (session?.question == null) return
-    Bar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size, MaterialTheme.colorScheme.primary, wait = 0)
+    StarBar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size)
     AnimatedContent(
         session,
         Modifier.weight(1f),
         transitionSpec = {
-            (slideInHorizontally(arrival()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(tween(180, easing = EaseInCubic)) { -it / 4 } + fadeOut(tween(150)))
+            (slideInHorizontally(arrival()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(tween(180, easing = EaseInCubic)) { -it / 4 } + fadeOut(tween(150))) using null
         },
         contentKey = { it.question?.id },
         label = "question",
@@ -288,6 +314,7 @@ const val CELEBRATE_FROM = 70
 private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer: (Int) -> Unit, onReport: () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
+    val stars = LocalStars.current
     Board(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(horizontal = 18.dp, vertical = 14.dp), Alignment.CenterStart) {
             Chalk(question.question, if (question.question.length > 110) 22f else 26f, Modifier.semantics { heading() }, wait = 120)
@@ -302,15 +329,17 @@ private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer:
         }
         // The panel with the explanation takes the lower part, so the right answer moves to where it can be seen.
         val seen = remember { BringIntoViewRequester() }
+        val place = remember { Spot() }
         if (look == ChoiceLook.RIGHT) LaunchedEffect(Unit) {
             delay(450)
             seen.bringIntoView()
         }
-        Choice(choice, look, Modifier.bringIntoViewRequester(seen).arrive(160 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
+        Choice(choice, look, Modifier.bringIntoViewRequester(seen).spot(place).arrive(160 + i * 60).burst(look == ChoiceLook.RIGHT && session.chosen == question.correctIndex)) {
             val right = i == question.correctIndex
             touch.performHapticFeedback(if (right) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             // Each right answer in a row sounds a little higher.
             sounds.play(if (right) Sound.RIGHT else Sound.WRONG, if (right) session.inARow else 0)
+            if (right) place.center()?.let(stars::send)
             onAnswer(i)
         }
     }

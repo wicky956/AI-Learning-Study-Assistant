@@ -721,6 +721,7 @@ class AppFlowTest {
         shot("16-subjects")
         tap("Add a subject")
         listOf("History", "Class 11", "nothing yet").forEach(::tap)
+        waitFor("Practise") // The new class is open, and not the sentence on the board anymore.
         waitFor("Class 11")
         tap("History")
         tap("Biology")

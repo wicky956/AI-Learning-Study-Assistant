@@ -51,6 +51,7 @@ import app.learnstead.data.FullSet
 import app.learnstead.data.MistakeTopic
 import app.learnstead.data.PathTopic
 import app.learnstead.reminders.Reminders
+import app.learnstead.sound.Calm
 import app.learnstead.sound.Sounds
 import app.learnstead.store.Store
 import kotlinx.coroutines.delay
@@ -77,12 +78,13 @@ fun LearnsteadUi(model: StudyViewModel, parts: AppParts) {
 private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val calm = remember(parts) { Calm(parts.sounds) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (screen) {
             Screen.Loading -> Box(Modifier.fillMaxSize())
             Screen.Welcome -> {
                 LaunchedEffect(Unit) { Reminders.update(context, null) }
-                CompositionLocalProvider(LocalSounds provides parts.sounds) { WelcomeScreen(model) }
+                CompositionLocalProvider(LocalSounds provides calm) { WelcomeScreen(model) }
             }
             is Screen.Ready -> {
                 val p = screen.study.profile
@@ -92,7 +94,7 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
                 val sounds = remember(p.soundOn, parts, lifecycle) {
                     // A set can get ready while the student is in another app.
-                    Sounds { sound, step -> if (p.soundOn && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) parts.sounds.play(sound, step) }
+                    Sounds { sound, step -> if (p.soundOn && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) calm.play(sound, step) }
                 }
                 val touch = LocalHapticFeedback.current
                 val wins = remember { Wins() }

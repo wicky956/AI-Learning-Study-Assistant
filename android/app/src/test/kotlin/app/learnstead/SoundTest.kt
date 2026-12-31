@@ -1,6 +1,7 @@
 package app.learnstead
 
 import android.media.AudioManager
+import app.learnstead.sound.Calm
 import app.learnstead.sound.Sound
 import app.learnstead.sound.SoundPlayer
 import app.learnstead.sound.Sounds
@@ -44,6 +45,24 @@ class SoundTest {
         assertEquals(1f, Sounds.speed(0), 0.001f)
         assertEquals(2f, Sounds.speed(5), 0.001f)
         assertEquals(2f, Sounds.speed(40), 0.001f)
+    }
+
+    @Test
+    fun higherNotesAreSofterAndNeverSilent() {
+        assertEquals(1f, Sounds.volume(0), 0.001f)
+        assertTrue(Sounds.volume(1) < 1f)
+        assertTrue(Sounds.volume(40) > 0.5f)
+    }
+
+    @Test
+    fun chalkRestsBetweenLines() {
+        var now = 0L
+        val heard = mutableListOf<Pair<Sound, Long>>()
+        val calm = Calm({ sound, _ -> heard += sound to now }, { now })
+        listOf(0L, 300L, 900L, 2_500L).forEach { now = it; calm.play(Sound.CHALK, 0) }
+        calm.play(Sound.RIGHT, 0)
+        calm.play(Sound.RIGHT, 1)
+        assertEquals(listOf(Sound.CHALK to 0L, Sound.CHALK to 2_500L, Sound.RIGHT to 2_500L, Sound.RIGHT to 2_500L), heard)
     }
 
     @Test

@@ -176,7 +176,7 @@ fun <T> Wiped(target: T, modifier: Modifier = Modifier, content: @Composable (T)
     LaunchedEffect(target) {
         if (target == shown) return@LaunchedEffect
         sounds.play(Sound.WIPE, 0)
-        wipe.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        wipe.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
         shown = target
         wipe.snapTo(0f)
     }
@@ -193,6 +193,15 @@ fun <T> Wiped(target: T, modifier: Modifier = Modifier, content: @Composable (T)
             drawRect(Color.White.copy(alpha = 0.05f * (1 - part)), size = Size(x.coerceIn(0f, size.width), size.height))
             // Up and down while it goes along, so that one block can clean the whole board.
             val y = (size.height - block.height).coerceAtLeast(0f) * (0.5f + 0.42f * kotlin.math.sin(part * 12f))
+            // The dust that it takes off sinks slowly.
+            repeat(16) { i ->
+                val born = i / 18f
+                val age = part - born
+                if (age > 0f) {
+                    val from = Offset(size.width * (born + 0.04f), size.height * (0.5f + 0.4f * kotlin.math.sin(born * 12f + i)))
+                    drawCircle(ChalkWhite, (1.2f + i % 3 * 0.7f).dp.toPx(), from + Offset(kotlin.math.sin(i * 2f + age * 5) * 8.dp.toPx(), age * 60.dp.toPx()), alpha = 0.5f * (1 - age) * (1 - part))
+                }
+            }
             rotate(-10f, Offset(x, y + block.height / 2)) {
                 drawRoundRect(Color(0xFF3B4A53), Offset(x, y), Size(block.width * 0.62f, block.height), CornerRadius(6.dp.toPx()))
                 drawRoundRect(Color(0xFFE3B071), Offset(x + block.width * 0.5f, y), Size(block.width * 0.5f, block.height), CornerRadius(6.dp.toPx()))

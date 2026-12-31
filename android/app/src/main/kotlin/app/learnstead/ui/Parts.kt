@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -107,14 +109,15 @@ fun Push(
 ) {
     val colors = MaterialTheme.colorScheme
     val pressed by source.collectIsPressedAsState()
-    val down by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(0.5f, 1_800f), label = "push")
+    val down by animateFloatAsState(if (pressed && enabled) 1f else 0f, spring(0.55f, 900f), label = "push")
+    val touch = LocalHapticFeedback.current
     val alive = enabled || !fades
     val sounds = LocalSounds.current
-    val click = { if (sound != null) sounds.play(sound, 0); onClick() }
+    val click = { if (sound != null) { sounds.play(sound, 0); touch.performHapticFeedback(HapticFeedbackType.SegmentTick) }; onClick() }
     val body = if (alive) color else colors.surfaceVariant
     val shape = RoundedCornerShape(radius)
     Box(
-        modifier.clip(shape).clickable(source, LocalIndication.current, enabled, role = role, onClick = click)
+        modifier.graphicsLayer { val s = 1 - 0.018f * down; scaleX = s; scaleY = s }.clip(shape).clickable(source, LocalIndication.current, enabled, role = role, onClick = click)
             .drawBehind {
                 val r = CornerRadius(minOf(radius.toPx(), size.minDimension / 2))
                 drawRoundRect(if (alive) edge else body, Offset(0f, lip.toPx()), Size(size.width, size.height - lip.toPx()), r)
