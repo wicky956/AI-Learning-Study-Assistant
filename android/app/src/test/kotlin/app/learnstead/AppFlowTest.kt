@@ -79,9 +79,11 @@ class AppFlowTest {
     private val light = app.learnstead.ui.LightChoice()
     private val ai = object : app.learnstead.data.StudyServices by PretendAi(delayMillis = 0) {
         var offline = false
+        var listsUsed = false
         val real = PretendAi(delayMillis = 0)
         override suspend fun makeTopics(course: app.learnstead.data.Course, syllabus: String, check: Boolean) =
-            if (offline) throw app.learnstead.data.StudyException("No internet connection.") else real.makeTopics(course, syllabus, check)
+            if (listsUsed) throw app.learnstead.data.StudyException("You have used your free topic lists. Pro includes 10 a month.", status = 429)
+            else if (offline) throw app.learnstead.data.StudyException("No internet connection.") else real.makeTopics(course, syllabus, check)
     }
     private val transcriber = FakeTranscriber(NOTES)
     private val newPhone = androidx.compose.runtime.mutableStateOf<StudyViewModel?>(null)
@@ -802,6 +804,17 @@ class AppFlowTest {
         waitFor("Immune system")
         tap("Done")
         assertEquals(13, model.study.path.size)
+    }
+
+    @Test
+    fun usedUpTopicListsLeadToProAndNotToAnotherTry() {
+        ai.listsUsed = true
+        onboard()
+        waitFor("Your free topic lists are used")
+        assertTrue(ui.onAllNodesWithText("Try again").fetchSemanticsNodes().isEmpty())
+        shot("53-lists-used")
+        tap("Open with Pro")
+        waitFor("Restore my plan")
     }
 
     @Test

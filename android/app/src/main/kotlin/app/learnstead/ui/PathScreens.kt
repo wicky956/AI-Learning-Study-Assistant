@@ -76,7 +76,10 @@ data class PathState(
     val testFinished: Boolean = false,
     val newSkill: Skill? = null,
     val ready: OpenLesson? = null,
-)
+) {
+    /** The free part is used up, so another try cannot work. The server says it in these words. */
+    val needsPro get() = error?.contains("Pro includes") == true
+}
 
 /** The AI Study Path of the open subject. The work goes on when the student leaves the page. */
 class PathSession(private val repository: StudyRepository, private val scope: CoroutineScope) {

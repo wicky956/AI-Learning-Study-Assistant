@@ -3,6 +3,7 @@ package app.learnstead.ads
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -23,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
+import app.learnstead.R
 import app.learnstead.core.StudyRules
 import com.google.android.libraries.ads.mobile.sdk.MobileAds
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
@@ -85,7 +88,9 @@ class GoogleAds(private val context: Context, private val units: AdUnits, privat
             settings.setPublisherPrivacyPersonalizationState(RequestConfiguration.PublisherPrivacyPersonalizationState.DISABLED)
         }
         scope.launch(Dispatchers.IO) {
-            MobileAds.initialize(context, InitializationConfig.Builder(units.appId).setRequestConfiguration(settings.build()).build()) {
+            // Without this, Google's checker covers the page with a popup over every test ad.
+            val setup = InitializationConfig.Builder(units.appId).setRequestConfiguration(settings.build()).setNativeValidatorDisabled().build()
+            MobileAds.initialize(context, setup) {
                 ready.value = true
             }
         }
@@ -115,7 +120,7 @@ class GoogleAds(private val context: Context, private val units: AdUnits, privat
         val colors = MaterialTheme.colorScheme
         key(shown) {
             AndroidView(
-                { adView(it, shown, colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), colors.surfaceContainerLow.toArgb(), colors.primary.toArgb()) },
+                { adView(it, shown, colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), colors.surfaceContainerLow.toArgb(), colors.outlineVariant.toArgb(), colors.primary.toArgb()) },
                 Modifier.fillMaxWidth(),
             )
         }
@@ -130,11 +135,13 @@ class GoogleAds(private val context: Context, private val units: AdUnits, privat
         })
     }
 
-    private fun adView(context: Context, ad: NativeAd, text: Int, faint: Int, background: Int, accent: Int): View {
+    private fun adView(context: Context, ad: NativeAd, text: Int, faint: Int, background: Int, edge: Int, accent: Int): View {
         val density = context.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
+        val lexend = runCatching { ResourcesCompat.getFont(context, R.font.lexend) }.getOrNull()
         fun label(content: String?, size: Float, color: Int, lines: Int) = TextView(context).apply {
             this.text = content
+            typeface = lexend
             textSize = size
             maxLines = lines
             ellipsize = TextUtils.TruncateAt.END
@@ -142,8 +149,8 @@ class GoogleAds(private val context: Context, private val units: AdUnits, privat
             visibility = if (content.isNullOrBlank()) View.GONE else View.VISIBLE
         }
 
-        val headline = label(ad.headline, 16f, text, 2)
-        val body = label(ad.body, 14f, faint, 3)
+        val headline = label(ad.headline, 15f, text, 2)
+        val body = label(ad.body, 13f, faint, 3)
         val icon = ImageView(context).apply {
             setImageDrawable(ad.icon?.drawable)
             visibility = if (ad.icon?.drawable == null) View.GONE else View.VISIBLE
@@ -152,6 +159,8 @@ class GoogleAds(private val context: Context, private val units: AdUnits, privat
         val action = Button(context).apply {
             this.text = ad.callToAction
             isAllCaps = false
+            typeface = lexend
+            textSize = 13f
             setTextColor(accent)
             setBackgroundColor(Color.TRANSPARENT)
             visibility = if (ad.callToAction.isNullOrBlank()) View.GONE else View.VISIBLE
@@ -163,7 +172,12 @@ class GoogleAds(private val context: Context, private val units: AdUnits, privat
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(background)
+            // Only the background is round. Nothing is cut off, so Google's ad sign in the corner stays whole.
+            this.background = GradientDrawable().apply {
+                setColor(background)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), edge)
+            }
             addView(label("Ad", 12f, faint, 1))
             addView(title, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
             addView(media, LinearLayout.LayoutParams(MATCH_PARENT, dp(160)).apply { topMargin = dp(8) })

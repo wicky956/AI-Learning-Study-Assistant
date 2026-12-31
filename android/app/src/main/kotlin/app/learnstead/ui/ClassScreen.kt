@@ -121,6 +121,7 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
         path.work != null -> OnBoard("Writing your lesson", "Every fact is checked a second time", "Look", mood = Mood.THINK, go = links.making)
         path.ready != null -> OnBoard("Your lesson is ready", state.sets.firstOrNull { it.set.id == path.ready.setId }?.set?.title ?: name, "Open it", mood = Mood.CHEER, go = links.making)
         path.test.isNotEmpty() && !path.testFinished -> OnBoard("Where do we begin?", "${count(path.test.size, "question")} find your place", "Start", "Skip", go = links.check, other = links.skipCheck)
+        path.needsPro && state.path.isEmpty() && !state.isPro -> OnBoard("Your free topic lists are used", "Pro plans every subject. Your own pages work too.", "Open with Pro", "My own pages", go = links.upgrade, other = links.ownPages)
         path.error != null && state.path.isEmpty() -> OnBoard("That didn't work", path.error, "Try again", if (state.sets.isEmpty()) "See a sample" else null, Mood.SORRY, links.tryAgain, links.sample)
         left != null && left <= 0 -> OnBoard(if (left == 0L) "Good luck today!" else "How did the exam go?", "Save your result and the next date", "Open my plan", mood = Mood.CHEER, go = links.plan)
         state.begun != null -> OnBoard(topicName(state, state.begun), "Learn, words, cards, quiz", "Go on", go = { links.open(state.begun) })
