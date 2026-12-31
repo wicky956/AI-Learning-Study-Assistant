@@ -177,7 +177,6 @@ class PretendAi(private val delayMillis: Long = 1_000) : StudyServices {
         )
     }
 
-    override suspend fun addBonusReplies() = Unit
     override suspend fun report(kind: ReportKind, text: String, sourcePage: Int?) = Unit
 
     private fun sentences(text: String): List<String> =

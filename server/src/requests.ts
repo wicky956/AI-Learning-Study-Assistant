@@ -256,7 +256,6 @@ export function parseSave(body: string): SaveRequest {
   return { ...session(json), data: json.data, replace: json.replace === true };
 }
 
-export const parseSender = (body: string): Sender => sender(parse(body));
 export const parseStudySet = (body: string) => material(body, MAX_SET_PAGES, 100);
 export const parseExam = (body: string) => ({ ...material(body, MAX_EXAM_PAGES, 1000), questions: EXAM_QUESTIONS });
 

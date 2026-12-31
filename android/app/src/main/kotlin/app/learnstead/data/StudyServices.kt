@@ -80,8 +80,6 @@ interface StudyServices {
     suspend fun gradePaper(subject: String, learner: Learner, task: String, text: String, photos: List<String>): Grading
     suspend fun makePodcast(title: String, pages: List<SourcePage>, learner: Learner): Podcast
 
-    /** Records that the student watched a rewarded ad. */
-    suspend fun addBonusReplies()
     suspend fun report(kind: ReportKind, text: String, sourcePage: Int?)
 }
 
@@ -175,10 +173,6 @@ class ServerServices(
     private fun mistakes(all: List<Mistake>) = JSONArray(all.map {
         JSONObject().put("question", it.question).put("rightAnswer", it.rightAnswer).put("chosen", it.chosen)
     })
-
-    override suspend fun addBonusReplies() {
-        post("tutor/bonus", JSONObject())
-    }
 
     override suspend fun report(kind: ReportKind, text: String, sourcePage: Int?) {
         post("reports", JSONObject().put("kind", kind.name.lowercase()).put("text", text).put("sourcePage", sourcePage))

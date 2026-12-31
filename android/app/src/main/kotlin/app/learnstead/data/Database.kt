@@ -71,7 +71,7 @@ data class Profile(
     @ColumnInfo(defaultValue = "0") val secondFreePathUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val freeTopicUsed: Boolean = false,
     @ColumnInfo(defaultValue = "0") val secondFreeTopicUsed: Boolean = false,
-    /** Rewarded ads this month. */
+    /** Not used since the app has no ads. It stays, like [bonusDay], so that older data still opens. */
     @ColumnInfo(defaultValue = "0") val bonusesUsed: Int = 0,
     @ColumnInfo(defaultValue = "1") val soundOn: Boolean = true,
     @ColumnInfo(defaultValue = "1") val vibrationOn: Boolean = true,

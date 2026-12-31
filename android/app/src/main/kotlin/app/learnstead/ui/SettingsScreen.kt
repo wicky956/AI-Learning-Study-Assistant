@@ -5,7 +5,6 @@ import android.content.Intent
 import android.media.AudioManager
 import android.os.Build
 import android.text.format.DateFormat
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import app.learnstead.R
-import app.learnstead.ads.Ads
 import app.learnstead.data.Profile
 import app.learnstead.reminders.Reminders
 import app.learnstead.sound.Sound
@@ -50,7 +48,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(
     profile: Profile,
-    ads: Ads?,
     privacyUrl: String,
     onChange: (Profile) -> Unit,
     export: suspend () -> String,
@@ -62,7 +59,6 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) = SubPage("Settings", onBack) {
     val context = LocalContext.current
-    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -129,9 +125,6 @@ fun SettingsScreen(
         TextButton({ delete = true }) { Text("Delete everything", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
         if (privacyUrl.isNotEmpty()) {
             TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl.toUri())) } }) { Text("Privacy policy") }
-        }
-        if (ads != null && activity != null && ads.hasPrivacyChoices) {
-            TextButton({ ads.showPrivacyChoices(activity) }) { Text("Ad privacy choices") }
         }
     }
     testPanel()

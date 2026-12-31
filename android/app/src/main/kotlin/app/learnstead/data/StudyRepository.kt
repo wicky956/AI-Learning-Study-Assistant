@@ -1,8 +1,6 @@
 package app.learnstead.data
 
 import androidx.room.withTransaction
-import app.learnstead.core.BONUSES_A_MONTH
-import app.learnstead.core.BONUS_REPLIES
 import app.learnstead.core.FREE_SUBJECTS
 import app.learnstead.core.Fsrs
 import app.learnstead.core.MAX_PAGES_PER_SET
@@ -249,11 +247,6 @@ class StudyRepository(
         return (use.limit(pro) - used).coerceAtLeast(0)
     }
 
-    fun canGetBonus(profile: Profile): Boolean {
-        val used = if (profile.usageMonth == YearMonth.from(today()).toString()) profile.bonusesUsed else 0
-        return profile.bonusDay != today() && used < BONUSES_A_MONTH
-    }
-
     private suspend fun checkLeft(use: Use, message: String) {
         val profile = dao.profile() ?: error("No profile yet")
         if (left(use, profile) == 0) throw StudyException(message)
@@ -266,7 +259,7 @@ class StudyRepository(
             val p = if (old.usageMonth == month) old else old.copy(
                 usageMonth = month, setsUsed = 0, repliesUsed = 0, examsUsed = 0,
                 pathsUsed = 0, startTestsUsed = 0, topicsUsed = 0, extrasUsed = 0,
-                solvesUsed = 0, papersUsed = 0, podcastsUsed = 0, lecturesUsed = 0, bonusesUsed = 0,
+                solvesUsed = 0, papersUsed = 0, podcastsUsed = 0, lecturesUsed = 0,
             )
             when (use) {
                 Use.SETS -> p.copy(setsUsed = p.setsUsed + amount)
@@ -731,13 +724,6 @@ class StudyRepository(
 
     suspend fun clearChat() {
         openSubject()?.let { dao.clearMessages(it.id) }
-    }
-
-    /** After a rewarded ad. */
-    suspend fun addBonusReplies() {
-        services.addBonusReplies()
-        countUse(Use.REPLIES, -BONUS_REPLIES)
-        updateProfile { it.copy(bonusDay = today(), bonusesUsed = it.bonusesUsed + 1) }
     }
 
     // Solve, written tests, own papers and podcasts

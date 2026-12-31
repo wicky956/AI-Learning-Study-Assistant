@@ -3,9 +3,6 @@ package app.learnstead
 import android.app.Application
 import androidx.room.Room
 import app.learnstead.account.Accounts
-import app.learnstead.ads.AdUnits
-import app.learnstead.ads.Ads
-import app.learnstead.ads.GoogleAds
 import app.learnstead.data.PageReader
 import app.learnstead.data.PlayIntegrity
 import app.learnstead.data.ServerServices
@@ -34,10 +31,6 @@ class LearnsteadApp : Application() {
 
     /** The debug build swaps some parts for stand-ins, so that testers can use every feature. */
     private val build by lazy { BuildParts(this, scope) }
-    private val ads: Ads? by lazy {
-        val units = AdUnits(BuildConfig.ADMOB_APP_ID, BuildConfig.NATIVE_AD_UNIT, BuildConfig.REWARDED_AD_UNIT)
-        if (units.native.isEmpty() || units.rewarded.isEmpty()) null else GoogleAds(this, units, scope)
-    }
 
     val store by lazy { build.store }
     val focusTimer by lazy { FocusTimer(getSharedPreferences("focus", MODE_PRIVATE)) }
@@ -83,7 +76,6 @@ class LearnsteadApp : Application() {
 
     fun parts(onTimeChanged: () -> Unit, onReset: () -> Unit) = AppParts(
         store,
-        ads,
         sounds,
         privacyUrl = BuildConfig.SERVER_URL.let { if (it.isEmpty()) "" else "$it/privacy" },
         light = app.learnstead.ui.LightChoice(getSharedPreferences("screen", MODE_PRIVATE)),

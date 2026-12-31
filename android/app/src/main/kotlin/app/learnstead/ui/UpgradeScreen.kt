@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
@@ -112,7 +111,6 @@ private fun Compared() = Column(Modifier.fillMaxWidth().rise().card(24.dp).paddi
         Offered(R.drawable.art_target, "Personal plan: weakest topics first", null, "✓"),
         Offered(R.drawable.art_bars, "Expected readiness on exam day", null, "✓"),
         Offered(R.drawable.art_medal, "Deeper tutor answers", null, "✓"),
-        Offered(R.drawable.art_done, "No ads", null, "✓"),
     ).forEachIndexed { i, row ->
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 2.dp).background(if (i % 2 == 0) colors.background else colors.surfaceContainerLow).padding(horizontal = 14.dp, vertical = 9.dp)

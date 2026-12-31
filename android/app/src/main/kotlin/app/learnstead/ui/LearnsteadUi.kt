@@ -44,7 +44,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import app.learnstead.ads.Ads
 import app.learnstead.core.StudyRules
 import app.learnstead.core.TeachStyle
 import app.learnstead.data.FullSet
@@ -59,8 +58,6 @@ import kotlinx.coroutines.delay
 /** The parts of the app that differ between the release, a test build and the automated tests. */
 class AppParts(
     val store: Store,
-    /** Null when the app has no ads. */
-    val ads: Ads? = null,
     val sounds: Sounds = Sounds { _, _ -> },
     val privacyUrl: String = "",
     val light: LightChoice = LightChoice(),
@@ -93,8 +90,6 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
             }
             is Screen.Ready -> {
                 val p = screen.study.profile
-                val ads = parts.ads.takeUnless { screen.study.isPro }
-                LaunchedEffect(ads) { if (activity != null) ads?.prepare(activity, p.age) }
                 LaunchedEffect(p.reminderOn, p.reminderHour, p.reminderMinute) { Reminders.update(context, p) }
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
                 val sounds = remember(p.soundOn, parts, lifecycle) {
@@ -108,14 +103,14 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
                     LocalSounds provides sounds,
                     LocalWins provides wins,
                     LocalHapticFeedback provides if (p.vibrationOn) touch else NoVibration,
-                ) { Study(screen.study, model, parts, ads) }
+                ) { Study(screen.study, model, parts) }
             }
         }
     }
 }
 
 @Composable
-private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads: Ads?) {
+private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
     val nav = rememberNavController()
     val activity = LocalActivity.current
     val account = model.account?.collectAsStateWithLifecycle()?.value
@@ -286,12 +281,11 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     focus = focus,
                     millisLeft = model.focusTimer::millisLeft,
                     recording = recording,
-                    ads = ads,
                 )
             }
             composable(MainTab.NOTES.name) { NotesScreen(state, { addMaterial(it) }, ::goOn) { model.addSample { id -> nav.navigate("topic/$id") } } }
             composable(MainTab.ASK.name) {
-                TutorScreen(state, model.tutor, ads, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, { openTool(model.solve, "solve") }, { openTool(model.paper, "paper") })
+                TutorScreen(state, model.tutor, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, { openTool(model.solve, "solve") }, { openTool(model.paper, "paper") })
             }
             composable(MainTab.ME.name) {
                 MeScreen(
@@ -346,7 +340,6 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                         mistakes = { leave(); openMistakes(state.mistakes.firstOrNull { it.setId == full.set.id }) },
                         report = { model.reportLesson(full, it) },
                     ),
-                    ads,
                 ) { leave(); back() }
             }
             composable("plan") {
@@ -366,7 +359,6 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             composable("profile") {
                 SettingsScreen(
                     state.profile,
-                    ads,
                     parts.privacyUrl,
                     onChange = { new ->
                         model.updateProfile {
@@ -386,7 +378,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
             composable("ask") {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    TutorScreen(state, model.tutor, ads, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, {}, {}, onBack = back)
+                    TutorScreen(state, model.tutor, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, {}, {}, onBack = back)
                 }
             }
             composable("path?match={match}", listOf(navArgument("match") { type = NavType.BoolType; defaultValue = false })) { entry ->
@@ -434,11 +426,11 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
             }
             composable("blanks") {
                 val set = state.sets.firstOrNull { it.set.id == blanks?.setId }
-                BlankScreen(blanks, set, model::answerBlank, model::nextBlank, { set?.let(model::startBlanks) }, ads, back)
+                BlankScreen(blanks, set, model::answerBlank, model::nextBlank, { set?.let(model::startBlanks) }, back)
             }
             composable("match") {
                 val set = state.sets.firstOrNull { it.set.id == match?.setId }
-                MatchScreen(match, model::matchTime, model::pickMatch, { set?.let(model::startMatch) }, ads, back)
+                MatchScreen(match, model::matchTime, model::pickMatch, { set?.let(model::startMatch) }, back)
             }
             composable("focus") { FocusScreen(model.focusTimer, focus, state.day?.focusMinutes ?: 0, { model.stopFocus() }, back) }
             composable("new?way={way}&topic={topic}") { entry ->
@@ -458,7 +450,6 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts, ads
                     onFlip = { model.flip() },
                     onRate = model::rate,
                     onQuiz = state.quizSet?.let { set -> { nav.popBackStack(); openTopic(set, TopicTab.QUIZ) } },
-                    ads = ads,
                     onBack = goHome,
                 )
             }

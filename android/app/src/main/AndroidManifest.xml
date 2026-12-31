@@ -42,10 +42,6 @@
         <service android:name=".lecture.LectureService" android:exported="false" android:foregroundServiceType="microphone" />
         <receiver android:name=".focus.FocusReceiver" android:exported="false" />
 
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="${admobAppId}" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

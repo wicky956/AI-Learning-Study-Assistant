@@ -107,7 +107,7 @@ class BuildParts(private val context: Context, @Suppress("UNUSED_PARAMETER") sco
             scope.launch {
                 repository.updateProfile {
                     it.copy(
-                        usageMonth = "", sampleExamUsed = false, bonusDay = null, promptsSeen = emptyList(),
+                        usageMonth = "", sampleExamUsed = false, promptsSeen = emptyList(),
                         freePathUsed = false, secondFreePathUsed = false, freeTopicUsed = false, secondFreeTopicUsed = false,
                         freePodcastUsed = false, freeLectureUsed = false,
                     )

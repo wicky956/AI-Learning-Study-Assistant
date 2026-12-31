@@ -36,7 +36,7 @@ h1, h2 { line-height: 1.25; }
 <p>Google Play handles payments. We receive a purchase code to check that your plan is active, and never your card details.</p>
 
 <h2>Ads</h2>
-<p>The free version shows ads from Google AdMob, which uses device information such as the advertising ID. Where the law asks for it, you choose first whether ads may be personalized. People under 18 never get personalized ads. Pro has no ads.</p>
+<p>The app has no ads and does not use the advertising ID.</p>
 
 <h2>Contact</h2>
 <p>To ask a question, have data deleted or report copyrighted material, write to <a href="mailto:${contactEmail}">${contactEmail}</a>.</p>

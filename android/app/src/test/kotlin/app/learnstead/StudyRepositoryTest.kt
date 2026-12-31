@@ -275,30 +275,6 @@ class StudyRepositoryTest {
         assertEquals(10, left(Use.REPLIES))
     }
 
-    @Test
-    fun aRewardedAdGivesFiveRepliesOnceADay() = runBlocking {
-        repository.createProfile(profile(), subject())
-        repository.createSet("Cells", "Typed notes", pages)
-        repeat(10) { repository.askTutor("Question about glycolysis", TutorMode.GUIDE, false) }
-        assertEquals(0, left(Use.REPLIES))
-        assertThrows(StudyException::class.java) { runBlocking { repository.askTutor("One more", TutorMode.GUIDE, false) } }
-        repository.addBonusReplies()
-        assertEquals(5, left(Use.REPLIES))
-        assertFalse(repository.canGetBonus(data().profile!!))
-        clock.advance(Duration.ofDays(1))
-        assertTrue(repository.canGetBonus(data().profile!!))
-
-        // Ten ads count in a month.
-        repository.updateProfile { it.copy(bonusesUsed = 9) }
-        repository.addBonusReplies()
-        clock.advance(Duration.ofDays(1))
-        assertFalse(repository.canGetBonus(data().profile!!))
-        clock.advance(Duration.ofDays(31))
-        assertTrue(repository.canGetBonus(data().profile!!))
-        repository.addBonusReplies()
-        assertEquals(1, data().profile!!.bonusesUsed)
-    }
-
     private fun wrong(question: Question) = (question.correctIndex + 1) % 4
 
     @Test

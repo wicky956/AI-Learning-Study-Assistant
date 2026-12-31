@@ -32,10 +32,6 @@ enum class Use(val free: Int, val pro: Int) {
 /** Subjects without Pro. They stay the same, so nobody can go through all of them for free. */
 const val FREE_SUBJECTS = 2
 
-/** Replies that a rewarded ad adds, once a day and up to [BONUSES_A_MONTH] times a month. */
-const val BONUS_REPLIES = 5
-const val BONUSES_A_MONTH = 10
-
 /** The longest recording of a lecture, in minutes. */
 const val FREE_LECTURE_MINUTES = 20
 const val PRO_LECTURE_MINUTES = 90

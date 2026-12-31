@@ -121,7 +121,6 @@ async function start({ answer = completed(message(JSON.stringify(material))), fa
       kinds.push(kind);
       return async () => void counts.givenBack++;
     },
-    async addBonusReplies() {},
     async link(phone, account) {
       links.push([phone, account]);
     },
@@ -520,10 +519,6 @@ test('counts uses for each student and in total', { skip: !AWS }, async () => {
 
   for (let i = 0; i < 10; i++) await limits.reserve('replies', free('one'));
   await assert.rejects(limits.reserve('replies', free('one')), { status: 429 });
-  await limits.addBonusReplies(free('one'));
-  await assert.rejects(limits.addBonusReplies(free('one')), { status: 429 });
-  for (let i = 0; i < 5; i++) await limits.reserve('replies', free('one'));
-  await assert.rejects(limits.reserve('replies', free('one')), { status: 429 });
 
   await limits.reserve('exams', free('one'));
   today = new Date('2027-01-01T00:00:00Z');
@@ -545,24 +540,12 @@ test('counts uses for each student and in total', { skip: !AWS }, async () => {
   await limits.reserve('sets', free('new phone'));
   await assert.rejects(limits.reserve('sets', free('new phone')), { status: 429 });
   for (let i = 0; i < 10; i++) await limits.reserve('replies', signedIn);
-  await limits.addBonusReplies(signedIn);
-  await limits.reserve('replies', signedIn);
-
-  // Ten ads count in a month.
-  for (let day = 1; day <= 10; day++) {
-    today = new Date(Date.UTC(2027, 1, day));
-    await limits.addBonusReplies(free('ads'));
-  }
-  today = new Date('2027-02-11T00:00:00Z');
-  await assert.rejects(limits.addBonusReplies(free('ads')), { status: 429, message: /this month/ });
-  await assert.rejects(limits.addBonusReplies(free('ads')), { status: 429, message: /this month/ });
-  today = new Date('2027-03-01T00:00:00Z');
-  await limits.addBonusReplies(free('ads'));
+  await assert.rejects(limits.reserve('replies', signedIn), { status: 429 });
 
   // One AI lesson for each of the two free subjects.
-  await limits.reserve('topics', free('ads'));
-  await limits.reserve('topics', free('ads'));
-  await assert.rejects(limits.reserve('topics', free('ads')), { status: 429, message: /free AI lessons/ });
+  await limits.reserve('topics', free('lessons'));
+  await limits.reserve('topics', free('lessons'));
+  await assert.rejects(limits.reserve('topics', free('lessons')), { status: 429, message: /free AI lessons/ });
 });
 
 test('keeps progress in AWS and ends every session with the account', { skip: !AWS }, async () => {

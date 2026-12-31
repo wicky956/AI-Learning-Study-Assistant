@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.learnstead.R
-import app.learnstead.ads.Ads
 import app.learnstead.core.CardLevel
 import app.learnstead.core.Rating
 import app.learnstead.data.Card
@@ -96,8 +95,8 @@ import kotlinx.coroutines.launch
 
 /** The cards of the whole subject that are due today. */
 @Composable
-fun CardsScreen(session: CardSession?, sets: List<FullSet>, onFlip: () -> Unit, onRate: (Rating) -> Unit, onQuiz: (() -> Unit)?, ads: Ads?, onBack: () -> Unit) =
-    FixedPage("Cards", onBack, { if (session?.card != null) Counter(session.remembered + 1, session.total) }) { CardsPane(session, sets, onFlip, onRate, onQuiz, null, ads, onBack) }
+fun CardsScreen(session: CardSession?, sets: List<FullSet>, onFlip: () -> Unit, onRate: (Rating) -> Unit, onQuiz: (() -> Unit)?, onBack: () -> Unit) =
+    FixedPage("Cards", onBack, { if (session?.card != null) Counter(session.remembered + 1, session.total) }) { CardsPane(session, sets, onFlip, onRate, onQuiz, null, onBack) }
 
 /** A question on the board. It turns over to the answer, and then the student says how it was. */
 @Composable
@@ -108,7 +107,6 @@ fun ColumnScope.CardsPane(
     onRate: (Rating) -> Unit,
     onQuiz: (() -> Unit)?,
     onAgain: (() -> Unit)?,
-    ads: Ads?,
     onBack: (() -> Unit)? = null,
 ) {
     val card = session?.card
@@ -122,7 +120,6 @@ fun ColumnScope.CardsPane(
                     "All cards done", "You remembered ${count(remembered, "card")}. Each one comes back shortly before you would forget it.",
                     percent = null, points = remembered * StudyRepository.POINTS_PER_CARD, celebrate = remembered > 0,
                 )
-                ads?.Panel()
             }
         }
         if (onQuiz != null) MainButton("Now the quiz", shine = true, onClick = onQuiz, icon = R.drawable.ic_quiz)

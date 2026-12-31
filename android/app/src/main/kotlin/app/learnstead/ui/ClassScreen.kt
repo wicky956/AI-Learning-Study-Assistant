@@ -56,9 +56,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.learnstead.R
-import app.learnstead.ads.Ads
 import app.learnstead.core.CardLevel
 import app.learnstead.core.Use
 import app.learnstead.data.FullSet
@@ -150,7 +148,7 @@ fun topicName(state: StudyState, full: FullSet) = state.path.firstOrNull { it.se
 
 /** The first page: a board with the next thing to do, all topics, and the ways to practise. */
 @Composable
-fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Focus, millisLeft: () -> Long, recording: Boolean, ads: Ads?) =
+fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Focus, millisLeft: () -> Long, recording: Boolean) =
     TabPage(state.subject.name, state.stageText, links.subjects, { TopPill("Level ${state.level}", "Rating and badges", links.badges) }) {
         ClassBoard(onBoard(state, path, links), busy = path.work != null)
         if (recording || focus.phase != Phase.READY) Running(focus, millisLeft, recording, links)
@@ -165,7 +163,6 @@ fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Fo
             PracticeTile(R.drawable.art_tutor, "Tutor", true, 0, links.tutor)
             PracticeTile(R.drawable.art_library, "Books", true, 0, links.books)
         }
-        ads?.Panel()
     }
 
 /** What today's plan still asks for, in a few words. */

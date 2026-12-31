@@ -45,7 +45,7 @@ class ServerServicesTest {
     fun aSignedInPhoneSendsItsSessionAndUnderstandsTheAnswers() = runBlocking {
         val signedIn = ServerServices(server.url("/").toString().trimEnd('/'), { phone }, { null }, { "s1" }) { "proof" }
         server.enqueue(MockResponse().setBody("{\"ok\":true}"))
-        signedIn.addBonusReplies()
+        signedIn.report(ReportKind.TUTOR, "Wrong", null)
         assertEquals("s1", JSONObject(server.takeRequest().body.readUtf8()).getString("session"))
 
         server.enqueue(MockResponse().setBody("{\"session\":\"s2\",\"saved\":{\"revision\":\"r1\",\"savedAt\":\"2026-12-29T10:00:00.000Z\"}}"))
@@ -119,16 +119,13 @@ class ServerServicesTest {
     }
 
     @Test
-    fun examsBonusesAndReportsUseTheirOwnAddresses() = runBlocking {
+    fun examsAndReportsUseTheirOwnAddresses() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"title":"B","quizQuestions":[{"question":"Q","choices":["a","b","c","d"],"correctIndex":1,
             "explanation":"E","sourcePage":4,"supportingQuote":"release energy from glucose"}]}"""))
         server.enqueue(MockResponse().setBody("{}"))
-        server.enqueue(MockResponse().setBody("{}"))
         assertEquals(1, api.makeExam("B", pages, learner).single().correctIndex)
-        api.addBonusReplies()
         api.report(ReportKind.TUTOR, "Wrong", null)
         assertEquals("/api/practice-exams/generate", server.takeRequest().path)
-        assertEquals("/api/tutor/bonus", server.takeRequest().path)
         val report = server.takeRequest()
         assertEquals("/api/reports", report.path)
         assertEquals("tutor", JSONObject(report.body.readUtf8()).getString("kind"))

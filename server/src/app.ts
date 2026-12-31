@@ -8,7 +8,7 @@ import { privacyPage } from './privacy.ts';
 import type { FindUser } from './pro.ts';
 import type { SaveReport } from './reports.ts';
 import {
-  parseExam, parseGrade, parseLesson, parsePaper, parsePath, parsePodcast, parseReport, parseSave, parseSender, parseSession, parseSignIn, parseSolve,
+  parseExam, parseGrade, parseLesson, parsePaper, parsePath, parsePodcast, parseReport, parseSave, parseSession, parseSignIn, parseSolve,
   parseStartTest, parseStudySet, parseTutor, parseWrittenTest,
   type Sender, type Session,
 } from './requests.ts';
@@ -125,11 +125,6 @@ export function createApp({ ai, limits, accounts, checkSignIn, checkIntegrity, f
     'POST /api/tutor/reply': route(parseTutor, (request, user) =>
       counted('replies', user, () => ai.tutor({ ...request, deep: request.deep && user.pro })),
     ),
-
-    'POST /api/tutor/bonus': route(parseSender, async (_request, user) => {
-      await limits.addBonusReplies(user);
-      return { ok: true };
-    }),
 
     'POST /api/solve': route(parseSolve, (request, user) => counted('solves', user, () => ai.solve(request)), true),
 

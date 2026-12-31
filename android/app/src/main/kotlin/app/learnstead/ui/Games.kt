@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
-import app.learnstead.ads.Ads
 import app.learnstead.core.Blank
 import app.learnstead.core.Blanks
 import app.learnstead.core.CardLevel
@@ -101,7 +100,7 @@ fun blanksOf(full: FullSet, random: Random = Random.Default): List<Blank> = Blan
 )
 
 @Composable
-fun BlankScreen(session: BlankSession?, set: FullSet?, onAnswer: (String) -> Unit, onNext: () -> Unit, onAgain: () -> Unit, ads: Ads?, onBack: () -> Unit) = SubPage(
+fun BlankScreen(session: BlankSession?, set: FullSet?, onAnswer: (String) -> Unit, onNext: () -> Unit, onAgain: () -> Unit, onBack: () -> Unit) = SubPage(
     "Fill in the blank", onBack,
     actions = { if (session?.item != null) Counter(session.index + 1, session.items.size) },
     bottom = session?.item?.let { { BlankFeedback(session, set, onNext) } },
@@ -115,7 +114,6 @@ fun BlankScreen(session: BlankSession?, set: FullSet?, onAnswer: (String) -> Uni
                 points = session.correct * StudyRepository.POINTS_PER_CORRECT_ANSWER, celebrate = percent >= CELEBRATE_FROM,
             )
         }
-        ads?.Panel()
         MainButton("Play again", onClick = onAgain, icon = R.drawable.ic_again)
         SecondButton("Back to the set", onClick = onBack)
         return@SubPage
@@ -290,7 +288,7 @@ data class MatchSession(
 }
 
 @Composable
-fun MatchScreen(session: MatchSession?, now: () -> Long, onPick: (String, Boolean) -> Unit, onAgain: () -> Unit, ads: Ads?, onBack: () -> Unit) = SubPage(
+fun MatchScreen(session: MatchSession?, now: () -> Long, onPick: (String, Boolean) -> Unit, onAgain: () -> Unit, onBack: () -> Unit) = SubPage(
     "Match", onBack,
     actions = { if (session != null && session.seconds == null) MatchClock(session, now) },
 ) {
@@ -306,7 +304,6 @@ fun MatchScreen(session: MatchSession?, now: () -> Long, onPick: (String, Boolea
             } + if (session.misses == 0) " And without a single mistake." else "",
             percent = null, points = session.pairs.size * StudyRepository.POINTS_PER_CARD, celebrate = record || session.misses == 0,
         )
-        ads?.Panel()
         MainButton("Play again", onClick = onAgain, icon = R.drawable.ic_again)
         SecondButton("Back to the set", onClick = onBack)
         return@SubPage

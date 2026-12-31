@@ -72,7 +72,6 @@ class FakeServices : StudyServices {
     val asked = mutableListOf<TutorQuestion>()
     val learners = mutableListOf<Learner>()
     val reports = mutableListOf<String>()
-    var bonuses = 0
     var tutor: (TutorQuestion) -> TutorReply = { TutorReply("It happens in the cytosol.", listOf(it.passages.first().pageNumber)) }
 
     override suspend fun makeSet(title: String, pages: List<SourcePage>, learner: Learner) =
@@ -110,7 +109,6 @@ class FakeServices : StudyServices {
         Grading(listOf(GradedAnswer("1", text, 3, 5, "Fine", "Full")), "", "")
     override suspend fun makePodcast(title: String, pages: List<SourcePage>, learner: Learner) = Podcast(listOf(PodcastLine(0, "Hello"), PodcastLine(1, "Hi")))
 
-    override suspend fun addBonusReplies() { bonuses++ }
     override suspend fun report(kind: ReportKind, text: String, sourcePage: Int?) { reports += "$kind $text" }
 
     private fun content(title: String, pages: List<SourcePage>, questions: Int): JSONObject {

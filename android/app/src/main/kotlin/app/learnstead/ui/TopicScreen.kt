@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +67,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
-import app.learnstead.ads.Ads
 import app.learnstead.data.FullSet
 import app.learnstead.data.LessonStep
 import app.learnstead.data.Page
@@ -142,7 +140,7 @@ class TopicLinks(
 
 /** Everything about one topic on one page. */
 @Composable
-fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage: Int, isNew: Boolean, model: StudyViewModel, cards: CardSession?, quiz: QuizSession?, links: TopicLinks, ads: Ads?, onBack: () -> Unit) {
+fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage: Int, isNew: Boolean, model: StudyViewModel, cards: CardSession?, quiz: QuizSession?, links: TopicLinks, onBack: () -> Unit) {
     val steps = remember(full.pages, full.notes, full.set) { lessonOf(full) }
     var tab by rememberSaveable { mutableStateOf(firstTab) }
     var step by rememberSaveable { mutableIntStateOf(steps.indexOfFirst { it.page == firstPage }.coerceAtLeast(0)) }
@@ -200,7 +198,7 @@ fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage:
                 when (shown) {
                     TopicTab.LEARN -> LearnPane(full, steps, step.coerceIn(0, (steps.size - 1).coerceAtLeast(0)), { step = it }, links.report) { open(if (wordsOf(full).isEmpty()) TopicTab.CARDS else TopicTab.WORDS) }
                     TopicTab.WORDS -> WordsPane(remember(full.words, full.cards) { wordsOf(full) }, if (full.cards.isEmpty()) "Take the quiz" else "Practise with cards") { open(if (full.cards.isEmpty()) TopicTab.QUIZ else TopicTab.CARDS) }
-                    TopicTab.CARDS -> CardsPane(deck, state.sets, model::flip, model::rate, if (full.usableQuestions.isEmpty()) null else ({ open(TopicTab.QUIZ) }), { model.startCards(full) }, ads)
+                    TopicTab.CARDS -> CardsPane(deck, state.sets, model::flip, model::rate, if (full.usableQuestions.isEmpty()) null else ({ open(TopicTab.QUIZ) }), { model.startCards(full) })
                     TopicTab.QUIZ -> if (session?.finished == true || session?.questions?.isEmpty() == true) {
                         GradePane(state, session, topicName(state, full), links.home, links.profile, links.mistakes) { model.startQuiz(full) }
                     } else {

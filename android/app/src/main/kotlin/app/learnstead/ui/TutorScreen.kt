@@ -1,6 +1,5 @@
 package app.learnstead.ui
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -48,8 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
-import app.learnstead.ads.Ads
-import app.learnstead.core.BONUS_REPLIES
 import app.learnstead.data.Message
 import app.learnstead.data.MistakeTopic
 import app.learnstead.data.Page
@@ -119,28 +116,12 @@ class TutorSession(private val repository: StudyRepository, private val scope: C
     fun report(message: Message) = scope.launch { repository.reportMessage(message) }
     fun clear() = scope.launch { repository.clearChat() }
 
-    /** Plays an ad and then adds the extra replies. */
-    fun earnReplies(showAd: suspend () -> Boolean) = scope.launch {
-        state.update { it.copy(waiting = true, error = null) }
-        val error = try {
-            if (showAd()) {
-                repository.addBonusReplies()
-                null
-            } else {
-                "No video was finished, so no replies were added. Try again later."
-            }
-        } catch (e: StudyException) {
-            e.message
-        }
-        state.update { it.copy(waiting = false, error = error) }
-    }
 }
 
 @Composable
 fun TutorScreen(
     state: StudyState,
     session: TutorSession,
-    ads: Ads?,
     onAdd: () -> Unit,
     onUpgrade: (UpgradeReason) -> Unit,
     onRetry: (MistakeTopic) -> Unit,
@@ -152,7 +133,6 @@ fun TutorScreen(
 ) {
     val chat by session.state.collectAsStateWithLifecycle()
     var clear by rememberSaveable { mutableStateOf(false) }
-    val activity = LocalActivity.current
     val list = rememberLazyListState()
     // Only replies that arrive while the chat is open are spoken.
     val oldest = rememberSaveable { state.messages.maxOfOrNull { it.id } ?: 0L }
@@ -242,11 +222,6 @@ fun TutorScreen(
         if (state.repliesLeft == 0) {
             Hint("You have used this month's replies. You get more on the 1st.", Modifier.padding(vertical = 8.dp))
             if (!state.isPro) {
-                if (ads != null && activity != null && state.canGetBonus) {
-                    SecondButton("Watch an ad for $BONUS_REPLIES more replies", !chat.waiting) {
-                        session.earnReplies { ads.showRewarded(activity) }
-                    }
-                }
                 MainButton("See Pro", icon = R.drawable.ic_crown) { onUpgrade(UpgradeReason.REPLIES) }
             }
             return@Column

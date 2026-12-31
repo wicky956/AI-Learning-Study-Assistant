@@ -10,11 +10,6 @@ plugins {
 /** A setting from gradle.properties, which may be empty. */
 fun setting(name: String) = providers.gradleProperty("learnstead.$name").getOrElse("").trim()
 
-// Google's own test ads. Real ad units must never be used while testing.
-val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
-val testNativeAdUnit = "ca-app-pub-3940256099942544/2247696110"
-val testRewardedAdUnit = "ca-app-pub-3940256099942544/5224354917"
-
 val keystore = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
@@ -29,8 +24,8 @@ android {
         applicationId = "app.learnstead"
         minSdk = 29
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.19.1"
+        versionCode = 31
+        versionName = "0.20.0"
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${setting("googleClientId")}\"")
         buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${setting("cloudProjectNumber").ifEmpty { "0" }}L")
     }
@@ -50,23 +45,14 @@ android {
     }
 
     buildTypes {
-        fun adUnits(type: ApplicationBuildType, appId: String, native: String, rewarded: String) = with(type) {
-            manifestPlaceholders["admobAppId"] = appId
-            buildConfigField("String", "ADMOB_APP_ID", "\"$appId\"")
-            buildConfigField("String", "NATIVE_AD_UNIT", "\"$native\"")
-            buildConfigField("String", "REWARDED_AD_UNIT", "\"$rewarded\"")
-        }
         fun server(type: ApplicationBuildType, name: String) =
             type.buildConfigField("String", "SERVER_URL", "\"${setting(name).trimEnd('/')}\"")
         debug {
             server(this, "testServerUrl")
             versionNameSuffix = "-test"
-            adUnits(this, testAdMobAppId, testNativeAdUnit, testRewardedAdUnit)
         }
         release {
             server(this, "serverUrl")
-            // Without ad units the release has no ads, but the consent library still needs an app id.
-            adUnits(this, setting("admobAppId").ifEmpty { testAdMobAppId }, setting("nativeAdUnit"), setting("rewardedAdUnit"))
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -105,8 +91,6 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     implementation("com.android.billingclient:billing-ktx:9.2.1")
-    implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0")
-    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
