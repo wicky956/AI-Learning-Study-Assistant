@@ -1,6 +1,11 @@
 package app.learnstead
 
 import android.app.Application
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import app.learnstead.account.Accounts
 import app.learnstead.data.PageReader
@@ -15,12 +20,16 @@ import app.learnstead.reminders.Reminders
 import app.learnstead.sound.SoundPlayer
 import app.learnstead.ui.AppParts
 import app.learnstead.ui.PacePart
+import app.learnstead.ui.StudyViewModel
+import app.learnstead.work.KeepGoing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class LearnsteadApp : Application() {
+class LearnsteadApp : Application(), ViewModelStoreOwner {
+    /** What is open and what is being made belong to the app, because Android can close the screen alone to save memory. */
+    override val viewModelStore = ViewModelStore()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
@@ -71,6 +80,11 @@ class LearnsteadApp : Application() {
             clock = build.clock,
         )
     }
+
+    val model by lazy {
+        ViewModelProvider(this, viewModelFactory { initializer { StudyViewModel(repository, pageReader, store, accounts, focusTimer, recorder, transcriber) } })[StudyViewModel::class]
+    }
+    val keepGoing by lazy { KeepGoing(this, scope, model.work, model::failed) }
 
     private val sounds by lazy { SoundPlayer(this) }
 

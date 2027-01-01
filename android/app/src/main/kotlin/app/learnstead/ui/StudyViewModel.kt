@@ -50,6 +50,7 @@ import app.learnstead.lecture.Lecture
 import app.learnstead.lecture.Recorder
 import app.learnstead.lecture.Spoken
 import app.learnstead.lecture.Transcriber
+import app.learnstead.work.Busy
 import app.learnstead.store.Store
 import java.time.Instant
 import java.time.LocalDate
@@ -62,6 +63,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -238,6 +240,7 @@ data class NewSet(
     val createdId: String? = null,
     /** While a lecture is written down: the last words, or the language is still coming. */
     val heard: String = "",
+    val lecturing: Boolean = false,
     val downloading: Boolean = false,
     /** How much of the download or the recording is done, from 0 to 1. */
     val part: Float = 0f,
@@ -605,7 +608,7 @@ class StudyViewModel(
         val transcriber = transcriber ?: return
         newSetWork?.cancel()
         newSetWork = viewModelScope.launch {
-            newSet.value = NewSet(reading = true)
+            newSet.value = NewSet(reading = true, lecturing = true)
             newSet.value = try {
                 val millis = withContext(Dispatchers.IO) { transcriber.millis(audio) }
                 if (millis == 0L) throw StudyException("This recording couldn't be opened. Choose an MP3, M4A or WAV file.")
@@ -680,6 +683,31 @@ class StudyViewModel(
             Contents(error = e.message)
         }
     }
+
+    /** What is being made right now, or null. It goes on while the app is in the background. */
+    val work: StateFlow<Busy?> = combine(
+        path.state.map { if (it.work == null) null else if (it.work == PathWork.TOPICS) Busy.TOPICS else if (it.work == PathWork.TEST) Busy.TEST else Busy.LESSON },
+        newSet.map { if (it.creating) Busy.LESSON else if (!it.reading) null else if (it.lecturing) Busy.LECTURE else Busy.PAGES },
+        exam.state.map { if (it.creating) Busy.EXAM else null },
+        solve.state.map { if (it.busy) Busy.SOLUTION else null },
+        written.state.map { if (it.busy) Busy.WRITTEN else null },
+        paper.state.map { if (it.busy) Busy.PAPER else null },
+        podcast.state.map { if (it.busy) Busy.PODCAST else null },
+        why.map { if (it.waiting) Busy.ANSWER else null },
+        tutor.state.map { if (it.waiting) Busy.ANSWER else null },
+    ) { all -> all.firstNotNullOfOrNull { it } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun failed(what: Busy): Boolean = when (what) {
+        Busy.TOPICS, Busy.TEST -> path.state.value.error
+        Busy.LESSON -> path.state.value.error ?: newSet.value.error
+        Busy.PAGES, Busy.LECTURE -> newSet.value.error
+        Busy.EXAM -> exam.state.value.error
+        Busy.SOLUTION -> solve.state.value.error
+        Busy.WRITTEN -> written.state.value.error
+        Busy.PAPER -> paper.state.value.error
+        Busy.PODCAST -> podcast.state.value.error
+        Busy.ANSWER -> why.value.error ?: tutor.state.value.error
+    } != null
 
     // Editing
 
