@@ -160,7 +160,7 @@ fun TutorScreen(
                 Tool(R.drawable.art_grade, "Check work", onPaper)
             }
         }
-        LazyColumn(Modifier.weight(1f), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f).listBar(list), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Hint(
                     if (state.sets.isEmpty()) {

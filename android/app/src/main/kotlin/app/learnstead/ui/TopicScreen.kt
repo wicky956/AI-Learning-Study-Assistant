@@ -34,10 +34,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +56,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,6 +75,7 @@ import app.learnstead.data.Term
 import app.learnstead.data.lessonOf
 import app.learnstead.data.wordsOf
 import app.learnstead.sound.Sound
+import kotlinx.coroutines.delay
 
 /** The parts of a topic, in the order in which they are learned. */
 enum class TopicTab(val label: String, @param:DrawableRes val art: Int) {
@@ -147,7 +148,10 @@ class TopicLinks(
 fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage: Int, isNew: Boolean, model: StudyViewModel, cards: CardSession?, quiz: QuizSession?, links: TopicLinks, onBack: () -> Unit) {
     val steps = remember(full.pages, full.notes, full.set) { lessonOf(full) }
     var tab by rememberSaveable { mutableStateOf(firstTab) }
-    var step by rememberSaveable { mutableIntStateOf(steps.indexOfFirst { it.page == firstPage }.coerceAtLeast(0)) }
+    var step by rememberSaveable { mutableIntStateOf(
+        // Without a wish for a page the lesson goes on where the student left it.
+        (if (firstPage == 0) steps.indices.firstOrNull { "$it" !in full.set.readSteps } ?: 0 else steps.indexOfFirst { it.page == firstPage }).coerceAtLeast(0),
+    ) }
     // A new extra lesson can reach this page a moment after it opens. Then the page moves there once.
     val there = steps.indexOfFirst { it.page == firstPage }
     var found by rememberSaveable { mutableStateOf(there >= 0) }
@@ -200,8 +204,8 @@ fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage:
         ) { shown ->
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp)) {
                 when (shown) {
-                    TopicTab.LEARN -> LearnPane(full, steps, step.coerceIn(0, (steps.size - 1).coerceAtLeast(0)), { step = it }, links.report) { open(if (wordsOf(full).isEmpty()) TopicTab.CARDS else TopicTab.WORDS) }
-                    TopicTab.WORDS -> WordsPane(remember(full.words, full.cards) { wordsOf(full) }, if (full.cards.isEmpty()) "Take the quiz" else "Practise with cards") { open(if (full.cards.isEmpty()) TopicTab.QUIZ else TopicTab.CARDS) }
+                    TopicTab.LEARN -> LearnPane(full, steps, step.coerceIn(0, (steps.size - 1).coerceAtLeast(0)), { model.readStep(full.set.id, it) }, { step = it }, links.report) { open(if (wordsOf(full).isEmpty()) TopicTab.CARDS else TopicTab.WORDS) }
+                    TopicTab.WORDS -> WordsPane(remember(full.words, full.cards) { wordsOf(full) }, if (full.cards.isEmpty()) "Take the quiz" else "Practise with cards", { model.sawWords(full.set.id, it) }) { open(if (full.cards.isEmpty()) TopicTab.QUIZ else TopicTab.CARDS) }
                     TopicTab.CARDS -> CardsPane(deck, state.sets, model::flip, model::rate, if (full.usableQuestions.isEmpty()) null else ({ open(TopicTab.QUIZ) }), { model.startCards(full) })
                     TopicTab.QUIZ -> if (session?.finished == true || session?.questions?.isEmpty() == true) {
                         GradePane(state, session, topicName(state, full), links.home, links.profile, links.mistakes, { model.startQuiz(full) }) {
@@ -226,7 +230,7 @@ private const val MAX_QUESTION = 500
 
 /** Pace at the board: one idea at a time. */
 @Composable
-private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: Int, onStep: (Int) -> Unit, onReport: (Page) -> Unit, onDone: () -> Unit) {
+private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: Int, onRead: (Int) -> Unit, onStep: (Int) -> Unit, onReport: (Page) -> Unit, onDone: () -> Unit) {
     val step = steps.getOrNull(at)
     if (step == null) {
         Column(Modifier.weight(1f)) { Hint("These pages have no short lesson. Go on with the cards or the quiz.") }
@@ -241,7 +245,7 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     // On a small phone with large letters the page scrolls, so that the drawing keeps its size.
     BoxWithConstraints(Modifier.weight(1f)) {
         val tight = maxHeight < 380.dp
-        Column(if (tight) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
+        Column(if (tight) Modifier.scrolls(inset = (-9).dp) else Modifier.fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
             StepBoard(step, if (tight) Modifier.height(250.dp) else Modifier.weight(1f, fill = false).heightIn(max = 460.dp).fillMaxHeight(), if (at > 0) ({ onStep(at - 1) }) else null)
             Say(if (easy) step.simpler ?: step.say else step.say, Modifier.heightIn(max = if (tight) 600.dp else 190.dp))
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
@@ -260,6 +264,7 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         if (step.simpler != null) SecondButton(if (easy) "Back" else "Simpler", modifier = Modifier.weight(0.4f), icon = if (easy) R.drawable.ic_back else R.drawable.ic_bulb) { easy = !easy }
         MainButton(if (at == steps.lastIndex) (if (remember(full) { wordsOf(full).isEmpty() }) "Now the cards" else "Now the words") else if (adult) "Next" else "I get it", modifier = Modifier.weight(0.6f).spot(button), icon = if (adult || at == steps.lastIndex) R.drawable.ic_next else R.drawable.ic_check) {
+            onRead(at)
             if (at == steps.lastIndex) onDone() else { button.center()?.let(stars::send); onStep(at + 1) }
         }
     }
@@ -284,7 +289,7 @@ fun StepBoard(step: LessonStep, modifier: Modifier = Modifier, onBefore: (() -> 
             if (shown.drawing != null) {
                 DrawingView(shown.drawing, Modifier.weight(1f).fillMaxWidth(), again, wait = 120 + writingTime(shown.title))
             } else {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).scrolls(inset = (-9).dp, onBoard = true), Arrangement.spacedBy(12.dp)) {
                     var wait = 120 + writingTime(shown.title)
                     shown.lines.forEachIndexed { i, line ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -304,18 +309,24 @@ fun StepBoard(step: LessonStep, modifier: Modifier = Modifier, onBefore: (() -> 
 fun Say(text: String, modifier: Modifier = Modifier, mood: Mood = Mood.TEACH) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     if (LocalLook.current.showsPace) Pace(mood, 84.dp, scene = text)
     val bubble = if (LocalLook.current.showsPace) Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(5.dp, 18.dp, 18.dp, 18.dp)) else Modifier
-    AnimatedContent(text, Modifier.weight(1f).then(bubble).verticalScroll(rememberScrollState()).padding(if (LocalLook.current.showsPace) 12.dp else 0.dp), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "say") {
+    AnimatedContent(text, Modifier.weight(1f).then(bubble).scrolls(inset = 3.dp, top = 8.dp).padding(if (LocalLook.current.showsPace) 12.dp else 0.dp), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "say") {
         SpokenText(it, true, MaterialTheme.colorScheme.onSurface)
     }
 }
 
 /** The terms, written one after the other. */
 @Composable
-fun ColumnScope.WordsPane(words: List<Term>, button: String?, onDone: () -> Unit) {
+fun ColumnScope.WordsPane(words: List<Term>, button: String?, /** How many words have been on the board so far. */ onSeen: (Int) -> Unit, onDone: () -> Unit) {
+    var seen by remember { mutableIntStateOf(0) }
+    LaunchedEffect(seen) {
+        // Someone who only passes by has not seen them.
+        delay(SEEN_AFTER)
+        if (seen > 0) onSeen(seen)
+    }
     Board(Modifier.weight(1f).fillMaxWidth()) {
         if (words.isEmpty()) {
             Chalk("There are no words here yet.", 24f, Modifier.padding(18.dp), wait = 60)
-        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        } else Column(Modifier.fillMaxSize().scrolls(top = 10.dp, onBoard = true).padding(horizontal = 18.dp, vertical = 14.dp)) {
             words.forEachIndexed { i, term ->
                 if (i > 0) Box(
                     Modifier.fillMaxWidth().padding(vertical = 10.dp).height(2.dp).drawBehind {
@@ -324,7 +335,7 @@ fun ColumnScope.WordsPane(words: List<Term>, button: String?, onDone: () -> Unit
                 )
                 // Words below the edge are there already, so nobody waits for them.
                 val wait = if (i < 6) 80 + i * 420 else null
-                Chalk(term.word, 27f, color = CHALKS[i % CHALKS.size], wait = wait)
+                Chalk(term.word, 27f, Modifier.onGloballyPositioned { if (i >= seen && it.isAttached && it.boundsInWindow().height >= it.size.height * 0.8f) seen = i + 1 }, color = CHALKS[i % CHALKS.size], wait = wait)
                 Chalk(term.meaning, 21f, wait = wait?.plus(200))
             }
         }
@@ -332,9 +343,11 @@ fun ColumnScope.WordsPane(words: List<Term>, button: String?, onDone: () -> Unit
     if (button != null) MainButton(button, onClick = onDone)
 }
 
+private const val SEEN_AFTER = 1_000L
+
 /** What belongs to a topic besides the lesson. */
 @Composable
-private fun ColumnScope.NotesPane(full: FullSet, pro: Boolean, links: TopicLinks) = Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+private fun ColumnScope.NotesPane(full: FullSet, pro: Boolean, links: TopicLinks) = Column(Modifier.weight(1f).scrolls(inset = (-9).dp), Arrangement.spacedBy(14.dp)) {
     WayList(
         listOfNotNull(
             Way(R.drawable.art_notes, "Notes, cards and questions", "${count(full.notes.size, "note")}, ${count(full.cards.size, "card")}. Read and change them", onClick = links.edit),

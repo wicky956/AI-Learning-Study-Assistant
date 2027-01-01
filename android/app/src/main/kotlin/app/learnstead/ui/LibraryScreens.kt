@@ -1,6 +1,13 @@
 package app.learnstead.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,12 +39,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.core.KeyTerms
@@ -46,11 +56,12 @@ import app.learnstead.core.StudyRules
 import app.learnstead.data.FullSet
 import app.learnstead.data.Note
 import app.learnstead.data.Question
+import app.learnstead.data.SetProgress
 import app.learnstead.sound.Sound
 
 /** The student's own pages. They stay apart from the class, and the tutor and the quizzes know them too. */
 @Composable
-fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet) -> Unit, onSample: () -> Unit) = TabPage("My notes", "Your own pages become a lesson and a quiz") {
+fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet, TopicTab) -> Unit, onSample: () -> Unit) = TabPage("My notes", "Your own pages become a lesson and a quiz") {
     AddWay.entries.filter { it != AddWay.PHOTOS }.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().rise(), Arrangement.spacedBy(10.dp)) { pair.forEach { AddTile(it) { onAdd(it) } } }
     }
@@ -79,13 +90,46 @@ fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet) ->
     }
     val shown = findSets(own, search, open, order, state.mastery)
     if (shown.isEmpty()) Hint("No set has \"${search.trim()}\" in it.")
-    else WayList(
-        shown.map { full ->
-            val levels = levelsOf(full.cards)
-            val parts = listOfNotNull(full.set.folder.ifEmpty { null }?.let { "In $it" }, knownText(levels), if (full.set.covered) "done" else null)
-            Way(if (full.set.covered) R.drawable.art_done else subjectArt(full.set.title), full.set.title, parts.joinToString(), levels = levels.takeIf { full.cards.isNotEmpty() }) { onOpen(full) }
-        },
-    )
+    // The first one is open until the student picks another. Empty when all are closed.
+    var unfolded by rememberSaveable { mutableStateOf<String?>(null) }
+    val now = unfolded ?: shown.firstOrNull()?.set?.id
+    shown.forEach { full ->
+        val isOpen = full.set.id == now
+        androidx.compose.runtime.key(full.set.id) { SetCard(full, state.progress.getValue(full.set.id), isOpen, { unfolded = if (isOpen) "" else full.set.id }) { onOpen(full, it) } }
+    }
+}
+
+/** A set of the student's own pages. Closed it is one line, open it shows the same bars as a topic of the class. */
+@Composable
+private fun SetCard(full: FullSet, progress: SetProgress, open: Boolean, onUnfold: () -> Unit, onOpen: (TopicTab) -> Unit) {
+    val sounds = LocalSounds.current
+    Column(Modifier.fillMaxWidth().rise().card(18.dp).clip(RoundedCornerShape(18.dp))) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close" else "Show the progress", role = Role.Button) { sounds.play(Sound.TAP, 0); onUnfold() }
+                .semantics { stateDescription = if (open) "Open" else "Closed" }.padding(horizontal = 16.dp, vertical = 12.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Art(if (full.set.covered) R.drawable.art_done else subjectArt(full.set.title), 30.dp)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(full.set.title, style = if (open && full.set.title.length <= 14) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (full.set.folder.isNotEmpty()) Text("In ${full.set.folder}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Percent(progress.percent, big = open)
+                }
+                if (!open) PartBar(progress.part, 10.dp)
+            }
+            Arrow(open)
+        }
+        AnimatedVisibility(open, enter = expandVertically(tween(280)) + fadeIn(tween(280)), exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
+            Column {
+                ThinLine()
+                ProgressBars(progress.parts(), onOpen)
+                if (full.cards.isNotEmpty()) LevelCounts(levelsOf(full.cards), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+            }
+        }
+    }
 }
 
 @Composable
@@ -231,7 +275,7 @@ private fun FolderDialog(now: String, folders: List<String>, onMove: (String) ->
         onDismissRequest = onClose,
         title = { Text("Move to a folder") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.heightIn(max = 420.dp).scrolls(inset = (-12).dp), Arrangement.spacedBy(10.dp)) {
                 folders.forEach { PickRow(R.drawable.art_folder, it, chosen = it == now) { onMove(it); onClose() } }
                 if (now.isNotEmpty()) PickRow(null, "No folder") { onMove(""); onClose() }
                 OutlinedTextField(name, { name = it.take(MAX_FOLDER_NAME) }, Modifier.fillMaxWidth(), label = { Text("New folder") }, singleLine = true)
@@ -290,7 +334,7 @@ private fun EditDialog(title: String, valid: Boolean, onSave: () -> Unit, onClos
     onDismissRequest = onClose,
     title = { Text(title) },
     text = {
-        Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+        Column(Modifier.heightIn(max = 480.dp).scrolls(inset = (-12).dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     },
     confirmButton = { TextButton(enabled = valid, onClick = { onSave(); onClose() }) { Text("Save") } },
     dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },

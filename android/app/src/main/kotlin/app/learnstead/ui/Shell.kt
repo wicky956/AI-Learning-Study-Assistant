@@ -2,7 +2,6 @@ package app.learnstead.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -23,17 +22,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,8 +56,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.learnstead.R
-import app.learnstead.core.CardLevel
 import app.learnstead.sound.Sound
 
 // What stays around the main pages: the four tabs, and the parts that several pages share.
@@ -79,7 +75,7 @@ enum class AddWay(val title: String, val short: String, val hint: String, @param
 @Composable
 fun TabPage(title: String, hint: String?, onTitle: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = PageEntrance {
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 16.dp),
+        Modifier.fillMaxSize().statusBarsPadding().scrolls(top = 60.dp).padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Lines stay readable on a tablet.
@@ -138,7 +134,7 @@ fun GroupHead(title: String, hint: String?, onHint: (() -> Unit)? = null) = Row(
 }
 
 /** One way to go in a [WayList]. */
-class Way(@param:DrawableRes val art: Int, val title: String, val hint: String?, val enabled: Boolean = true, /** How well its cards are known. */ val levels: Map<CardLevel, Int>? = null, val onClick: () -> Unit)
+class Way(@param:DrawableRes val art: Int, val title: String, val hint: String?, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /** Ways to go in one card, each with its picture. */
 @Composable
@@ -154,13 +150,8 @@ fun WayList(ways: List<Way>, modifier: Modifier = Modifier) = Column(modifier.fi
         ) {
             Art(way.art, 28.dp)
             Column(Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                    Text(way.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    way.levels?.let { KnownPercent(it) }
-                }
-                way.levels?.let { ThinLevelBar(it, Modifier.padding(top = 7.dp, bottom = 5.dp)) }
+                Text(way.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (way.hint != null) Text(way.hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                way.levels?.let { LevelCounts(it, Modifier.padding(top = 4.dp)) }
             }
             Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
         }

@@ -20,7 +20,6 @@ import app.learnstead.core.StudyPlan
 import app.learnstead.core.StudyRules
 import app.learnstead.core.TopicNames
 import app.learnstead.core.Use
-import app.learnstead.data.freeLessonUsed
 import app.learnstead.data.Card
 import app.learnstead.data.FullExam
 import app.learnstead.data.FullSet
@@ -33,6 +32,7 @@ import app.learnstead.data.PathTopic
 import app.learnstead.data.Profile
 import app.learnstead.data.Question
 import app.learnstead.data.QuizResultRow
+import app.learnstead.data.SetProgress
 import app.learnstead.data.StudyData
 import app.learnstead.data.StudyDay
 import app.learnstead.data.StudyException
@@ -42,7 +42,9 @@ import app.learnstead.data.SubjectRecord
 import app.learnstead.data.TutorMode
 import app.learnstead.data.Work
 import app.learnstead.data.WorkKind
+import app.learnstead.data.freeLessonUsed
 import app.learnstead.data.mistakeTopics
+import app.learnstead.data.progressOf
 import app.learnstead.data.toCore
 import app.learnstead.data.withoutLesson
 import app.learnstead.focus.FocusTimer
@@ -51,8 +53,8 @@ import app.learnstead.lecture.Lecture
 import app.learnstead.lecture.Recorder
 import app.learnstead.lecture.Spoken
 import app.learnstead.lecture.Transcriber
-import app.learnstead.work.Busy
 import app.learnstead.store.Store
+import app.learnstead.work.Busy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -149,8 +151,14 @@ data class StudyState(
     /** The first topic that is started and not done yet. */
     val begun: FullSet? = path.firstNotNullOfOrNull { topic -> sets.firstOrNull { it.set.id == topic.setId && !it.set.covered } }
 
+    /** What the student has done in each set. */
+    val progress: Map<String, SetProgress> = sets.associate { it.set.id to progressOf(it) }
+
     /** What the student brought in, without the lessons of the class. */
     val ownSets: List<FullSet> = sets.filter { full -> !full.set.aiWritten && path.none { it.setId == full.set.id } }
+
+    /** The whole course from 0 to 1. A topic without a lesson counts as 0. */
+    val courseDone: Float = (if (path.isEmpty()) ownSets.map { progress[it.set.id] } else path.map { progress[it.setId] }).let { all -> if (all.isEmpty()) 0f else all.sumOf { (it?.part ?: 0f).toDouble() }.toFloat() / all.size }
 
     /** A line under a name: the class, or the reason to learn. */
     val stageText: String = subject.stage?.label ?: subject.level.label
@@ -317,7 +325,7 @@ class StudyViewModel(
         checkFocus()
         viewModelScope.launch {
             repository.startDay()
-            launch { repository.nameOldSets() }
+            launch { repository.nameOldSets(); repository.fillProgress() }
             val state = screen.first { it != Screen.Loading } as? Screen.Ready ?: return@launch
             launch { accounts?.check(state.study.profile.age) }
             val daysLeft = state.study.daysLeft ?: return@launch
@@ -721,6 +729,8 @@ class StudyViewModel(
     fun updateQuestion(question: Question) = viewModelScope.launch { repository.updateQuestion(question) }
     fun deleteQuestion(id: String) = viewModelScope.launch { repository.deleteQuestion(id) }
     fun updateNote(note: app.learnstead.data.Note) = viewModelScope.launch { repository.updateNote(note) }
+    fun readStep(setId: String, step: Int) = viewModelScope.launch { repository.readStep(setId, step) }
+    fun sawWords(setId: String, words: Int) = viewModelScope.launch { repository.sawWords(setId, words) }
     fun setCovered(id: String, covered: Boolean) = viewModelScope.launch { repository.setCovered(id, covered) }
     fun setFolder(id: String, folder: String) = viewModelScope.launch { repository.setFolder(id, folder) }
     fun deleteSet(id: String) = viewModelScope.launch { repository.deleteSet(id) }

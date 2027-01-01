@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,7 +57,7 @@ fun WhyButton(why: Explainer, waiting: Boolean, error: String?) {
 @Composable
 fun WhyAnswer(why: Explainer, reply: Message) {
     if (reply.safety) {
-        Text(SAFETY_TEXT, Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium)
+        Text(SAFETY_TEXT, Modifier.heightIn(max = 250.dp).scrolls(inset = (-10).dp), style = MaterialTheme.typography.bodyMedium)
         return
     }
     if (reply.reported) {

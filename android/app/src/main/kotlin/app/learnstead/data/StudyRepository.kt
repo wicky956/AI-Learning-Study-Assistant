@@ -554,6 +554,23 @@ class StudyRepository(
 
     suspend fun deleteCard(id: String) = dao.deleteCard(id)
     suspend fun updateNote(note: Note) = dao.updateNote(note)
+    /** Saved at once, so that nothing is lost when the student leaves in the middle. */
+    suspend fun readStep(setId: String, step: Int) = db.withTransaction {
+        dao.set(setId)?.let { if ("$step" !in it.readSteps) dao.updateSet(it.copy(readSteps = it.readSteps + "$step")) }
+    }
+
+    suspend fun sawWords(setId: String, words: Int) = db.withTransaction {
+        dao.set(setId)?.let { if (words > it.wordsSeen) dao.updateSet(it.copy(wordsSeen = words)) }
+    }
+
+    /** Up to 0.28.0 the app did not save how far a lesson was read. What is done counts as read, once. */
+    suspend fun fillProgress() {
+        if (!firstTime("progress")) return
+        for (full in dao.sets()) if (full.set.covered) db.withTransaction {
+            dao.set(full.set.id)?.let { dao.updateSet(it.copy(readSteps = lessonOf(full).indices.map(Int::toString), wordsSeen = wordsOf(full).size)) }
+        }
+    }
+
     suspend fun setCovered(id: String, covered: Boolean) = dao.setCovered(id, covered)
 
     suspend fun deleteSet(id: String) {

@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -144,8 +145,17 @@ class AppFlowTest {
     /** Opens the topic page of a set from My notes. */
     private fun openSet(title: String) {
         tap("My notes")
-        ui.onNodeWithText(title, substring = true).performScrollTo().performClick()
+        unfold(title)
+        press("Learn")
         waitFor("Ask about this")
+    }
+
+    /** The newest set shows its bars already, the others after a tap. */
+    private fun unfold(title: String) {
+        waitFor("Made from my pages")
+        val node = ui.onNodeWithText(title, substring = true).performScrollTo()
+        if (ui.onAllNodes(hasText(title, substring = true) and hasStateDescription("Open")).fetchSemanticsNodes().isEmpty()) node.performClick()
+        ui.waitForIdle()
     }
 
     private fun answerQuiz(wrong: Set<Int> = emptySet()) {
@@ -347,7 +357,7 @@ class AppFlowTest {
         tap("My notes")
         waitFor("Made from my pages")
         shot("7-notes")
-        ui.onNodeWithText("Cellular Respiration", substring = true).performClick()
+        press("Quiz")
         tap("Notes")
         shot("7-topic-notes")
         tap("Notes, cards and questions")
@@ -801,6 +811,43 @@ class AppFlowTest {
         waitFor("No streak yet")
     }
 
+    /** Leaving in the middle keeps what is done, and the class shows it at once. */
+    @Test
+    fun theBarsFollowEveryStep() {
+        onboard()
+        tap("Start")
+        waitFor("Ask about this")
+        tap("I get it")
+        tap("I get it")
+        back()
+        waitFor("Lesson: 2 of")
+        ui.onNode(hasContentDescription("Learn") and hasStateDescription("2 of 4")).assertExists()
+        shot("61-class-middle")
+        // The lesson goes on where it stopped.
+        tap("Go on")
+        waitFor("3 of 4")
+        tap("Words")
+        ui.mainClock.advanceTimeBy(2_000)
+        ui.waitForIdle()
+        tap("Cards")
+        tap("Turn the card"); tap("Easy")
+        shot("61-cards")
+        back()
+        waitFor("Lesson: 2 of")
+        assertEquals(model.study.begun!!.words.size, model.study.progress.getValue(model.study.begun!!.set.id).words.done)
+        shot("61-class-words")
+        tap("Topics")
+        shot("61-class-open")
+        tap("My notes")
+        addNotes("Photosynthesis", NOTES)
+        addNotes("Water cycle", NOTES)
+        tap("My notes")
+        waitFor("Made from my pages")
+        shot("61-notes")
+        unfold("Water cycle")
+        shot("61-notes-other")
+    }
+
     @Test
     fun tutorExamSubjectsAndRewards() {
         onboard()
@@ -911,8 +958,9 @@ class AppFlowTest {
         tap("Start")
         waitFor("Ask about this")
         back()
+        waitForLabel("Learn")
         tap("Topics")
-        waitFor("Next")
+        waitFor("25%")
         shot("23-topics-open")
         tap("Change my topics")
         shot("23-topics")

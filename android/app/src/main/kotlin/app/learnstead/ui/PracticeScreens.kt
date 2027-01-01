@@ -39,10 +39,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -112,7 +110,7 @@ fun ColumnScope.CardsPane(
     val card = session?.card
     if (session == null || card == null) {
         val remembered = session?.remembered ?: 0
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).scrolls(inset = (-9).dp), Arrangement.spacedBy(14.dp)) {
             if (session == null || session.total == 0) {
                 Hint("There are no cards here.")
             } else {
@@ -249,7 +247,7 @@ private fun FlipBoard(face: CardFace, left: Int, onFlip: () -> Unit, onKnown: (B
         ) {
             Column(
                 // The back is drawn mirrored by the turn, so it is mirrored once more to be readable.
-                Modifier.fillMaxSize().graphicsLayer { if (back) rotationY = 180f }.clickable(!face.flipped, onClickLabel = "Turn the card", onClick = onFlip).verticalScroll(rememberScrollState()).padding(22.dp),
+                Modifier.fillMaxSize().graphicsLayer { if (back) rotationY = 180f }.clickable(!face.flipped, onClickLabel = "Turn the card", onClick = onFlip).scrolls(top = 10.dp).padding(22.dp),
                 Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
                 if (back) {
@@ -315,7 +313,7 @@ fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (
 const val CELEBRATE_FROM = 70
 
 @Composable
-private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer: (Int) -> Unit, onReport: () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer: (Int) -> Unit, onReport: () -> Unit) = Column(Modifier.fillMaxSize().scrolls(inset = (-9).dp), Arrangement.spacedBy(10.dp)) {
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
     val stars = LocalStars.current
@@ -382,7 +380,7 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
             }
         }
         // A long explanation scrolls, so the button stays where it is.
-        if (reply != null) WhyAnswer(why, reply) else Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
+        if (reply != null) WhyAnswer(why, reply) else Column(Modifier.heightIn(max = 150.dp).scrolls(inset = (-9).dp)) {
             Text(question.explanation, style = MaterialTheme.typography.bodyMedium)
             Row {
                 SourceButton(set, question.sourcePage, question.supportingQuote)

@@ -1,5 +1,9 @@
 package app.learnstead
 
+import app.learnstead.data.progressOf
+import app.learnstead.data.percentOf
+import app.learnstead.data.SetProgress
+import app.learnstead.data.Count
 import app.learnstead.data.StudyRepository
 import app.learnstead.lecture.Lecture
 import app.learnstead.data.WorkKind
@@ -304,6 +308,32 @@ class StudyRepositoryTest {
         val typed = repository.createQuickSet("Page 1", "Photo", text)
         repository.nameOldSets()
         assertEquals("Page 1", data().sets.first { it.set.id == typed }.set.title)
+    }
+
+    @Test
+    fun progressIsSavedInTheMiddleOfATopic() = runBlocking {
+        repository.createProfile(profile(), subject())
+        repository.addSample()
+        suspend fun full() = data().sets.single()
+        val id = full().set.id
+        val start = progressOf(full())
+        assertEquals(0, start.percent)
+        assertFalse(start.begun)
+        // Two steps, one of them twice, some words, one card and one question.
+        repository.readStep(id, 0)
+        repository.readStep(id, 1)
+        repository.readStep(id, 1)
+        repository.sawWords(id, 3)
+        repository.sawWords(id, 2)
+        repository.rateCard(full().cards.first().id, app.learnstead.core.Rating.AGAIN)
+        full().questions.first().let { repository.answerQuestion(it.id, wrong(it)) }
+        val now = progressOf(full())
+        assertEquals(listOf(2, 3, 1, 1), listOf(now.learn.done, now.words.done, now.cards.done, now.quiz.done))
+        assertEquals(start.learn.all, now.learn.all)
+        assertTrue("${now.percent}", now.percent in 1..99)
+        assertFalse(full().set.covered)
+        assertEquals(100, percentOf(SetProgress(Count(2, 2), Count(0, 0), Count(3, 3), Count(1, 1)).part))
+        assertEquals(listOf(0, 1, 99, 100), listOf(0f, 0.001f, 0.998f, 1f).map(::percentOf))
     }
 
     private fun wrong(question: Question) = (question.correctIndex + 1) % 4

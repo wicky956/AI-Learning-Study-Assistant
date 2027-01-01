@@ -142,14 +142,14 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
     }
 
     /** Opens the page of a topic. Its cards and its quiz begin again. */
-    fun openTopic(set: FullSet, tab: TopicTab, page: Int = 1) {
+    fun openTopic(set: FullSet, tab: TopicTab, page: Int = 0) {
         if (tab == TopicTab.CARDS) model.startCards(set)
         if (tab == TopicTab.QUIZ) model.startQuiz(set)
         nav.navigate("topic/${set.set.id}?tab=${tab.name}&page=$page") { launchSingleTop = true; popUpTo("making") { inclusive = true } }
     }
 
-    /** Someone who has practised already goes on with the quiz. */
-    fun goOn(set: FullSet) = openTopic(set, if (!set.set.covered && set.cards.isNotEmpty() && set.cards.all { it.lastReview != null } && set.usableQuestions.isNotEmpty()) TopicTab.QUIZ else TopicTab.LEARN)
+    /** Opens the first part that is not finished. */
+    fun goOn(set: FullSet) = openTopic(set, state.progress[set.set.id]?.next()?.first ?: TopicTab.LEARN)
 
     fun retry(topic: MistakeTopic) {
         model.startRetry(topic)
@@ -263,6 +263,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                         subjects = { open("subjects") },
                         badges = { openRecord(state.subject.id) },
                         open = ::goOn,
+                        part = { set, tab -> openTopic(set, tab) },
                         start = ::start,
                         making = { open("making") },
                         topics = ::openPath,
@@ -288,7 +289,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                     recording = recording,
                 )
             }
-            composable(MainTab.NOTES.name) { NotesScreen(state, { addMaterial(it) }, ::goOn) { model.addSample { id -> nav.navigate("topic/$id") } } }
+            composable(MainTab.NOTES.name) { NotesScreen(state, { addMaterial(it) }, { set, tab -> openTopic(set, tab) }) { model.addSample { id -> nav.navigate("topic/$id") } } }
             composable(MainTab.ASK.name) {
                 TutorScreen(state, model.tutor, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, { openTool(model.solve, "solve") }, { openTool(model.paper, "paper") })
             }
@@ -320,10 +321,10 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                     back,
                 )
             }
-            composable("words") { WordsScreen(state, { openTopic(it, TopicTab.CARDS) }, back) }
+            composable("words") { WordsScreen(state, { openTopic(it, TopicTab.CARDS) }, model::sawWords, back) }
             composable(
                 "topic/{id}?tab={tab}&page={page}&new={new}",
-                listOf(navArgument("page") { type = NavType.IntType; defaultValue = 1 }, navArgument("new") { type = NavType.BoolType; defaultValue = false }),
+                listOf(navArgument("page") { type = NavType.IntType; defaultValue = 0 }, navArgument("new") { type = NavType.BoolType; defaultValue = false }),
             ) { entry ->
                 val full = state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }
                 if (full == null) { Gone(goHome); return@composable }
@@ -331,7 +332,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                 val leave = { model.leaveQuiz(full); Unit }
                 BackHandler { leave(); back() }
                 TopicScreen(
-                    state, full, TopicTab.entries.firstOrNull { it.name == entry.arguments?.getString("tab") } ?: TopicTab.LEARN, entry.arguments?.getInt("page") ?: 1,
+                    state, full, TopicTab.entries.firstOrNull { it.name == entry.arguments?.getString("tab") } ?: TopicTab.LEARN, entry.arguments?.getInt("page") ?: 0,
                     entry.arguments?.getBoolean("new") == true, model, cards, quiz,
                     TopicLinks(
                         ask = { text, here -> model.tutor.askAbout(text, here); open("ask") },

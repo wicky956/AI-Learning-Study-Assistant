@@ -67,4 +67,17 @@ class DatabaseUpdateTest {
         assertEquals("Parts", lessonOf(set).single().title)
         assertEquals(TeachStyle.STUDENT, app.learnstead.data.Profile(age = 20, subjectId = "b", reminderOn = false, reminderHour = 0, reminderMinute = 0).teachStyle)
     }
+
+    /** The progress of a lesson is saved since 0.29.0. */
+    @Test
+    fun setsFromBeforeTheProgressBarsStartEmpty() = runBlocking {
+        val db = old(
+            12,
+            "INSERT INTO subjects (id, name, examDate, dailyMinutes, startedOn, createdAt) VALUES ('b', 'Biology', NULL, 20, '2026-12-28', 0)",
+            "INSERT INTO study_sets (id, subjectId, title, sourceName, createdAt, covered, sample) VALUES ('s', 'b', 'Cells', 'notes.pdf', 0, 0, 0)",
+        )
+        val set = db.dao().sets().single().set
+        db.close()
+        assertEquals(emptyList<String>() to 0, set.readSteps to set.wordsSeen)
+    }
 }

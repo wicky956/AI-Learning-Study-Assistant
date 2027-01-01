@@ -137,6 +137,10 @@ data class StudySet(
     @ColumnInfo(defaultValue = "0") val quick: Boolean = false,
     /** The fastest round of the match game. */
     val bestMatchSeconds: Int? = null,
+    /** The steps of the lesson that the student went through, by their place. */
+    @ColumnInfo(defaultValue = "[]") val readSteps: List<String> = emptyList(),
+    /** How many of its words have been on the board. */
+    @ColumnInfo(defaultValue = "0") val wordsSeen: Int = 0,
 )
 
 /** One topic of the AI Study Path. Its lesson is written when the student starts it. */
@@ -561,6 +565,12 @@ interface StudyDao {
     @Query("UPDATE study_sets SET covered = :covered WHERE id = :id")
     suspend fun setCovered(id: String, covered: Boolean)
 
+    @Query("SELECT * FROM study_sets WHERE id = :id")
+    suspend fun set(id: String): StudySet?
+
+    @Update
+    suspend fun updateSet(set: StudySet)
+
     @Query("UPDATE study_sets SET title = :title WHERE id = :id")
     suspend fun setTitle(id: String, title: String)
 
@@ -610,8 +620,8 @@ class Converters {
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
         PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class, Work::class, Word::class,
     ],
-    version = 12,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12)],
+    version = 13,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

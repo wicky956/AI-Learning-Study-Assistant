@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -119,7 +117,7 @@ fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: Strin
     val percent = session.correct * 100 / session.answered
     val good = percent >= CELEBRATE_FROM
     val points = session.correct * StudyRepository.POINTS_PER_CORRECT_ANSWER
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.weight(1f).scrolls(inset = (-9).dp), Arrangement.spacedBy(12.dp)) {
         Box(Modifier.zIndex(1f)) {
             Board(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {
@@ -208,12 +206,12 @@ fun QuizzesScreen(state: StudyState, first: String?, links: QuizLinks, onBack: (
 
 /** The words of every topic that is open. */
 @Composable
-fun WordsScreen(state: StudyState, onCards: (FullSet) -> Unit, onBack: () -> Unit) = FixedPage("Words", onBack) {
+fun WordsScreen(state: StudyState, onCards: (FullSet) -> Unit, onSeen: (String, Int) -> Unit, onBack: () -> Unit) = FixedPage("Words", onBack) {
     val sets = remember(state.sets) { state.sets.map { it to wordsOf(it) }.filter { it.second.isNotEmpty() } }
     var chosen by rememberSaveable { mutableStateOf(state.begun?.set?.id) }
     val now = sets.firstOrNull { it.first.set.id == chosen } ?: sets.firstOrNull()
     if (sets.size > 1) Chips(sets.map { topicName(state, it.first) }, sets.indexOf(now)) { chosen = sets[it].first.set.id }
     androidx.compose.runtime.key(now?.first?.set?.id) {
-        WordsPane(now?.second.orEmpty(), if (now?.first?.cards.isNullOrEmpty()) null else "Practise with cards") { now?.let { onCards(it.first) } }
+        WordsPane(now?.second.orEmpty(), if (now?.first?.cards.isNullOrEmpty()) null else "Practise with cards", { n -> now?.let { onSeen(it.first.set.id, n) } }) { now?.let { onCards(it.first) } }
     }
 }

@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -16,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -63,6 +63,8 @@ import app.learnstead.core.TopicNames
 import app.learnstead.core.Use
 import app.learnstead.data.FullSet
 import app.learnstead.data.PathTopic
+import app.learnstead.data.SetProgress
+import app.learnstead.data.percentOf
 import app.learnstead.focus.Focus
 import app.learnstead.focus.Phase
 import app.learnstead.sound.Sound
@@ -76,6 +78,7 @@ class ClassLinks(
     val subjects: () -> Unit,
     val badges: () -> Unit,
     val open: (FullSet) -> Unit,
+    val part: (FullSet, TopicTab) -> Unit,
     val start: (PathTopic) -> Unit,
     /** Goes to the lesson that is being written. */
     val making: () -> Unit,
@@ -124,7 +127,7 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
         path.needsPro && state.path.isEmpty() && !state.isPro -> OnBoard("Your free topic lists are used", "Pro plans every subject. Your own pages work too.", "Open with Pro", "My own pages", go = links.upgrade, other = links.ownPages)
         path.error != null && state.path.isEmpty() -> OnBoard("That didn't work", path.error, "Try again", if (state.sets.isEmpty()) "See a sample" else null, Mood.SORRY, links.tryAgain, links.sample)
         left != null && left <= 0 -> OnBoard(if (left == 0L) "Good luck today!" else "How did the exam go?", "Save your result and the next date", "Open my plan", mood = Mood.CHEER, go = links.plan)
-        state.begun != null -> OnBoard(topicName(state, state.begun), "Learn, words, cards, quiz", "Go on", go = { links.open(state.begun) })
+        state.begun != null -> OnBoard(topicName(state, state.begun), wayText(state.progress[state.begun.set.id]), goText(state.progress[state.begun.set.id]), go = { links.open(state.begun) })
         next != null && state.canStartTopic -> OnBoard(
             if (state.topicsDone == 0 && state.sets.isEmpty() && next.known != false) "Your board is empty." else "Next: ${topicTitle(next)}",
             when {
@@ -139,11 +142,18 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
         next != null -> OnBoard("Next: ${topicTitle(next)}", if (state.freeTopicUsed) "Pro opens all topics" else "Your free sets are used", "Open with Pro", "My own pages", go = links.upgrade, other = links.ownPages)
         state.path.isNotEmpty() -> OnBoard("All topics done!", "Now test the whole subject", "Practice exam", mood = Mood.PROUD, go = links.exam)
         // From here on there is no topic list.
-        state.ownSets.any { !it.set.covered } -> state.ownSets.last { !it.set.covered }.let { set -> OnBoard(set.set.title, "From your own pages", "Go on", if (state.pathsLeft > 0) "Make my topics" else null, go = { links.open(set) }, other = links.makeTopics) }
+        state.ownSets.any { !it.set.covered } -> state.ownSets.last { !it.set.covered }.let { set -> OnBoard(set.set.title, state.progress[set.set.id].let { if (it?.begun == true) wayText(it) else "From your own pages" }, goText(state.progress[set.set.id]), if (state.pathsLeft > 0) "Make my topics" else null, go = { links.open(set) }, other = links.makeTopics) }
         state.pathsLeft > 0 -> OnBoard("Your board is empty.", "I plan the topics, you pick one", "Make my topics", if (state.sets.isEmpty()) "See a sample" else null, go = links.makeTopics, other = links.sample)
         else -> OnBoard("Your board is empty.", "Your own pages become a lesson", "Add my pages", if (state.sets.isEmpty()) "See a sample" else null, go = links.ownPages, other = links.sample)
     }
 }
+
+/** The part that comes next, and how far it is. */
+private fun wayText(progress: SetProgress?): String {
+    val (tab, count) = progress?.takeIf { it.begun }?.next() ?: return if (progress?.begun == true) "Take the quiz once more" else "Learn, words, cards, quiz"
+    return "${if (tab == TopicTab.LEARN) "Lesson" else tab.label}: ${count.done} of ${count.all}"
+}
+private fun goText(progress: SetProgress?) = if (progress?.begun == true) "Go on" else "Start"
 
 fun topicTitle(topic: PathTopic) = TopicNames.button(topic.short, topic.title)
 fun topicName(state: StudyState, full: FullSet) = state.path.firstOrNull { it.setId == full.set.id }?.let(::topicTitle) ?: full.set.title
@@ -162,6 +172,7 @@ fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Fo
         } else ClassBoard(onBoard(state, path, links), busy = path.work != null)
         if (recording || focus.phase != Phase.READY) Running(focus, millisLeft, recording, links)
         TopicTiles(state, path, links)
+        NowCard(state, path, links)
         val today = todayText(state)
         GroupHead("Practise", today, if (state.sets.isEmpty()) null else links.plan)
         Row(Modifier.fillMaxWidth().rise(), Arrangement.spacedBy(8.dp)) {
@@ -189,30 +200,51 @@ private fun todayText(state: StudyState): String {
     }
 }
 
+/** The topic that is open now. Before the first one is open, the one that comes next. */
+@Composable
+private fun NowCard(state: StudyState, path: PathState, links: ClassLinks) {
+    val next = state.nextTopic?.takeIf { state.begun == null && state.canStartTopic && path.work == null }
+    if (next != null) return TopicCard(topicTitle(next), null) { links.start(next) }
+    val set = state.begun ?: state.path.mapNotNull { topic -> state.sets.firstOrNull { it.set.id == topic.setId } }.lastOrNull()
+        ?: state.ownSets.lastOrNull { !it.set.covered }?.takeIf { state.path.isEmpty() } ?: return
+    TopicCard(topicName(state, set), state.progress[set.set.id]) { links.part(set, it) }
+}
+
 @Composable
 private fun ClassBoard(now: OnBoard, busy: Boolean) = Board(Modifier.fillMaxWidth().rise()) {
-    val look = LocalLook.current
-    // The words are wiped away only when something else is written there.
-    Wiped(now.title to now.line) { (title, line) ->
-        Column(Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 138.dp)) {
-            Chalk(title, 28f, wait = 120, lines = 2)
-            Chalk(line, 21f, Modifier.padding(top = 2.dp), ChalkYellow, wait = 120 + writingTime(title), lines = 3)
-            Spacer(Modifier.height(14.dp))
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
+    val pace = LocalLook.current.showsPace
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A small phone has less room for the letters and for Pace.
+        val room = (maxWidth / 350.dp).coerceIn(0.78f, 1f)
+        // The words are wiped away only when something else is written there.
+        Wiped(now.title to now.line) { (title, line) ->
+            Column(Modifier.fillMaxWidth().heightIn(min = 186.dp).padding(start = 18.dp, end = if (pace) 124.dp * room else 18.dp, top = 12.dp, bottom = 12.dp), Arrangement.Center) {
+                Chalk(title, titleSize(title) * room, wait = 120, lines = 3)
+                Chalk(line, if (line.length <= 18) 26f * room else 20f, Modifier.padding(top = 2.dp), ChalkYellow, wait = 120 + writingTime(title), lines = 3)
+                Spacer(Modifier.height(14.dp))
                 if (now.button != null) {
-                    Column(Modifier.weight(1f).widthIn(max = 260.dp)) {
+                    Column(Modifier.width(if (now.button.length <= 9) 150.dp else 200.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         MainButton(now.button, shine = true, icon = signOf(now.button), onClick = now.go)
-                        if (now.second != null) {
-                            TextButton(now.other, Modifier.align(Alignment.CenterHorizontally)) { Text(now.second, color = ChalkWhite, fontWeight = FontWeight.SemiBold) }
-                        }
+                        if (now.second != null) TextButton(now.other) { Text(now.second, color = ChalkWhite, fontWeight = FontWeight.SemiBold) }
                     }
                 } else {
-                    Box(Modifier.weight(1f).height(56.dp), Alignment.CenterStart) { if (busy) ChalkWaiting() }
+                    Box(Modifier.fillMaxWidth().height(56.dp), Alignment.CenterStart) { if (busy) ChalkWaiting() }
                 }
-                if (look.showsPace) Pace(now.mood, 100.dp, Modifier.semantics { contentDescription = "Pace" }, seat = Seat.STEP)
             }
         }
+        // A student look draws Pace smaller, so it asks for more.
+        if (pace) Pace(now.mood, (if (LocalLook.current.pace < 1f) 196.dp else 148.dp) * room, Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = (-7).dp).semantics { contentDescription = "Pace" }, seat = Seat.STEP)
+    }
+}
+
+/** A short title is written large, and a long word still fits in one line. */
+private fun titleSize(title: String): Float {
+    val word = title.split(' ').maxOf { it.length }
+    return when {
+        title.length <= 10 -> 52f
+        title.length <= 14 && word <= 11 -> 44f
+        title.length <= 24 && word <= 13 -> 34f
+        else -> 28f
     }
 }
 
@@ -270,7 +302,7 @@ private fun Running(focus: Focus, millisLeft: () -> Long, recording: Boolean, li
 
 private enum class TileLook { DONE, NOW, OPEN, LOCKED }
 
-private class Tile(val name: String, val title: String, val look: TileLook, val onClick: () -> Unit)
+private class Tile(val name: String, val title: String, val look: TileLook, val percent: Int?, val onClick: () -> Unit)
 
 @Composable
 private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
@@ -286,10 +318,11 @@ private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
                     set != null || free -> TileLook.OPEN
                     else -> TileLook.LOCKED
                 },
+                set?.let { state.progress[it.set.id]?.percent },
             ) { if (set != null) links.open(set) else if (free) links.start(topic) else if (path.work != null) links.making() else if (!state.isPro) links.upgrade() }
         }
     } else {
-        state.ownSets.reversed().map { set -> Tile(set.set.title, set.set.title, if (set.set.covered) TileLook.DONE else TileLook.OPEN) { links.open(set) } }
+        state.ownSets.reversed().map { set -> Tile(set.set.title, set.set.title, if (set.set.covered) TileLook.DONE else TileLook.OPEN, state.progress[set.set.id]?.percent) { links.open(set) } }
     }
     val waiting = path.work == PathWork.TOPICS
     val status = when {
@@ -305,7 +338,6 @@ private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
     var open by rememberSaveable(state.subject.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val sounds = LocalSounds.current
-    val turned by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "arrow")
     Column(Modifier.fillMaxWidth().rise().card(18.dp).clip(RoundedCornerShape(18.dp))) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Close the list" else "Show all topics", role = Role.Button) { sounds.play(Sound.TAP, 0); open = !open }
@@ -315,20 +347,12 @@ private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Topics", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(status, Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Percent(percentOf(state.courseDone))
                 }
-                if (state.path.isNotEmpty()) {
-                    val part by animateFloatAsState(state.topicsDone.toFloat() / state.path.size, tween(700), label = "done")
-                    Box(Modifier.fillMaxWidth().height(6.dp).background(colors.outlineVariant, CircleShape)) {
-                        if (part > 0f) Box(Modifier.fillMaxWidth(part).height(6.dp).background(CardLevel.MASTERED.bright, CircleShape))
-                    }
-                }
+                PartBar(state.courseDone, 12.dp)
             }
-            androidx.compose.foundation.Canvas(Modifier.size(13.dp, 8.dp).graphicsLayer { rotationZ = turned }) {
-                val thick = 2.2.dp.toPx()
-                drawLine(colors.primary, Offset(thick / 2, thick / 2), Offset(center.x, size.height - thick / 2), thick, StrokeCap.Round)
-                drawLine(colors.primary, Offset(size.width - thick / 2, thick / 2), Offset(center.x, size.height - thick / 2), thick, StrokeCap.Round)
-            }
+            Arrow(open)
         }
         AnimatedVisibility(open, enter = expandVertically(tween(280)) + fadeIn(tween(280)), exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
             Column {
@@ -368,6 +392,7 @@ private fun TopicLine(number: Int, tile: Tile) {
             color = if (locked) colors.onSurfaceVariant else colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
         if (locked) Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(14.dp), tint = colors.outline)
+        else if (tile.percent != null) Percent(tile.percent)
         else if (now) Text("Next", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.primary)
     }
 }
