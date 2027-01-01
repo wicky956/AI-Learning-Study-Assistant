@@ -38,6 +38,7 @@ import app.learnstead.data.StudyException
 import app.learnstead.data.StudyRepository
 import app.learnstead.data.Subject
 import app.learnstead.data.SubjectRecord
+import app.learnstead.data.TutorMode
 import app.learnstead.data.Work
 import app.learnstead.data.WorkKind
 import app.learnstead.data.mistakeTopics
@@ -160,9 +161,10 @@ data class StudyState(
     }
 
     /** The practised topic with the lowest result, once there is one that needs work. */
-    val weakestSet: FullSet? = sets.filter { set -> set.questions.any { it.timesAnswered > 0 } || set.cards.any { it.lastReview != null } }
-        .minByOrNull { mastery.getValue(it.set.id) }
-        ?.takeIf { mastery.getValue(it.set.id) < StudyRules.MASTERED }
+    val weakSets: List<FullSet> = sets.filter { set -> set.questions.any { it.timesAnswered > 0 } || set.cards.any { it.lastReview != null } }
+        .filter { mastery.getValue(it.set.id) < StudyRules.MASTERED }
+        .sortedBy { mastery.getValue(it.set.id) }
+    val weakestSet: FullSet? = weakSets.firstOrNull()
 
     val mistakes: List<MistakeTopic> by lazy { mistakeTopics(sets) }
 
@@ -222,6 +224,9 @@ data class QuizSession(
 ) {
     val question get() = questions.getOrNull(index)
 }
+
+/** The AI's explanation of one wrong answer, shown in the quiz itself. */
+data class Why(val questionId: String = "", val waiting: Boolean = false, val reply: Message? = null, val error: String? = null)
 
 data class NewSet(
     val title: String = "",
@@ -455,6 +460,7 @@ class StudyViewModel(
     private fun advance(session: QuizSession) {
         val finished = session.index >= session.questions.size
         quiz.value = session.copy(finished = finished)
+        why.value = Why() // The same question later can get another wrong answer, and then needs another reason.
         if (finished && session.answered > 0) {
             viewModelScope.launch {
                 if (session.retry) {
@@ -463,13 +469,63 @@ class StudyViewModel(
                 }
                 val outcome = repository.finishQuiz(session.setId, session.correct, session.answered)
                 quiz.update { if (it?.finished == true) it.copy(outcome = outcome) else it }
+                offerLesson(session)
             }
         }
     }
 
+    val why = MutableStateFlow(Why())
+
+    /** Explains the answer just given. It counts as one reply of the tutor and also stays in the chat. */
+    fun explainAnswer() {
+        val session = quiz.value ?: return
+        val question = session.question ?: return
+        val chosen = session.chosen ?: return
+        if (why.value.questionId == question.id && (why.value.waiting || why.value.reply != null)) return
+        why.value = Why(question.id, waiting = true)
+        viewModelScope.launch {
+            val answer = try {
+                val topic = MistakeTopic(session.setId, question.sourcePage, session.title, listOf(question.copy(lastChoice = chosen)))
+                Why(question.id, reply = repository.askTutor("Explain why my answer was wrong: ${question.question}", TutorMode.MISTAKES, false, topic))
+            } catch (e: StudyException) {
+                Why(question.id, error = e.message)
+            }
+            // The student may have gone on to the next question. The chat keeps the reply.
+            why.update { if (it.questionId == question.id) answer else it }
+        }
+    }
+
+    fun reportWhy() {
+        val reply = why.value.reply ?: return
+        why.update { it.copy(reply = reply.copy(reported = true)) }
+        viewModelScope.launch { repository.reportMessage(reply) }
+    }
+
+    /** The finished quiz that ends with the offer of an AI lesson on the same pages. At most one a day. */
+    val lessonOffer = MutableStateFlow<QuizSession?>(null)
+    private var offeredFor: List<Question>? = null
+    fun closeOffer() { lessonOffer.value = null }
+
+    private suspend fun offerLesson(session: QuizSession) {
+        val study = (screen.value as? Screen.Ready)?.study ?: return
+        if (session.correct == session.answered || study.sets.none { it.set.id == session.setId && it.set.quick }) return
+        if (study.isPro && study.setsLeft == 0) return
+        if (repository.firstToday("LESSON_OFFER")) { lessonOffer.value = session; offeredFor = session.questions }
+    }
+
+    /** The same pages again, this time explained by the AI. */
+    fun lessonFrom(full: FullSet, topicId: String?) {
+        closeOffer()
+        resetNewSet()
+        createSet(full.set.title, full.set.sourceName, full.pages.sortedBy { it.number }.map { SourcePage(it.number, it.text) }, topicId = topicId)
+    }
+
     /** When the student leaves the result of a quiz on their own material. After an AI topic, the board itself offers Pro. */
     fun leaveQuiz(set: FullSet?) {
-        if (quiz.value?.finished != true || set == null || set.set.sample || set.set.aiWritten) return
+        // One offer for one quiz is enough.
+        val offered = lessonOffer.value != null || offeredFor == quiz.value?.questions
+        closeOffer()
+        if (offered || quiz.value?.finished != true || set == null || set.set.sample || set.set.aiWritten) return
         viewModelScope.launch { suggestUpgrade(UpgradeReason.FIRST_QUIZ) }
     }
 

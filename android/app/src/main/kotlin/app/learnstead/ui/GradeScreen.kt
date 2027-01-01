@@ -110,7 +110,7 @@ fun LevelSteps(level: Int, isNew: Boolean) = Row(Modifier.fillMaxWidth(), Arrang
 
 /** The end of a quiz: the grade on the board, and what it changed in the student's profile. */
 @Composable
-fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: String, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onAgain: (() -> Unit)?) {
+fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: String, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onAgain: (() -> Unit)?, offer: @Composable () -> Unit = {}) {
     if (session == null || session.answered == 0) {
         Column(Modifier.weight(1f)) { Board(Modifier.fillMaxWidth()) { Chalk("There is too little text here for a quiz. Learn with the cards, or add another page.", 22f, Modifier.padding(20.dp), wait = 60) } }
         MainButton("Back to my class", onClick = onHome, icon = R.drawable.ic_home)
@@ -134,9 +134,7 @@ fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: Strin
             if (good) Confetti()
         }
         Applause(if (good) Sound.FINISH else Sound.READY)
-        var later by rememberSaveable { mutableStateOf(false) }
-        val wrong = session.answered - session.correct
-        if (wrong > 0 && !later) LessonOffer(wrong, { ProMock.openPro(UpgradeReason.SETS) }) { later = true }
+        offer()
         Panel {
             Text("Your profile changed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val badge = session.outcome.newBadge

@@ -10,17 +10,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -29,15 +29,53 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.core.Use
-import app.learnstead.data.Question
+import app.learnstead.data.Message
 
-/** MOCKUP ONLY: stands in for the AI's explanation and its limit. */
-object ProMock {
-    var why: (Question) -> String = { it.explanation }
-    var replies by mutableStateOf(10)
-    var lessons by mutableStateOf(3)
-    var openPro: (UpgradeReason) -> Unit = {}
+/** What the quiz needs to explain a wrong answer. */
+class Explainer(
+    val state: Why,
+    val left: Int,
+    val pro: Boolean,
+    val explain: () -> Unit,
+    val report: () -> Unit,
+    /** Opens the chat, which holds the explanation. It does not ask anything new. */
+    val chat: () -> Unit,
+    val upgrade: () -> Unit,
+)
+
+/** The button that asks for the reason, below a wrong answer. */
+@Composable
+fun WhyButton(why: Explainer, waiting: Boolean, error: String?) {
+    error?.let { ErrorText(it) }
+    when {
+        waiting -> SecondButton("Pace is thinking", enabled = false, icon = R.drawable.ic_spark) {}
+        why.left > 0 -> SecondButton(if (error == null) "Explain why" else "Try again", icon = R.drawable.ic_spark, onClick = why.explain)
+        !why.pro -> SecondButton("Explain why with Pro", icon = R.drawable.ic_crown, onClick = why.upgrade)
+    }
+    if (!why.pro && why.left > 0) Small("${count(why.left, "free explanation")} left this month")
 }
+
+/** The reason in Pace's words. */
+@Composable
+fun WhyAnswer(why: Explainer, reply: Message) {
+    if (reply.safety) {
+        Text(SAFETY_TEXT, Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    if (reply.reported) {
+        Text("You reported this answer. Thank you, we will check it.", style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Say(reply.text, Modifier.heightIn(max = 250.dp))
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+        Text("By AI, it can be wrong", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SmallLink("Report", why.report)
+        SmallLink("Answer Pace", why.chat)
+    }
+}
+
+@Composable
+private fun Small(text: String) = Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
 /** Two ways to learn a page, side by side, with what each one does. */
 @Composable
@@ -45,15 +83,21 @@ fun TwoWays(lessonsLeft: Int, pro: Boolean, first: Boolean, onLesson: () -> Unit
     PanelTitle("How do you want to learn it?")
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
         WayCard(
-            R.drawable.art_lesson, Kind.EXAM, "AI lesson", "Understand it", if (first) "Best for a new page" else null,
+            R.drawable.art_lesson, Kind.EXAM, "AI lesson", "Understand it", if (first && lessonsLeft > 0) "Best for a new page" else null,
             listOf("Explains it step by step", "Draws it on the board", "A reason for every answer"),
             if (lessonsLeft > 0) "$lessonsLeft left this month" else if (pro) "New ones on the 1st" else "${Use.SETS.pro} a month with Pro", Modifier.weight(1f),
-        ) { MainButton(if (lessonsLeft > 0 || pro) "Explain it" else "See Pro", shine = true, enabled = lessonsLeft > 0 || !pro, icon = if (lessonsLeft > 0 || pro) R.drawable.ic_spark else R.drawable.ic_crown, onClick = onLesson) }
+        ) {
+            if (lessonsLeft > 0) MainButton("Explain it", shine = true, icon = R.drawable.ic_spark, onClick = onLesson)
+            else if (!pro) SecondButton("See Pro", icon = R.drawable.ic_crown, onClick = onLesson)
+        }
         WayCard(
             R.drawable.art_quiz, Kind.QUIZ, "Quick practice", "Remember it", null,
             listOf("Cards and a quiz", "Sentences from your page", "Works offline, no AI"),
             "No limit, always free", Modifier.weight(1f),
-        ) { SecondButton("Practise", icon = R.drawable.ic_quiz, onClick = onQuick) }
+        ) {
+            if (lessonsLeft > 0) SecondButton("Practise", icon = R.drawable.ic_quiz, onClick = onQuick)
+            else MainButton("Practise", shine = true, icon = R.drawable.ic_quiz, onClick = onQuick)
+        }
     }
 }
 
@@ -80,8 +124,7 @@ private fun Tick(text: String, kind: Kind) = Row(horizontalArrangement = Arrange
 
 /** After a quiz with mistakes: the student's own result, and the lesson that would help. */
 @Composable
-fun LessonOffer(missed: Int, onLesson: () -> Unit, onLater: () -> Unit) = Panel {
-    val left = ProMock.lessons
+fun LessonOffer(missed: Int, left: Int, pro: Boolean, onLesson: () -> Unit, onLater: () -> Unit) = Panel {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         ArtTile(R.drawable.art_lesson, Kind.EXAM, size = 54.dp)
         Column(Modifier.weight(1f)) {
@@ -91,7 +134,7 @@ fun LessonOffer(missed: Int, onLesson: () -> Unit, onLater: () -> Unit) = Panel 
     }
     SecondButton(if (left > 0) "Make it an AI lesson" else "See Pro", icon = if (left > 0) R.drawable.ic_spark else R.drawable.ic_crown, onClick = onLesson)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(if (left > 0) "$left free this month" else "Free lessons are used up", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (left > 0) "$left ${if (pro) "left" else "free"} this month" else "Free lessons are used up", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onLater) { Text("Not now") }
     }
 }

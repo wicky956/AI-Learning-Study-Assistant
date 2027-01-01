@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.learnstead.R
 import app.learnstead.data.FullSet
 import app.learnstead.data.LessonStep
@@ -136,6 +137,9 @@ class TopicLinks(
     val profile: () -> Unit,
     val mistakes: () -> Unit,
     val report: (Page) -> Unit,
+    val why: Explainer,
+    /** Makes an AI lesson from the pages of this practice, or opens Pro. */
+    val lesson: () -> Unit,
 )
 
 /** Everything about one topic on one page. */
@@ -200,9 +204,12 @@ fun TopicScreen(state: StudyState, full: FullSet, firstTab: TopicTab, firstPage:
                     TopicTab.WORDS -> WordsPane(remember(full.words, full.cards) { wordsOf(full) }, if (full.cards.isEmpty()) "Take the quiz" else "Practise with cards") { open(if (full.cards.isEmpty()) TopicTab.QUIZ else TopicTab.CARDS) }
                     TopicTab.CARDS -> CardsPane(deck, state.sets, model::flip, model::rate, if (full.usableQuestions.isEmpty()) null else ({ open(TopicTab.QUIZ) }), { model.startCards(full) })
                     TopicTab.QUIZ -> if (session?.finished == true || session?.questions?.isEmpty() == true) {
-                        GradePane(state, session, topicName(state, full), links.home, links.profile, links.mistakes) { model.startQuiz(full) }
+                        GradePane(state, session, topicName(state, full), links.home, links.profile, links.mistakes, { model.startQuiz(full) }) {
+                            val offer by model.lessonOffer.collectAsStateWithLifecycle()
+                            if (session != null && offer?.setId == session.setId) LessonOffer(session.answered - session.correct, state.setsLeft, state.isPro, links.lesson, model::closeOffer)
+                        }
                     } else {
-                        QuizPane(session, state.sets, model::answer, model::nextQuestion, model::reportQuestion) { links.ask("Explain this question: ${it.question}", here) }
+                        QuizPane(session, state.sets, model::answer, model::nextQuestion, model::reportQuestion, links.why) { links.ask("Explain this question: ${it.question}", here) }
                     }
                     TopicTab.NOTES -> NotesPane(full, state.isPro, links)
                 }

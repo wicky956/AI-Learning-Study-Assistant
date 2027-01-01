@@ -39,7 +39,7 @@ import app.learnstead.store.PlayStore
 import app.learnstead.store.Store
 
 @Composable
-fun UpgradeScreen(reason: UpgradeReason, store: Store, testReset: @Composable () -> Unit, onBack: () -> Unit) = SubPage("Learnstead Pro", onBack) {
+fun UpgradeScreen(reason: UpgradeReason, weak: List<String>, store: Store, testReset: @Composable () -> Unit, onBack: () -> Unit) = SubPage("Learnstead Pro", onBack) {
     val pro by store.pro.collectAsStateWithLifecycle()
     val offers by store.offers.collectAsStateWithLifecycle()
     val message by store.message.collectAsStateWithLifecycle()
@@ -61,9 +61,21 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, testReset: @Composable ()
     }
     if (pro == null) testReset()
     if (pro == null) when (reason) {
-        UpgradeReason.WHY -> Gain("answers from Pace a month", "${Use.REPLIES.free}", "${Use.REPLIES.pro}")
-        UpgradeReason.SETS -> Gain("AI lessons a month", "${Use.SETS.free}", "${Use.SETS.pro}")
-        else -> Unit
+        UpgradeReason.WHY, UpgradeReason.REPLIES -> Gain("answers from Pace a month", "${Use.REPLIES.free}", "${Use.REPLIES.pro}")
+        UpgradeReason.SETS, UpgradeReason.FIRST_QUIZ -> Gain("AI lessons a month", "${Use.SETS.free}", "${Use.SETS.pro}")
+        UpgradeReason.EXAM -> Gain("practice exams", "1 in all", "${Use.EXAMS.pro} a month")
+        UpgradeReason.SOLVE -> Gain("solved questions a month", "${Use.SOLVES.free}", "${Use.SOLVES.pro}")
+        UpgradeReason.PAPER -> Gain("graded tests a month", "${Use.PAPERS.free}", "${Use.PAPERS.pro}")
+        UpgradeReason.PODCAST -> Gain("podcasts", "1 in all", "${Use.PODCASTS.pro} a month")
+        UpgradeReason.LECTURE -> Gain("lectures", "1 in all", "${Use.LECTURES.pro} a month")
+        UpgradeReason.SUBJECT -> Gain("subjects", "$FREE_SUBJECTS", "${SUBJECTS.size}")
+        UpgradeReason.PATH -> Gain("AI topics", "${Use.TOPICS.free} in all", "${Use.TOPICS.pro} a month")
+        UpgradeReason.MONTH_BEFORE, UpgradeReason.TWO_WEEKS_BEFORE -> if (weak.isNotEmpty()) Panel {
+            PanelTitle(if (weak.size == 1) "Your weakest topic now" else "Your weakest topics now")
+            weak.forEach { Text("•  $it", style = MaterialTheme.typography.bodyLarge) }
+            Hint("Pro puts these first in your plan, and explains what you get wrong.")
+        }
+        UpgradeReason.MENU -> Unit
     }
 
     if (pro == null) {
@@ -78,7 +90,7 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, testReset: @Composable ()
                 val lead = o.offers.firstOrNull { it.trialDays != null } ?: o.offers.first()
                 Panel {
                     PanelTitle(lead.trialDays?.let { "$it days free" } ?: lead.plan.title)
-                    Text(if (lead.trialDays != null) "Today you pay nothing. Then ${lead.price} a year, until you cancel." else "${lead.price}. ${lead.plan.terms}", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (lead.trialDays != null) "Today you pay nothing. Then ${lead.price}. ${lead.plan.terms}" else "${lead.price}. ${lead.plan.terms}", style = MaterialTheme.typography.bodyMedium)
                     if (lead.trialDays != null) Hint("Cancel in Google Play during the free days, and it costs nothing.")
                     MainButton(if (lead.trialDays != null) "Start free trial" else "Get ${lead.plan.title.lowercase()}", shine = true, icon = R.drawable.ic_crown) { buy(lead) }
                     TextButton(onBack, Modifier.align(Alignment.CenterHorizontally)) { Text("Not now, stay free") }

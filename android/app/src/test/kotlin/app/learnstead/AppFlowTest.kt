@@ -624,15 +624,12 @@ class AppFlowTest {
         ui.onNodeWithText("Paste or type your notes").performTextInput(NOTES)
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput("My quick set")
         shot("45-quick")
-        ui.onNodeWithText("Make my lesson").assertDoesNotExist()
-        tap("Quick practice")
-        waitFor("Made without AI")
-        shot("45-quick-notice")
+        ui.onNodeWithText("Explain it").assertDoesNotExist()
         tap("See Pro")
         waitFor("used this month's free AI lessons")
+        shot("45-quick-pro")
         back()
-        tap("Quick practice")
-        tap("Start practice")
+        tap("Practise")
         waitFor("Ask about this")
         shot("45-quick-lesson")
         tap("Cards")
@@ -661,10 +658,61 @@ class AppFlowTest {
         ui.onNodeWithText("Paste or type your notes").performTextInput(text)
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput(title)
         shot("9-new-set")
-        tap("Make my lesson")
+        tap("Explain it")
         waitFor("Ask about this")
         shot("10-new-set-made")
         back()
+    }
+
+    /** From practice without the AI to the reason for an answer, the lesson about the same pages, and Pro. */
+    @Test
+    fun practiceLeadsToTheReasonAndTheLesson() {
+        onboard()
+        tap("My notes")
+        tap("Type it")
+        ui.onNodeWithText("Paste or type your notes").performTextInput(NOTES)
+        ui.onNodeWithText("Topic name").performScrollTo().performTextInput("My practice")
+        ui.onNodeWithText("Practise").performScrollTo()
+        waitFor("Best for a new page")
+        shot("48-two-ways")
+        tap("Practise")
+        waitFor("Ask about this")
+        tap("Quiz")
+        fun wrong() = model.quiz.value!!.question!!.let { q -> model.answer((q.correctIndex + 1) % q.choices.size) }
+        wrong()
+        tap("Explain why")
+        waitFor("Answer Pace")
+        shot("48-why")
+        // The saved data reaches the screen a moment after the reply.
+        ui.waitUntil(10_000) { model.study.repliesLeft == 9 && model.study.messages.size == 2 }
+        tap("Report")
+        waitFor("You reported this answer")
+        // The next question starts without the old explanation.
+        tap("Next")
+        ui.waitForIdle()
+        wrong()
+        waitFor("9 free explanations left")
+        kotlinx.coroutines.runBlocking { repository.updateProfile { it.copy(repliesUsed = 10, usageMonth = java.time.YearMonth.from(repository.today()).toString()) } }
+        tap("Explain why with Pro")
+        waitFor("Learn the reason behind every answer")
+        shot("48-pro")
+        tap("Not now, stay free")
+        while (model.quiz.value?.finished != true) { if (model.quiz.value!!.chosen == null) wrong(); ui.waitForIdle(); model.nextQuestion(); ui.waitForIdle() }
+        waitFor("answers were wrong")
+        shot("48-offer")
+        tap("Make it an AI lesson")
+        waitFor("Ask about this")
+        shot("48-lesson")
+        ui.waitUntil(10_000) { model.study.setsLeft == 2 && model.study.sets.map { it.set.quick }.sorted() == listOf(false, true) }
+        // At most one offer a day, and the practice goes on.
+        val practice = model.study.sets.first { it.set.quick }
+        back()
+        tap("Another quiz".takeIf { ui.onAllNodes(androidx.compose.ui.test.hasText(it)).fetchSemanticsNodes().isNotEmpty() } ?: "Quiz")
+        model.startQuiz(practice)
+        ui.waitForIdle()
+        while (model.quiz.value?.finished != true) { if (model.quiz.value!!.chosen == null) wrong(); ui.waitForIdle(); model.nextQuestion(); ui.waitForIdle() }
+        waitFor("Your profile changed")
+        ui.onNodeWithText("answers were wrong", substring = true).assertDoesNotExist()
     }
 
     /** Short handwritten notes, as the camera read them. */
@@ -686,8 +734,7 @@ class AppFlowTest {
         waitFor("A wrong word here would be wrong in your cards too")
         shot("47-checked")
         ui.onNodeWithText("Topic name").performScrollTo().performTextInput("Computer Networking")
-        tap("Quick practice")
-        tap("Start practice")
+        tap("Practise")
         waitFor("Ask about this")
         shot("47-lesson")
         tap("Cards")

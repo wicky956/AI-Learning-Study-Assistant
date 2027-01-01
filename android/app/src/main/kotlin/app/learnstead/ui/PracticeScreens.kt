@@ -285,10 +285,10 @@ private fun SwipeLabel(text: String, level: CardLevel, modifier: Modifier, amoun
 
 /** A quiz without a topic page, such as missed questions. */
 @Composable
-fun QuizScreen(state: StudyState, session: QuizSession?, model: StudyViewModel, onAsk: (Question) -> Unit, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onBack: () -> Unit) =
+fun QuizScreen(state: StudyState, session: QuizSession?, model: StudyViewModel, why: Explainer, onAsk: (Question) -> Unit, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onBack: () -> Unit) =
     FixedPage(session?.title ?: "Quiz", onBack, { if (session?.question != null) Counter(session.index + 1, session.questions.size) }) {
         if (session?.question != null) {
-            QuizPane(session, state.sets, model::answer, model::nextQuestion, model::reportQuestion, onAsk)
+            QuizPane(session, state.sets, model::answer, model::nextQuestion, model::reportQuestion, why, onAsk)
         } else {
             GradePane(state, session, session?.title ?: "Quiz", onHome, onProfile, onMistakes, null)
         }
@@ -296,7 +296,7 @@ fun QuizScreen(state: StudyState, session: QuizSession?, model: StudyViewModel, 
 
 /** One question on the board with its answers. The explanation comes up from below. */
 @Composable
-fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (Int) -> Unit, onNext: () -> Unit, onReport: () -> Unit, onAsk: (Question) -> Unit) {
+fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (Int) -> Unit, onNext: () -> Unit, onReport: () -> Unit, why: Explainer, onAsk: (Question) -> Unit) {
     if (session?.question == null) return
     StarBar((session.index + if (session.chosen != null) 1 else 0).toFloat() / session.questions.size)
     AnimatedContent(
@@ -308,7 +308,7 @@ fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (
         contentKey = { it.question?.id },
         label = "question",
     ) { shown -> shown.question?.let { QuizQuestionView(shown, it, onAnswer, onReport) } }
-    QuizFeedback(session, sets.firstOrNull { it.set.id == session.setId }, onNext, onAsk)
+    QuizFeedback(session, sets.firstOrNull { it.set.id == session.setId }, onNext, onAsk, why)
 }
 
 /** Percent of right answers that brings out the confetti. */
@@ -352,7 +352,7 @@ private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer:
 
 /** Comes up from the end of the screen after an answer, so the way on is always in the same place. */
 @Composable
-private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit, onAsk: (Question) -> Unit) = AnimatedVisibility(
+private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit, onAsk: (Question) -> Unit, why: Explainer) = AnimatedVisibility(
     session.chosen != null, enter = slideInVertically(spring(0.75f, 420f)) { it } + expandVertically() + fadeIn(), exit = ExitTransition.None,
 ) {
     val question = session.question
@@ -365,11 +365,10 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
         Modifier.fillMaxWidth().background(bright.copy(alpha = 0.16f), RoundedCornerShape(20.dp)).padding(14.dp),
         Arrangement.spacedBy(8.dp),
     ) {
-        // 0: not asked, 1: on its way, 2: there.
-        var why by rememberSaveable(question.id) { mutableStateOf(0) }
-        if (why == 1) LaunchedEffect(Unit) { delay(1_300); why = 2; ProMock.replies-- }
-        if (why < 2) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (LocalLook.current.showsPace) Pace(if (why == 1) Mood.THINK else if (!right) Mood.SORRY else if (session.inARow >= 3) Mood.PROUD else Mood.CHEER, 78.dp)
+        val asked = why.state.takeIf { !right && it.questionId == question.id }
+        val reply = asked?.reply
+        if (reply == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (LocalLook.current.showsPace) Pace(if (asked?.waiting == true) Mood.THINK else if (!right) Mood.SORRY else if (session.inARow >= 3) Mood.PROUD else Mood.CHEER, 78.dp)
             Column(Modifier.weight(1f)) {
                 Text(if (right) "Right!" else "Not quite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (!right) Text("It comes back in your next quiz.", style = MaterialTheme.typography.bodySmall)
@@ -383,18 +382,14 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
             }
         }
         // A long explanation scrolls, so the button stays where it is.
-        if (why == 2) Say(ProMock.why(question), Modifier.heightIn(max = 250.dp)) else Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
+        if (reply != null) WhyAnswer(why, reply) else Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
             Text(question.explanation, style = MaterialTheme.typography.bodyMedium)
             Row {
                 SourceButton(set, question.sourcePage, question.supportingQuote)
                 if (right) TextButton({ onAsk(question) }) { Text("Ask Pace") }
             }
         }
-        if (!right && why < 2) {
-            val left = ProMock.replies
-            SecondButton(if (why == 1) "Pace is thinking" else if (left > 0) "Explain why" else "Explain why with Pro", why == 0, icon = if (left > 0) R.drawable.ic_spark else R.drawable.ic_crown) { if (left > 0) why = 1 else ProMock.openPro(UpgradeReason.WHY) }
-        }
-        if (!right && ProMock.replies > 0) Text("${ProMock.replies} free explanations left this month", Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (!right && reply == null) WhyButton(why, asked?.waiting == true, asked?.error)
         val next = if (session.index + 1 == session.questions.size) "Finish" else "Next"
         if (step == null) {
             MainButton(next, onClick = onNext)

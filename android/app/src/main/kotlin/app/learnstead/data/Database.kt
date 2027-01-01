@@ -133,6 +133,8 @@ data class StudySet(
     @ColumnInfo(defaultValue = "0") val aiWritten: Boolean = false,
     /** Empty when the set is in no folder. */
     @ColumnInfo(defaultValue = "") val folder: String = "",
+    /** Practice that the phone made without the AI. */
+    @ColumnInfo(defaultValue = "0") val quick: Boolean = false,
     /** The fastest round of the match game. */
     val bestMatchSeconds: Int? = null,
 )
@@ -605,8 +607,8 @@ class Converters {
         QuizResultRow::class, StudyDay::class, ExamResult::class, Subject::class, ReadinessDay::class,
         PracticeExam::class, ExamQuestion::class, Message::class, Badge::class, SubjectBadge::class, PathTopic::class, Work::class, Word::class,
     ],
-    version = 11,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)],
+    version = 12,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12)],
 )
 @TypeConverters(Converters::class)
 abstract class StudyDatabase : RoomDatabase() {

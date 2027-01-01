@@ -166,7 +166,6 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
         reason = why
         nav.navigate("upgrade") { launchSingleTop = true }
     }
-    ProMock.openPro = ::openUpgrade
     // It waits for the class, so it never interrupts studying.
     val page by nav.currentBackStackEntryAsState()
     val onStudy = page?.destination?.route == MainTab.CLASS.name
@@ -229,6 +228,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
     fun openPlan() = nav.navigate("plan") { launchSingleTop = true }
 
     fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
+    val whyNow by model.why.collectAsStateWithLifecycle()
+    val why = Explainer(whyNow, state.repliesLeft, state.isPro, model::explainAnswer, model::reportWhy, { open("ask") }) { openUpgrade(UpgradeReason.WHY) }
     val pathNow by model.path.state.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -340,6 +341,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                         profile = { leave(); goHome(); openTab(MainTab.ME) },
                         mistakes = { leave(); openMistakes(state.mistakes.firstOrNull { it.setId == full.set.id }) },
                         report = { model.reportLesson(full, it) },
+                        why = why,
+                        lesson = { if (state.setsLeft == 0) openUpgrade(UpgradeReason.SETS) else { model.lessonFrom(full, topic?.id); open("new?way=&topic=") } },
                     ),
                 ) { leave(); back() }
             }
@@ -405,7 +408,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                 state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }?.let { full -> LessonScreen(full, { model.reportLesson(full, it) }, back) }
             }
             composable("help") { HelpScreen(back) }
-            composable("upgrade") { UpgradeScreen(reason, parts.store, parts.testReset, back) }
+            composable("upgrade") { UpgradeScreen(reason, state.weakSets.take(3).map { it.set.title }, parts.store, parts.testReset, back) }
             composable("subjects") { SubjectsScreen(state, model, { open("addsubject") }, ::openUpgrade, ::openRecord, back) }
             composable("rewards") { RewardsScreen(state, { color -> model.updateProfile { it.copy(color = color?.name.orEmpty()) } }, ::openRecord, back) }
             composable("record/{id}") { entry ->
@@ -442,7 +445,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                     }
                 }
                 val topic = state.path.firstOrNull { it.id == entry.arguments?.getString("topic") }
-                NewSetScreen(newSet, AddWay.entries.firstOrNull { it.name == entry.arguments?.getString("way") }, topic, state.setsLeft, state.lecturesLeft, model, if (state.isPro) null else ::openUpgrade, onBack = { model.resetNewSet(); back() })
+                NewSetScreen(newSet, AddWay.entries.firstOrNull { it.name == entry.arguments?.getString("way") }, topic, state.setsLeft, state.lecturesLeft, state.sets.none { !it.set.sample && !it.set.aiWritten }, model, if (state.isPro) null else ::openUpgrade, onBack = { model.resetNewSet(); back() })
             }
             composable("cards") {
                 CardsScreen(
@@ -456,7 +459,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
             }
             composable("quiz") {
                 QuizScreen(
-                    state, quiz, model,
+                    state, quiz, model, why,
                     onAsk = { question ->
                         val here = state.sets.firstOrNull { it.set.id == quiz?.setId }?.pages?.firstOrNull { it.number == question.sourcePage }
                         model.tutor.askAbout("Explain this question: ${question.question}", here)

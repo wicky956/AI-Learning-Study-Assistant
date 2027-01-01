@@ -178,6 +178,15 @@ class StudyRepository(
         true
     }
 
+    /** True the first time on each day. */
+    suspend fun firstToday(moment: String): Boolean = db.withTransaction {
+        val profile = dao.profile() ?: return@withTransaction false
+        val mark = "$moment:${today()}"
+        if (mark in profile.promptsSeen) return@withTransaction false
+        dao.saveProfile(profile.copy(promptsSeen = profile.promptsSeen.filterNot { it.startsWith("$moment:") } + mark))
+        true
+    }
+
     // The day
 
     /**
@@ -316,7 +325,7 @@ class StudyRepository(
             made.questions,
             made.words.map { DraftWord(it.word, it.meaning, it.page) },
         )
-        val id = save(subject.id, content, title.ifBlank { made.notes.firstOrNull()?.heading }?.ifBlank { null } ?: "Quick practice", sourceName, sample = false)
+        val id = save(subject.id, content, title.ifBlank { made.notes.firstOrNull()?.heading }?.ifBlank { null } ?: "Quick practice", sourceName, sample = false, quick = true)
         putInPath(subject.id, topicId, id)
         startDay()
         awardBadges()
@@ -340,11 +349,11 @@ class StudyRepository(
         return id
     }
 
-    private suspend fun save(subjectId: String, content: StudySetContent, title: String, sourceName: String, sample: Boolean, aiWritten: Boolean = false): String {
+    private suspend fun save(subjectId: String, content: StudySetContent, title: String, sourceName: String, sample: Boolean, aiWritten: Boolean = false, quick: Boolean = false): String {
         val id = UUID.randomUUID().toString()
         val now = clock.instant()
         db.withTransaction {
-            dao.insertSet(StudySet(id, subjectId, title, sourceName, now, sample = sample, aiWritten = aiWritten))
+            dao.insertSet(StudySet(id, subjectId, title, sourceName, now, sample = sample, aiWritten = aiWritten, quick = quick))
             dao.insertPages(content.pages.map { Page(id, it.pageNumber, it.text, content.board(it.pageNumber)) })
             dao.insertWords(content.words.mapIndexed { i, w -> Word("$id-w$i", id, i, w.word, w.meaning, w.sourcePage) })
             dao.insertNotes(content.notes.mapIndexed { i, n -> Note("$id-n$i", id, i, n.heading, n.bullets, n.sourcePage) })
@@ -687,18 +696,17 @@ class StudyRepository(
     /**
      * Sends a question and saves the reply. For [TutorMode.GUIDE] the text is the student's own.
      * For [TutorMode.MISTAKES] a button writes it and [topic] says which mistakes to explain.
-     * The other modes ask about the last answer, so the search also uses the last real question.
+     * Returns the reply, or null when nothing was asked. The other modes ask about the last answer, so the search also uses the last real question.
      */
-    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean, topic: MistakeTopic? = null, here: Page? = null) {
-        val subject = openSubject() ?: return
+    suspend fun askTutor(text: String, mode: TutorMode, deep: Boolean, topic: MistakeTopic? = null, here: Page? = null): Message? {
+        val subject = openSubject() ?: return null
         val before = dao.messages().filter { it.subjectId == subject.id && !it.safety && !it.reported }
         val question = Message(subjectId = subject.id, fromStudent = true, text = text)
         // The words of a button come from the notes, for example from a psychology chapter, and not from the student.
         if (topic == null && Safety.mentionsDanger(text)) {
             // Both stay out of later questions to the AI.
             dao.addMessage(question.copy(safety = true))
-            dao.addMessage(Message(subjectId = subject.id, fromStudent = false, text = "", safety = true))
-            return
+            return keepReply(Message(subjectId = subject.id, fromStudent = false, text = "", safety = true))
         }
         checkLeft(Use.REPLIES, "You have used all your tutor replies for this month.")
         val pages = pagesOf(subject.id)
@@ -740,12 +748,14 @@ class StudyRepository(
                 countUse(Use.REPLIES)
             }
             val sources = passages.filter { it.page.pageNumber in reply.pages }.map { "${it.page.pageNumber}:${it.setId}" }
-            dao.addMessage(Message(subjectId = subject.id, fromStudent = false, text = reply.text, sources = sources, safety = reply.safety))
+            return keepReply(Message(subjectId = subject.id, fromStudent = false, text = reply.text, sources = sources, safety = reply.safety))
         } catch (e: StudyException) {
             dao.deleteMessage(questionId)
             throw e
         }
     }
+
+    private suspend fun keepReply(message: Message) = message.copy(id = dao.addMessage(message))
 
     suspend fun reportMessage(message: Message) {
         dao.reportMessage(message.id)

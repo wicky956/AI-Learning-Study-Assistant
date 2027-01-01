@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +43,7 @@ fun left(sets: Int) = if (sets == 0) "No AI lessons left this month" else "${cou
 
 /** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
-fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that these pages teach. */ topic: PathTopic?, setsLeft: Int, lecturesLeft: Int, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit) = SubPage("Add my pages", onBack) {
+fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that these pages teach. */ topic: PathTopic?, setsLeft: Int, lecturesLeft: Int, newHere: Boolean, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit) = SubPage("Add my pages", onBack) {
     var way by rememberSaveable { mutableStateOf(first) }
     var notes by rememberSaveable { mutableStateOf("") }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readFile) }
@@ -83,6 +82,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         }
         AddWay.LECTURE.let { PickRow(it.art, it.title, Modifier.rise(), it.hint) { way = it } }
         Hint("${left(setsLeft)}. Quick practice has no limit.")
+        form.error?.let { ErrorText(it) }
         return@SubPage
     }
 
@@ -154,7 +154,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
             model.createSet(title, source, chosen, lecture, topic?.id)
         }
         if (!lecture) {
-            TwoWays(setsLeft, onUpgrade == null, true, { if (setsLeft > 0) makeLesson() else onUpgrade?.invoke(UpgradeReason.SETS) }) { quick = true; model.createQuickSet(title, source, chosen, topic?.id) }
+            TwoWays(setsLeft, onUpgrade == null, newHere, { if (setsLeft > 0) makeLesson() else onUpgrade?.invoke(UpgradeReason.SETS) }) { quick = true; model.createQuickSet(title, source, chosen, topic?.id) }
             Hint("For an AI lesson only the text of these pages is sent. Quick practice sends nothing.")
         } else if (setsLeft > 0) {
             MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark, onClick = makeLesson)
@@ -163,7 +163,6 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     }
     if (setsLeft == 0) {
         Hint("${left(0)}. New ones start on the 1st.")
-        if (onUpgrade != null) TextButton({ onUpgrade(UpgradeReason.SETS) }) { Text("More AI lessons with Pro") }
     }
     form.error?.let { ErrorText(it) }
     if (!busy) TextButton({ way = null; model.resetNewSet() }) { Text("Use something else") }
