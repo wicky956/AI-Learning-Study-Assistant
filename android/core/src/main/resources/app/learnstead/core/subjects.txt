@@ -1,0 +1,68 @@
+# Words of the 8 subjects. Practice without the AI takes wrong choices from here when the pages have too few.
+# One line for each topic: subject|topic|words. A wrong choice never comes from the topic of the right answer.
+biology|cells|nucleus,mitochondrion,ribosome,chloroplast,cytoplasm,vacuole,cell wall,cell membrane,lysosome,cytoskeleton
+biology|molecules|enzyme,protein,carbohydrate,lipid,amino acid,starch,cellulose,glycogen,nucleotide,glucose
+biology|energy|photosynthesis,respiration,fermentation,chlorophyll,glycolysis,metabolism
+biology|genetics|chromosome,gene,allele,mutation,mitosis,meiosis,genotype,phenotype,gamete,zygote
+biology|body|artery,vein,capillary,ventricle,kidney,liver,lung,stomach,pancreas,intestine,trachea,skeleton,tendon,ligament
+biology|nerves|neuron,synapse,hormone,reflex,insulin,cerebellum,retina,receptor
+biology|plants|stomata,xylem,phloem,root hair,pollen,stigma,seed,petal,transpiration,germination
+biology|living together|ecosystem,habitat,predator,producer,decomposer,food chain,biodiversity,parasite,population,biome
+biology|health|bacterium,virus,fungus,antibody,vaccine,antibiotic,pathogen,immunity
+chemistry|atoms|proton,neutron,electron,isotope,atomic number,mass number,electron shell
+chemistry|bonds|ionic bond,covalent bond,metallic bond,hydrogen bond,valence electron,lattice
+chemistry|reactions|catalyst,oxidation,reduction,combustion,neutralization,decomposition,displacement,activation energy
+chemistry|acids|acid,alkali,indicator,salt,buffer,titration
+chemistry|matter|solute,solvent,mixture,distillation,filtration,chromatography,evaporation,crystallization,sublimation
+chemistry|organic|alkane,alkene,alcohol,ester,polymer,monomer,hydrocarbon,carboxylic acid
+chemistry|electricity|electrolysis,electrode,anode,cathode,electrolyte
+chemistry|amounts|mole,molar mass,concentration,empirical formula,limiting reactant,yield
+chemistry|table|halogen,noble gas,alkali metal,transition metal,metalloid
+physics|motion|velocity,acceleration,displacement,momentum,inertia,friction,gravity
+physics|energy|kinetic energy,potential energy,power,efficiency,conduction,convection,radiation
+physics|waves|wavelength,frequency,amplitude,refraction,diffraction,reflection,interference
+physics|electricity|voltage,current,resistance,resistor,capacitor,fuse,transformer,circuit
+physics|magnetism|magnetic field,electromagnet,induction,solenoid
+physics|atoms|radioactivity,half-life,fission,fusion,alpha particle,beta particle,photon
+physics|matter|density,pressure,viscosity,buoyancy,elasticity,specific heat
+physics|space|galaxy,orbit,satellite,comet,asteroid,nebula
+maths|algebra|variable,coefficient,equation,polynomial,inequality,exponent,constant
+maths|numbers|prime number,fraction,decimal,integer,numerator,denominator,ratio,percentage
+maths|shapes|hypotenuse,diameter,radius,circumference,parallelogram,polygon,perimeter,trapezium
+maths|angles|sine,cosine,tangent,right angle,acute angle,obtuse angle
+maths|graphs|gradient,intercept,axis,parabola,asymptote
+maths|change|derivative,integral,limit
+maths|data|mean,median,mode,range,standard deviation,histogram,probability,sample space
+maths|sets|matrix,vector,determinant,subset,sequence,logarithm
+history|rule|monarchy,republic,democracy,dictatorship,empire,parliament,constitution,federation
+history|society|feudalism,slavery,serf,nobility,caste,peasant,guild
+history|ideas|nationalism,communism,fascism,socialism,liberalism,imperialism,capitalism
+history|war|treaty,armistice,alliance,siege,blockade,trench,conscription
+history|change|revolution,rebellion,reform,coup,abolition,independence,partition
+history|trade|tariff,colony,plantation,silk road,monopoly,spice trade
+history|belief|reformation,crusade,pilgrimage,missionary,renaissance,enlightenment
+history|sources|archaeology,chronicle,artifact,archive,manuscript
+geography|rivers|delta,meander,tributary,floodplain,estuary,waterfall,watershed
+geography|rocks|erosion,weathering,deposition,sedimentary rock,igneous rock,metamorphic rock
+geography|earth|earthquake,volcano,tectonic plate,mantle,magma,epicenter,tsunami
+geography|weather|precipitation,humidity,monsoon,cyclone,drought,air pressure,temperature
+geography|maps|latitude,longitude,equator,contour line,map scale,compass
+geography|people|migration,urbanization,population density,birth rate,life expectancy,settlement
+geography|land use|agriculture,irrigation,deforestation,desertification,terracing,mining
+geography|ice and coast|glacier,moraine,peninsula,coral reef,fjord,sand dune
+business|money|revenue,profit,fixed cost,cash flow,break-even point,balance sheet,asset,liability
+business|markets|demand,supply,equilibrium,market share,competition,monopoly,elasticity
+business|selling|marketing mix,branding,market segmentation,advertising,promotion,packaging
+business|people|recruitment,motivation,delegation,appraisal,leadership,trade union
+business|owners|sole trader,partnership,limited company,franchise,shareholder,entrepreneur,cooperative
+business|making|batch production,mass production,quality control,inventory,supply chain,outsourcing,productivity
+business|economy|inflation,unemployment,interest rate,exchange rate,recession,tax,subsidy
+business|finance|loan,overdraft,venture capital,dividend,mortgage,budget
+computer science|networks|router,switch,modem,bandwidth,protocol,packet,topology,server,ethernet
+computer science|programs|variable,loop,function,array,compiler,interpreter,syntax error,recursion,algorithm
+computer science|machine|processor,register,cache,motherboard,hard disk,graphics card,power supply
+computer science|systems|operating system,device driver,file system,utility program,spreadsheet,word processor
+computer science|data|database,primary key,foreign key,query,pixel,binary number,bitmap
+computer science|security|encryption,firewall,virus,phishing,password,malware,authentication
+computer science|devices|keyboard,scanner,printer,monitor,mouse,touchscreen,sensor
+computer science|logic|logic gate,truth table,flowchart,pseudocode

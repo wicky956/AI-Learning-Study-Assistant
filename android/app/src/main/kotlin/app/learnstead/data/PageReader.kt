@@ -3,7 +3,9 @@ package app.learnstead.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import app.learnstead.core.CheckedText
 import app.learnstead.core.SourcePage
+import app.learnstead.core.Spelling
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -18,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+
+/** A photographed page, with the words that were put right and the ones to look at. */
+data class PhotoPage(val page: SourcePage, val fixes: List<CheckedText.Fix> = emptyList(), val unsure: List<String> = emptyList())
 
 /** Turns files, photos and typed notes into page text, all on the phone. */
 class PageReader(private val context: Context) {
@@ -72,17 +77,24 @@ class PageReader(private val context: Context) {
         pages
     }
 
-    suspend fun readPhotos(uris: List<Uri>): List<SourcePage> {
+    /**
+     * The camera often takes one letter for another, above all in handwriting. So every page is checked against a list of English words.
+     * [known] is what the pages are about.
+     */
+    suspend fun readPhotos(uris: List<Uri>, known: String): List<PhotoPage> {
+        val spelling = withContext(Dispatchers.Default) { Spelling.load() }
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val pages = try {
             uris.mapIndexed { i, uri ->
                 val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) }
-                val text = suspendCancellableCoroutine { done ->
+                val read = suspendCancellableCoroutine { done ->
                     recognizer.process(image)
-                        .addOnSuccessListener { done.resume(it.text) }
+                        .addOnSuccessListener { done.resume(it) }
                         .addOnFailureListener { done.resumeWithException(it) }
                 }
-                SourcePage(i + 1, text.trim())
+                val doubted = read.textBlocks.flatMap { block -> block.lines.flatMap { it.elements } }.filter { it.confidence < SURE }.map { it.text.trim { c -> !c.isLetterOrDigit() } }.toSet()
+                val checked = withContext(Dispatchers.Default) { spelling.check(read.text.trim(), known, doubted) }
+                PhotoPage(SourcePage(i + 1, checked.text), checked.fixes, checked.unsure)
             }
         } catch (e: IOException) {
             throw StudyException("The photo couldn't be opened. Choose it again.", e)
@@ -91,7 +103,7 @@ class PageReader(private val context: Context) {
         } finally {
             recognizer.close()
         }
-        if (pages.none { it.text.length >= MIN_PAGE_TEXT }) {
+        if (pages.none { it.page.text.length >= MIN_PAGE_TEXT }) {
             throw StudyException("No text was found in the photo. Try a sharper photo in good light.")
         }
         return pages
@@ -109,6 +121,9 @@ class PageReader(private val context: Context) {
 
     companion object {
         const val MIN_PAGE_TEXT = 15
+
+        /** Below this, the camera was not sure of the word itself. */
+        private const val SURE = 0.5f
         private const val TYPED_PAGE_LENGTH = 1600
 
         /** Typed notes have no pages, so they are cut at paragraph ends into pages of a normal length. */

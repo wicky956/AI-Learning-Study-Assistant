@@ -112,7 +112,7 @@ fun LevelSteps(level: Int, isNew: Boolean) = Row(Modifier.fillMaxWidth(), Arrang
 @Composable
 fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: String, onHome: () -> Unit, onProfile: () -> Unit, onMistakes: () -> Unit, onAgain: (() -> Unit)?) {
     if (session == null || session.answered == 0) {
-        Column(Modifier.weight(1f)) { Board(Modifier.fillMaxWidth()) { Chalk("There are no questions here.", 25f, Modifier.padding(20.dp), wait = 60) } }
+        Column(Modifier.weight(1f)) { Board(Modifier.fillMaxWidth()) { Chalk("There is too little text here for a quiz. Learn with the cards, or add another page.", 22f, Modifier.padding(20.dp), wait = 60) } }
         MainButton("Back to my class", onClick = onHome, icon = R.drawable.ic_home)
         return
     }

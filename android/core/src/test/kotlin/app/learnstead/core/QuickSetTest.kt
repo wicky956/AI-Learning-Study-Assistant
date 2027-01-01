@@ -62,9 +62,64 @@ class QuickSetTest {
     @Test
     fun readsNotesWithoutFullStops() {
         val notes = "The heart pumps blood through the whole body\n- Arteries carry blood away from the heart\n- Veins carry blood back to the heart\nCapillaries connect the arteries with the veins\nThe left ventricle has the thickest wall"
-        val lines = QuickSet.make(listOf(SourcePage(1, notes)), Random(1)).cards.map { it.front.replace("_____", it.back) }
-        assertTrue("Arteries carry blood away from the heart" in lines, lines.toString())
-        assertTrue(lines.none { "\n" in it || it.length > 60 })
+        val cards = QuickSet.make(listOf(SourcePage(1, notes)), Random(1)).cards
+        assertEquals("arteries", cards.firstOrNull { it.front == "What carries blood away from the heart?" }?.back, cards.toString())
+        assertTrue(cards.none { "\n" in it.front || it.front.length > 60 })
+    }
+
+    private fun notes(text: String, subject: String = "") = QuickSet.make(QuickSet.repair(listOf(SourcePage(1, text))), Random(3), subject)
+    private fun QuickResult.answer(question: String) = questions.firstOrNull { it.question == question }?.let { it.choices[it.correctIndex] }
+
+    private val handwritten = "What is computer network?\nA computer network is a group of two or more\ncomputers connected to share data\nTypes of network\n1. LAN (Local Area Network)\n2. MAN (Metropolitan Area Network)\n3. WAN (Wide Area Network)\n" +
+        "Router: a device that connects two or more networks\nAdvantages of network\n- File sharing\n- Less cost"
+
+    @Test
+    fun aPageOfNotesIsEnoughForAQuiz() {
+        val made = notes(handwritten, "Computer Science")
+        val cards = made.cards.associate { it.front to it.back }
+        assertEquals("A group of two or more computers connected to share data", cards["What is a computer network?"], cards.toString())
+        assertEquals("• LAN\n• MAN\n• WAN", cards["Name 3 types of network."])
+        assertEquals("• File sharing\n• Less cost", cards["Name 2 advantages of network."])
+        assertEquals("Local Area Network", made.answer("What does LAN stand for?"))
+        assertTrue(made.answer("Which of these is one of the types of network?") in listOf("LAN", "MAN", "WAN"))
+        val strange = made.questions.first { it.question == "Which of these is not one of the types of network?" }
+        assertEquals(setOf("LAN", "MAN", "WAN"), strange.choices.toSet() - strange.choices[strange.correctIndex])
+        assertEquals("Router", made.answer("Which term fits this meaning? A device that connects two or more networks."))
+        assertTrue(made.questions.size >= 6, made.questions.toString())
+        assertTrue(made.questions.all { Material.isUsable(it, listOf(SourcePage(1, handwritten))) })
+        assertTrue(made.cards.none { "Advantages of _" in it.front })
+    }
+
+    @Test
+    fun aWordThatWasReadWronglyIsNotAsked() {
+        val made = notes("A computer netuork is a group of computers that share data. A router is a device that connects the offices of a company. The firewall protects the server from strangers.", "Computer Science")
+        assertTrue(made.cards.isNotEmpty())
+        assertTrue((made.cards.map { it.front + it.back } + made.questions.map { it.question + it.choices } + made.notes.flatMap { it.lines }).none { "netuork" in it })
+    }
+
+    @Test
+    fun aHeadingSaysWhatItIs() {
+        val made = notes("Osmosis\nIt is the movement of water through a membrane\nRouter\nA device that connects two or more networks")
+        val cards = made.cards.associate { it.front to it.back }
+        assertEquals("The movement of water through a membrane", cards["What is osmosis?"], cards.toString())
+        assertEquals("A device that connects two or more networks", cards["What is a router?"], cards.toString())
+    }
+
+    @Test
+    fun formulasAreAsked() {
+        val made = notes("The second law of Newton\nF = ma\nSpeed = distance / time\nWork is done when a force moves an object", "Physics")
+        assertEquals("distance ÷ time", made.answer("What is the formula for speed?"), made.questions.toString())
+        assertEquals(setOf("m × a", "m ÷ a", "a ÷ m", "m + a"), made.questions.first { it.question == "What is the formula for F?" }.choices.toSet())
+    }
+
+    @Test
+    fun aFalseSentenceIsReallyFalse() {
+        val text = "The heart pumps blood to the lungs\nThe skin protects the body from germs\nThe kidneys clean the blood every day\nThe stomach breaks down the food"
+        for (seed in 1..12) for (question in QuickSet.make(listOf(SourcePage(1, text)), Random(seed), "Biology").questions.filter { it.choices == Material.RIGHT_OR_WRONG }) {
+            val says = question.question.removePrefix("True or false? ")
+            assertEquals(says in text.lines(), question.correctIndex == 0, question.toString())
+            assertEquals(question, question.shuffled(Random(seed)))
+        }
     }
 
     @Test

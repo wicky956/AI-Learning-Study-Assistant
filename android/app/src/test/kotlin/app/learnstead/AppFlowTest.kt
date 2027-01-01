@@ -667,6 +667,37 @@ class AppFlowTest {
         back()
     }
 
+    /** Short handwritten notes, as the camera read them. */
+    @Test
+    fun whatTheCameraReadIsCheckedFirst() {
+        onboard(subject = "Computer Science")
+        tap("My notes")
+        tap("Photos")
+        photograph()
+        waitFor("1 page of 20")
+        val read = "Computer Networking\nWhat is computer netuork?\nA computer netuork is a group of two or more\ncornputers connected to share data\nTypes of netuork\n1. LAN (Local Area Network)\n2. MAN (Metropolitan Area Network)\n3. WAN (Wide Area Network)\nRouter: a device that conects two or more netuorks\nThe swich is in the office"
+        val checked = app.learnstead.core.Spelling.load().check(read, "Computer Networking", setOf("office"))
+        model.newSet.value = app.learnstead.ui.NewSet("", "Photo", listOf(app.learnstead.core.SourcePage(1, checked.text)), photographed = listOf(app.learnstead.data.PhotoPage(app.learnstead.core.SourcePage(1, checked.text), checked.fixes, checked.unsure)))
+        waitFor("Is this what your page says?")
+        waitFor("netuork → network")
+        shot("47-check")
+        val field = ui.onNode(androidx.compose.ui.test.hasText("group of two or more", substring = true) and androidx.compose.ui.test.hasSetTextAction())
+        field.performScrollTo().performTextReplacement(checked.text.replace("swich", "switch").replace("office", "building"))
+        waitFor("A wrong word here would be wrong in your cards too")
+        shot("47-checked")
+        ui.onNodeWithText("Topic name").performScrollTo().performTextInput("Computer Networking")
+        tap("Quick practice")
+        tap("Start practice")
+        waitFor("Ask about this")
+        shot("47-lesson")
+        tap("Cards")
+        waitFor("What is a computer network?")
+        shot("47-cards")
+        tap("Quiz")
+        shot("47-quiz")
+        ui.onNodeWithText("too little text", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun severalPagesArePhotographedForOneSet() {
         onboard()

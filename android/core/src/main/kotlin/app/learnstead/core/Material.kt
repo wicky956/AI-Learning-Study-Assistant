@@ -9,6 +9,9 @@ private const val MIN_EXAM_CHARACTERS = 1_000
 data class DocumentPart(val label: String, val firstPage: Int, val lastPage: Int)
 
 object Material {
+    /** The two choices of a question that practice without the AI asks when the pages are short. They always keep this order. */
+    val RIGHT_OR_WRONG = listOf("True", "False")
+
     private val chapterHeading =
         Regex("""^\s*(chapter|unit|module|lecture|part)\s+(\d{1,3}|[ivxlc]{1,7})\b[^\n]{0,60}""", RegexOption.IGNORE_CASE)
 
@@ -76,10 +79,10 @@ object Material {
 
     fun isUsable(question: QuizQuestion, pages: List<SourcePage>): Boolean =
         question.question.isNotBlank() &&
-            question.choices.size == 4 &&
+            (question.choices.size == 4 || question.choices == RIGHT_OR_WRONG) &&
             question.choices.all { it.isNotBlank() } &&
-            question.choices.map { it.trim().lowercase() }.distinct().size == 4 &&
-            question.correctIndex in 0..3 &&
+            question.choices.map { it.trim().lowercase() }.distinct().size == question.choices.size &&
+            question.correctIndex in question.choices.indices &&
             isSupported(question.supportingQuote, question.sourcePage, pages)
 
     private fun words(text: String): List<String> =

@@ -28,31 +28,62 @@ object QuickSet {
     private const val LONGEST_MEANING = 170
     private const val SHORT_TEXT = 40
     private const val GAP = "_____"
+
+    /** A page or two of notes. There every line counts. */
+    private const val BRIEF_TEXT = 2_500
+    private const val SHORTEST_NOTE = 20
+
+    /** With fewer questions than this, some ask only if a sentence is right. */
+    private const val ENOUGH = 8
     private val SENTENCE_LENGTH = 40..230
 
-    private class Said(val text: String, val page: Int, val heading: String)
+    /** [first] is the first one after its heading, so "it" there is what the heading names. */
+    private class Said(val text: String, val page: Int, val heading: String, val first: Boolean = false)
 
     /** Wrong choices are of the same kind as the answer, or they would give it away. */
     private enum class Kind { YEAR, NAME, WORD }
 
     private class Term(val text: String, val kind: Kind, val weight: Double)
 
-    private class Meaning(val word: QuickWord, val said: Said)
+    /** [article] is "a", "an", "the" or nothing, as it stands on the page. */
+    private class Meaning(val word: QuickWord, val said: Said, val article: String)
 
-    fun make(pages: List<SourcePage>, random: Random): QuickResult {
-        val read = read(pages)
-        // The model knows English only.
-        val grammar = if (isEnglish(read)) Grammar.load() else null
+    /** [subject] is the one that the student chose. It helps with wrong choices when the notes are short. */
+    fun make(pages: List<SourcePage>, random: Random, subject: String = ""): QuickResult {
+        // The model and the word list know English only.
+        val text = pages.joinToString("\n") { it.text }
+        val english = isEnglish(text)
+        val grammar = if (english) Grammar.load() else null
+        val spelling = if (english) Spelling.load() else null
+        val bank = if (english) SubjectWords.of(text, subject) else null
+        val times = WORD.findAll(text).groupingBy { it.value.lowercase() }.eachCount()
+        val doubtful = mutableMapOf<String, Boolean>()
+        // A sentence with a word that was probably read wrongly teaches the mistake, so it is left out.
+        fun fine(words: String) = spelling == null || WORD.findAll(words).none { it.value.length >= 4 && it.value.drop(1).all(Char::isLowerCase) && times.getOrDefault(it.value.lowercase(), 0) < 4 && doubtful.getOrPut(it.value.lowercase()) { spelling.isDoubtful(it.value.lowercase()) } }
+        val brief = text.length < BRIEF_TEXT
+        val read = read(pages, grammar, if (brief) SHORTEST_NOTE else SENTENCE_LENGTH.first).filter { fine(it.text) }
         val tagged = if (grammar == null) emptyMap() else read.associateWith { grammar.read(it.text) }
-        val said = read.filter { one -> tagged[one]?.let(::isWhole) != false }
-        val asking = Asking(said.mapNotNull(tagged::get))
+        // "Advantages of a network" is a title, and nothing can be asked about it.
+        val said = read.filter { one -> tagged[one]?.let { isWhole(it) && (':' in one.text || it.words.any(Word::isVerb)) } != false }
+        val asking = Asking(said.mapNotNull(tagged::get), bank?.words.orEmpty())
         val terms = terms(said).let { if (grammar == null) it else onlyNouns(it, tagged.values) }
-        val meanings = said.mapNotNull(::meaning).distinctBy { key(it.word.word) }
+        val meanings = said.mapNotNull { meaning(it, tagged[it], brief) }.filter { fine(it.word.word.lowercase()) }.distinctBy { key(it.word.word) }
+        fun wrong(term: Term, from: String, vowel: Boolean? = null): List<String> {
+            val own = alike(term, terms, from, vowel, random)
+            val other = if (term.kind == Kind.WORD) bank?.wrong(term.text, from, CHOICES - 1, random, vowel).orEmpty() else emptyList()
+            // In a few lines everything belongs together, so an own word could be right too.
+            return (if (brief && other.size == CHOICES - 1) other else own + other).distinctBy(::key).take(CHOICES - 1)
+        }
         val defined = meanings.map { it.said }.toSet()
 
+        val groups = if (english) Listed.groups(pages, ::fine) else emptyList()
+        val forms = if (english) Listed.shortForms(pages, ::fine) else emptyList()
+        val formulas = if (english) Listed.formulas(pages, ::fine) else emptyList()
+        // What a list or a formula says is asked for already.
+        val listed = (groups.map { it.quote } + forms.map { it.quote } + formulas.map { it.quote }).joinToString("\n") { it.lowercase() }
         val used = mutableMapOf<String, Int>()
-        val clear = said.filter { it !in defined && isClear(it.text) }
-        val asked = clear.associateWith { one -> tagged[one]?.let(asking::ask).orEmpty().mapNotNull { real(one, it, terms, asking, random) } }.filterValues { it.isNotEmpty() }
+        val clear = said.filter { it !in defined && isClear(it.text) && it.text.trimEnd('.').lowercase() !in listed }
+        val asked = clear.associateWith { one -> tagged[one]?.let(asking::ask).orEmpty().mapNotNull { real(one, it, terms, asking, bank, random) } }.filterValues { it.isNotEmpty() }
         val gaps = clear.filter { it !in asked }.mapNotNull { gap(it, terms, tagged[it]) }.sortedByDescending { it.second.weight }
             .filter { (_, term) -> used.merge(key(term.text), 1, Int::plus)!! <= TIMES_PER_ANSWER }
 
@@ -60,13 +91,16 @@ object QuickSet {
         val answers = mutableMapOf<String, Int>()
         val real = asked.values.map { it.sortedBy { one -> answers[key(one.answer)] ?: 0 }.also { one -> answers.merge(key(one.first().answer), 1, Int::plus) } }
             .filter { answers.getValue(key(it.first().answer)) <= MOST_PER_ANSWER || it.first() === it.last() }
-        val questions = meanings.mapNotNull { which(it, meanings, terms, random) } + real.map { it.first().question } +
-            gaps.mapNotNull { (from, term) -> missing(from, term, terms, random) }
-        val cards = meanings.map { QuickCard("What ${if (isPlural(it.word.word)) "are" else "is"} ${inside(it.word.word, it.said)}?", it.word.meaning, it.word.page) } +
+        val questions = (meanings.mapNotNull { which(it, meanings, ::wrong, random) } + Listed.questions(groups, bank, random) + Listed.questionsFor(forms, random) + Listed.formulaQuestions(formulas, random) + real.map { it.first().question } +
+            gaps.mapNotNull { (from, term) -> missing(from, term, terms, ::wrong, random) }).let { all ->
+            val asks = all.map { it.supportingQuote }.toSet()
+            all + if (english && all.size < ENOUGH) rightOrWrong(clear.filter { it.text !in asks } + meanings.map { it.said }.filter { it.text !in asks && isClear(it.text) }, terms, tagged, bank, random).take(ENOUGH - all.size) else emptyList()
+        }
+        val cards = meanings.map { QuickCard(whatIs(it), it.word.meaning, it.word.page) } + (if (brief) answered(said, meanings) else emptyList()) + Listed.cards(groups) + Listed.cardsFor(forms) + Listed.formulaCards(formulas) +
             real.map { it.last() }.map { QuickCard(it.question.question, it.answer, it.question.sourcePage) } +
             gaps.map { (from, term) -> QuickCard(from.text.replaceFirst(term.text, GAP), term.text, from.page) }
         return QuickResult(
-            notes(said, terms),
+            notes(said, terms, defined),
             meanings.map { it.word }.take(MOST_WORDS),
             spread(cards) { it.page },
             spread(questions.filter { Material.isUsable(it, pages) }) { it.sourcePage },
@@ -81,6 +115,7 @@ object QuickSet {
     private val CUT_WORD = Regex("""(\p{L}{2})-\n\s*(\p{Ll}{2})""")
 
     private val PAGE_NUMBER = Regex("""^\W*(page\s*)?\d{1,4}\W*$""", RegexOption.IGNORE_CASE)
+    private val NUMBERED_QUESTION = Regex("""^(?:Q(?:uestion)?|Ans(?:wer)?)\.?\s*\d*\s*[.:)]\s*""")
     private val BULLET = Regex("""^\s*(?:[•●▪◦*–-]|\d{1,2}[.)])\s+""")
     private val NUMBERING = Regex("""^(?:\d+(?:\.\d+)*\.?|(?:chapter|unit|section)\s+\d+[.:]?)\s+""", RegexOption.IGNORE_CASE)
     private val COLON_LINE = Regex("""^\p{L}[\p{L}\p{N} '’-]{2,38}\s?[:–]\s+\S.{20,}""")
@@ -93,7 +128,7 @@ object QuickSet {
     /** Not the end of a sentence, although a full stop and a capital letter follow. */
     private val SHORT_FORM = Regex("""(?:\b(?:Dr|Mr|Mrs|Ms|Prof|St|Fig|No|vs|etc|e\.g|i\.e|approx|ca|Inc|Ltd|Co|Jr|Sr)|\b\p{Lu})\.$""")
 
-    private fun read(pages: List<SourcePage>): List<Said> {
+    private fun read(pages: List<SourcePage>, grammar: Grammar?, shortest: Int): List<Said> {
         fun plain(line: String) = line.lowercase().filter { it.isLetter() }
         // A line at the edge of many pages is a running header.
         val edges = pages.flatMap { page ->
@@ -103,6 +138,7 @@ object QuickSet {
 
         val all = mutableListOf<Said>()
         var heading = ""
+        var first = false
         for (page in pages) {
             val lines = page.text.lines().map { it.trim() }.filter { !PAGE_NUMBER.matches(it) && (it.isEmpty() || plain(it) !in edges) }
             // A line as long as the others belongs to the text.
@@ -113,18 +149,26 @@ object QuickSet {
             var joined = 0
             fun close() {
                 // A longer text without a full stop is cut off by the end of the page. One line of notes is not.
-                if (!EXERCISES.containsMatchIn(heading)) sentences(part.toString(), whole = joined > 1).forEach { all += Said(it, page.pageNumber, heading) }
+                if (!EXERCISES.containsMatchIn(heading)) sentences(part.toString().let { if (loose) it.replaceFirstChar(Char::uppercase) else it }, whole = joined > 1 && !loose, shortest).forEach {
+                    all += Said(it, page.pageNumber, heading, first)
+                    first = false
+                }
                 part.clear()
                 joined = 0
             }
             lines.forEachIndexed { i, raw ->
                 val bullet = BULLET.containsMatchIn(raw)
                 val line = raw.replace(BULLET, "")
-                val fresh = part.isEmpty() || ENDS.containsMatchIn(part) || joined == 1 && COLON_LINE.matches(part)
-                if (line.isEmpty() || bullet || loose || fresh && COLON_LINE.matches(line)) close()
-                if (!bullet && fresh && line.length < (if (loose) SENTENCE_LENGTH.first else longest) && !COLON_LINE.matches(line) && isHeading(line, lines.getOrNull(i + 1))) {
+                // A line of notes can go on in the next one.
+                val goesOn = part.isNotEmpty() && !ENDS.containsMatchIn(part) && line.isNotEmpty() && !bullet && (line.first().isLowerCase() || part.substring(part.lastIndexOf(" ") + 1).lowercase() in NO_END)
+                val fresh = part.isEmpty() || ENDS.containsMatchIn(part) || joined == 1 && COLON_LINE.matches(part) || loose && !goesOn
+                if (line.isEmpty() || bullet || loose && !goesOn || fresh && COLON_LINE.matches(line)) close()
+                // "Router connects networks" says something, so it is no heading.
+                val tells = loose && grammar != null && !line.endsWith('?') && line.count { it == ' ' } >= 2 && grammar.read(line).words.any { it.isVerb && !it.lower.endsWith("ing") }
+                if (!bullet && !tells && !(loose && goesOn) && fresh && line.length < (if (loose) SENTENCE_LENGTH.first else longest) && !COLON_LINE.matches(line) && isHeading(line, lines.getOrNull(i + 1))) {
                     close()
-                    heading = line.replace(NUMBERING, "").let { if (it.none(Char::isLowerCase)) titleCase(it) else it }
+                    first = true
+                    heading = line.replace(NUMBERING, "").replace(NUMBERED_QUESTION, "").let { if (it.none(Char::isLowerCase)) titleCase(it) else it }
                 } else if (line.isNotEmpty()) {
                     // Notes often have one fact on each line and no full stops.
                     if (part.isNotEmpty() && !ENDS.containsMatchIn(part) && line.first().isUpperCase() && lines[i - 1].length < SENTENCE_LENGTH.first) close()
@@ -142,15 +186,15 @@ object QuickSet {
     private fun isHeading(line: String, next: String?): Boolean {
         val words = line.split(' ')
         return line.length in 3..80 && words.size <= 12 && (line.first().isUpperCase() || NUMBERING.containsMatchIn(line)) && line.last().let { it.isLetterOrDigit() || it == ')' || it == '?' } &&
-            line.count { it.isLetter() } >= 3 && (next.isNullOrEmpty() || next.first().let { it.isUpperCase() || it.isDigit() || it == '•' || it == '“' })
+            line.count { it.isLetter() } >= 3 && (next.isNullOrEmpty() || next.first().let { it.isUpperCase() || it.isDigit() || it in "•●▪◦*–-“(" })
     }
 
-    private fun sentences(text: String, whole: Boolean): List<String> {
+    private fun sentences(text: String, whole: Boolean, shortest: Int): List<String> {
         val parts = mutableListOf<String>()
         for (piece in text.replace(Regex("""\s+"""), " ").trim().split(Regex("""(?<=[.!?]|[.!?]["”’)]) (?=["“(]?[\p{Lu}\d])"""))) {
             if (parts.isNotEmpty() && SHORT_FORM.containsMatchIn(parts.last())) parts += parts.removeAt(parts.lastIndex) + " " + piece else parts += piece
         }
-        return parts.map { it.trim() }.filter { it.length in SENTENCE_LENGTH && it.first().let { c -> c.isUpperCase() || c.isLowerCase() && ':' in it } && !it.endsWith('?') && !it.endsWith(':') && (!whole || ENDS.containsMatchIn(it)) && "__" !in it && "()" !in it && isBalanced(it) }
+        return parts.map { it.trim() }.filter { it.length in shortest..SENTENCE_LENGTH.last && it.first().let { c -> c.isUpperCase() || c.isLowerCase() && ':' in it } && !it.endsWith('?') && !it.endsWith(':') && (!whole || ENDS.containsMatchIn(it)) && "__" !in it && "()" !in it && isBalanced(it) }
     }
 
     private fun isBalanced(text: String) = text.count { it == '(' } == text.count { it == ')' } && text.count { it == '“' } == text.count { it == '”' } && text.count { it == '"' } % 2 == 0
@@ -170,16 +214,19 @@ object QuickSet {
 
     private fun isClear(text: String): Boolean {
         val lower = text.lowercase()
-        return text.first().isUpperCase() && !WORKED.containsMatchIn(text) && text.count(Char::isDigit) * 8 < text.length && WORD.find(lower)?.value !in POINTS_BACK && OPENS_WITH.none { lower.startsWith(it) } && !ABOUT_THE_BOOK.containsMatchIn(text)
+        return text.first().isUpperCase() && !WORKED.containsMatchIn(text) && text.count(Char::isDigit) * 8 < text.length && WORD.find(lower)?.value !in POINTS_BACK && OPENS_WITH.none { lower.startsWith(it) } && !ABOUT_THE_BOOK.containsMatchIn(text) && text.count { it == ':' } < 2 && !POINTS_AWAY.containsMatchIn(text)
     }
+
+    /** These speak about the sentence before, which a card does not show. */
+    private val POINTS_AWAY = Regex("""\b(?:[Tt]his|[Tt]hese|[Tt]hose|aforementioned|in reality|[Oo]ther examples?|[Aa] variation of|similar process|same way)\b|^Inc\b""")
 
     // With the class of each word
 
     private val ENGLISH = words("the of and is are was were in to a that with for by from")
 
-    private fun isEnglish(said: List<Said>): Boolean {
-        val all = said.flatMap { WORD.findAll(it.text.lowercase()).map { w -> w.value } }
-        return all.isNotEmpty() && all.count { it in ENGLISH } * 7 >= all.size
+    private fun isEnglish(text: String): Boolean {
+        val all = WORD.findAll(text.lowercase()).map { it.value }.toList()
+        return all.isNotEmpty() && all.count { it in ENGLISH } * 9 >= all.size
     }
 
     /** "As shows, every cell": here the number of a figure is missing, so the sentence is not whole. */
@@ -215,7 +262,7 @@ object QuickSet {
 
     private class Real(val question: QuizQuestion, val answer: String)
 
-    private fun real(from: Said, asked: Asking.Asked, terms: List<Term>, asking: Asking, random: Random): Real? {
+    private fun real(from: Said, asked: Asking.Asked, terms: List<Term>, asking: Asking, bank: SubjectWords?, random: Random): Real? {
         fun known(text: String) = terms.firstOrNull { key(it.text) == key(text) }
         val answer = if (known(asked.answer) == null && known(asked.short) != null) asked.short else asked.answer
         val wrong = if (asked.kind == Asking.Answer.YEAR) years(answer.toInt(), terms, from.text, random) else {
@@ -228,7 +275,7 @@ object QuickSet {
             val person = asked.kind == Asking.Answer.PERSON
             alike(Term(answer, kind, known?.weight ?: 2.0), terms.filter { asking.isPerson(it.text) == person && it.text.lowercase() !in ANYONE && !isKin(it.text, answer) }, from.text, null, random).let { found ->
                 // A chapter names few groups of people, so the rest comes from outside. They are not on the page.
-                if (!person || kind == Kind.NAME) found else found + PEOPLE.shuffled(random).map { if (isPlural(answer) || answer.substringAfterLast(' ') in ANYONE) it + "s" else it }.filter { key(it) !in from.text.lowercase() && !shareWord(it, answer) && it !in found }.take(CHOICES - 1 - found.size)
+                if (kind == Kind.NAME) found else if (!person) (found + if (found.size < CHOICES - 1) bank?.wrong(answer, from.text, CHOICES - 1, random).orEmpty() else emptyList()).distinctBy(::key).take(CHOICES - 1) else found + PEOPLE.shuffled(random).map { if (isPlural(answer) || answer.substringAfterLast(' ') in ANYONE) it + "s" else it }.filter { key(it) !in from.text.lowercase() && !shareWord(it, answer) && it !in found }.take(CHOICES - 1 - found.size)
             }
         }
         return question(asked.text, answer, wrong, from, random)?.let { Real(it, answer) }
@@ -315,8 +362,11 @@ object QuickSet {
 
     private fun gap(from: Said, terms: List<Term>, tagged: Tagged?): Pair<Said, Term>? {
         val text = from.text
-        return terms.firstOrNull { term -> stands(term.text, text) && WORD.findAll(text).count { key(it.value) == key(term.text.substringAfterLast(' ')) } <= 1 && isWhole(term, text) && fits(term, tagged) }?.let { from to it }
+        return terms.firstOrNull { term -> stands(term.text, text) && WORD.findAll(text).count { key(it.value) == key(term.text.substringAfterLast(' ')) } <= 1 && isWhole(term, text) && fits(term, tagged) && tellsEnough(text.replaceFirst(term.text, "")) }?.let { from to it }
     }
+
+    /** "The _____ is in the building" fits with everything. */
+    private fun tellsEnough(rest: String) = WORD.findAll(rest).count { isContent(it.value) || it.value.drop(1).any(Char::isUpperCase) } >= 2
 
     /** "1764" in "the 1764 act" and "British" in "uniquely British" are no names here. */
     private fun fits(term: Term, tagged: Tagged?): Boolean {
@@ -347,13 +397,26 @@ object QuickSet {
 
     private val ADJECTIVE = Regex("""(?:an|ish|ese|French|Dutch|Greek|Swiss|ic)$""")
 
-    private fun missing(from: Said, term: Term, terms: List<Term>, random: Random): QuizQuestion? {
-        val before = from.text.substringBefore(term.text).trimEnd().substringAfterLast(' ').lowercase()
-        val wrong = when (term.kind) {
-            Kind.YEAR -> years(term.text.toInt(), terms, from.text, random)
-            else -> alike(term, terms, from.text, if (before == "a" || before == "an") before == "an" else null, random)
+    private fun vowelAfter(from: Said, term: Term): Boolean? = from.text.substringBefore(term.text).trimEnd().substringAfterLast(' ').lowercase().let { if (it == "a" || it == "an") it == "an" else null }
+
+    /** "True or false?" needs no other words of the page. What is false gets a word from another topic, and the answer shows the right sentence. */
+    private fun rightOrWrong(from: List<Said>, terms: List<Term>, tagged: Map<Said, Tagged>, bank: SubjectWords?, random: Random): List<QuizQuestion> = from.filter { it.text.length <= 170 }.shuffled(random).mapIndexedNotNull { i, one ->
+        val term = if (i % 2 == 0) gap(one, terms.filter { it.kind != Kind.NAME }, tagged[one])?.second else null
+        val other = when (term?.kind) {
+            null, Kind.NAME -> null
+            Kind.YEAR -> years(term.text.toInt(), emptyList(), one.text, random).firstOrNull()
+            Kind.WORD -> bank?.wrong(term.text, one.text, 1, random, vowelAfter(one, term))?.firstOrNull()
         }
-        return question("Which word is missing? ${from.text.replaceFirst(term.text, GAP)}".replace("Which word", if (term.kind == Kind.YEAR) "Which year" else if (' ' in term.text) "Which words" else "Which word").replace("words is", "words are"), term.text, wrong, from, random)
+        val says = if (other == null) one.text else one.text.replaceFirst(term!!.text, other)
+        QuizQuestion("", "", "True or false? $says", RIGHT_OR_WRONG, if (other == null) 0 else 1, one.text, one.page, one.text)
+    }
+
+    private fun missing(from: Said, term: Term, terms: List<Term>, wrong: (Term, String, Boolean?) -> List<String>, random: Random): QuizQuestion? {
+        val others = when (term.kind) {
+            Kind.YEAR -> years(term.text.toInt(), terms, from.text, random)
+            else -> wrong(term, from.text, vowelAfter(from, term))
+        }
+        return question("Which word is missing? ${from.text.replaceFirst(term.text, GAP)}".replace("Which word", if (term.kind == Kind.YEAR) "Which year" else if (' ' in term.text) "Which words" else "Which word").replace("words is", "words are"), term.text, others, from, random)
     }
 
     /** Other years of the pages first. Too few of them are filled up with years close by. */
@@ -381,42 +444,83 @@ object QuickSet {
     // Meanings
 
     private const val NAMED = """([\p{L}\p{N}][\p{L}\p{N}'’-]*(?: [\p{L}\p{N}][\p{L}\p{N}'’-]*){0,3})"""
-    private val IS_A = Regex("""^(?:The |An? )?$NAMED(?: \([^)]*\))? (?:is|are) ((?:an?|the|any|one|when|where|substances?|molecules?|compounds?|people|materials?) .+)[.!]$""")
-    private val MEANS = Regex("""^(?:The |An? )?$NAMED(?: \([^)]*\))? (?:means|refers? to|(?:is|are) defined as|occurs? when|happens? when) (.+)[.!]$""")
-    private val IS_CALLED = Regex("""^((?:An?|The|Any) .+?) (?:is|are) (?:called|known as|termed) (?:an? |the )?$NAMED[.!]$""")
+    private val IS_A = Regex("""^(?:The |An? )?$NAMED(?: \([^)]*\))? (?:is|are) ((?:an?|the|any|one|when|where|substances?|molecules?|compounds?|people|materials?) .+?)[.!]?$""")
+    private val MEANS = Regex("""^(?:The |An? )?$NAMED(?: \([^)]*\))? (?:means|refers? to|(?:is|are) defined as|occurs? when|happens? when) (.+?)[.!]?$""")
+    private val IS_CALLED = Regex("""^((?:An?|The|Any) .+?) (?:is|are) (?:called|known as|termed) (?:an? |the )?$NAMED[.!]?$""")
     private val COLON = Regex("""^$NAMED ?[:–] (.{20,}?)[.!]?$""")
     private val NO_NAME = words("reason result example examples purpose difference goal first second third most main number type types kind part use way answer problem key one two there here who what which that this it aim best only other rest following if when where while although because and but or not is are was were be been has have had can may will than also")
 
     /** Here a second statement begins, which is not part of the meaning. */
     private val MORE_FOLLOWS = Regex(""", (?:and|but|so) (?=.* (?:is|are|was|were|has|have|can|may|will|\p{L}{3,}ed) )|; | and (?:is|are|was|were|can|has|have) |, (?:whereas|while|although) """)
 
-    private fun meaning(from: Said): Meaning? {
+    /** "What is a router?" and "Router" name the same thing. */
+    private val ASKED_FOR = Regex("""^(?:what (?:is|are|do you mean by|is meant by)|define|definition of|meaning of) |\?$""", RegexOption.IGNORE_CASE)
+    private val POINTS_TO_HEADING = Regex("""^(?:It|They|This) (is|are|means|refers to) (?=\p{Ll})""")
+
+    private val LY_NOUNS = words("supply family assembly monopoly oligopoly anomaly reply")
+
+    private fun meaning(from: Said, tagged: Tagged?, brief: Boolean): Meaning? {
         val text = from.text
+        val title = if (from.first) from.heading.replace(ASKED_FOR, "").trim() else ""
+        val names = title.split(' ').size in 1..4 && title.isNotEmpty() && !title.endsWith('?')
         val colon = COLON.find(text)
-        if (colon == null && !isClear(text)) return null
-        val (name, full) = colon?.destructured?.let { (a, b) -> a to b }
-            ?: IS_CALLED.find(text)?.destructured?.let { (a, b) -> b to a }
-            ?: MEANS.find(text)?.destructured?.let { (a, b) -> a to b.removePrefix("that ") }
-            ?: IS_A.find(text)?.destructured?.let { (a, b) -> a to b }
-            ?: return null
+        val (name, full) = when {
+            colon != null -> colon.destructured.let { (a, b) -> a to b }
+            // "Router. It is a device that connects networks."
+            names && POINTS_TO_HEADING.containsMatchIn(text) -> title to text.replace(POINTS_TO_HEADING, "").trimEnd('.', '!')
+            // "Router. A device that connects networks"
+            names && tagged != null && NO_VERB_YET.containsMatchIn(text) && tagged.words.takeWhile { it.lower !in RELATES }.none { it.isVerb } -> title to text.trimEnd('.', '!')
+            !isClear(text) -> return null
+            else -> IS_CALLED.find(text)?.destructured?.let { (a, b) -> b to a }
+                ?: MEANS.find(text)?.destructured?.let { (a, b) -> a to b.removePrefix("that ") }
+                ?: IS_A.find(text)?.destructured?.let { (a, b) -> a to b }
+                ?: return null
+        }.let { (a, b) -> a.replace(ARTICLE, "") to b }
+        val written = ARTICLE.find(title)?.value ?: ARTICLE.find(text)?.value?.takeIf { text.startsWith(it + name) }
         val parts = name.lowercase().split(' ')
         val meant = full.split(MORE_FOLLOWS).first()
-        if (parts.any { it in NO_NAME || it in POINTS_BACK } || parts.last() in COMMON || parts.last() in BEFORE_NOUN || parts.last() in AFTER_NOUN || parts.any { it.endsWith("ly") } || name.length < 3 || name.last().isDigit()) return null
-        if (meant.length !in (if (colon == null) 30 else 15)..LONGEST_MEANING || ABOUT_THE_BOOK.containsMatchIn(meant) || !isBalanced(meant)) return null
-        if (Regex("""^(?:the|an?) (?:result|reason|same|most|best|first|only|part|example|key|main|good|great|very|important|major|common)\b""").containsMatchIn(meant)) return null
-        return Meaning(QuickWord(name.replaceFirstChar(Char::uppercase), meant.replaceFirstChar(Char::uppercase), from.page), from)
+        if (parts.any { it in NO_NAME || it in POINTS_BACK } || parts.last() in COMMON || parts.last() in BEFORE_NOUN || parts.last() in AFTER_NOUN || parts.any { it.endsWith("ly") && it !in LY_NOUNS } || Listed.isTitle(name) || name.length < 3 || name.last().isDigit()) return null
+        if (meant.length !in (if (colon == null && !brief) 30 else 15)..LONGEST_MEANING || ABOUT_THE_BOOK.containsMatchIn(meant) || !isBalanced(meant)) return null
+        if (Regex("""^(?:the|an?) (?:result|reason|same|similar|variation|another|most|best|first|only|part|example|key|main|good|great|very|important|major|common)\b""").containsMatchIn(meant)) return null
+        return Meaning(QuickWord(name.replaceFirstChar(Char::uppercase), meant.replaceFirstChar(Char::uppercase), from.page), from, written?.trim()?.lowercase() ?: article(name, meant))
     }
+
+    private val ARTICLE = Regex("""^(?:The|An?) """, RegexOption.IGNORE_CASE)
+    private val NO_VERB_YET = Regex("""^An? .*\b(?:that|which|who|used|made|where|of)\b""")
+    private val RELATES = words("that which who used made where whose called")
+
+    /** What can be counted needs "a": "What is a router?", but "What is osmosis?" */
+    private val COUNTED = Regex("""^(?:an?|the) (?:\p{L}+ ){0,2}(?:device|machine|tool|instrument|group|set|collection|person|place|program|system|organ|unit|number|line|shape|network|structure|building|company|business|area|piece|computer|animal|plant|word|document|graph|diagram|figure|triangle)\b""", RegexOption.IGNORE_CASE)
+    private val NOT_COUNTED = Regex("""(?:tion|sis|ism|ity|ing|ance|ence|ment|ness|phy|gy|ics|ware|age|ure|cy)$""")
+    private fun article(name: String, meant: String) = if (isPlural(name) || name.drop(1).any(Char::isUpperCase) || !COUNTED.containsMatchIn(meant) || NOT_COUNTED.containsMatchIn(name.lowercase())) "" else if (name.first().lowercaseChar() in "aeiou") "an" else "a"
+
+    private fun whatIs(one: Meaning): String {
+        val name = inside(one.word.word, one.said)
+        return "What ${if (isPlural(one.word.word)) "are" else "is"} ${if (one.article.isEmpty() || isPlural(one.word.word) && one.article != "the") "" else one.article + " "}$name?"
+    }
+
+    /** A question that the notes ask themselves, with the lines that answer it. */
+    private fun answered(said: List<Said>, meanings: List<Meaning>): List<QuickCard> {
+        val defined = meanings.map { it.said }.toSet()
+        return said.filter { it.heading.endsWith('?') && it.heading.length >= 12 }.groupBy { it.heading to it.page }.mapNotNull { (at, lines) ->
+            if (lines.any { it in defined }) return@mapNotNull null
+            val answer = lines.map { it.text }.runningReduce { all, next -> "$all $next" }.lastOrNull { it.length <= LONGEST_ANSWER } ?: return@mapNotNull null
+            QuickCard(at.first, answer, at.second)
+        }
+    }
+    private const val LONGEST_ANSWER = 260
 
     /** A name keeps its capital letter in the middle of a question. */
     private fun inside(word: String, from: Said): String =
         if (word.drop(1).any(Char::isUpperCase) || Regex("""[^.] ${Regex.escape(word)}\b""").containsMatchIn(from.text)) word else word.replaceFirstChar(Char::lowercase)
 
-    private fun which(one: Meaning, all: List<Meaning>, terms: List<Term>, random: Random): QuizQuestion? {
+    private fun which(one: Meaning, all: List<Meaning>, wrong: (Term, String, Boolean?) -> List<String>, random: Random): QuizQuestion? {
         val word = one.word.word
-        if (word.split(' ').any { it.length > 3 && key(it) in one.word.meaning.lowercase() }) return null
+        // "A group of connected computers" may stand for "computer network", but "a network of computers" gives it away.
+        if (word.split(' ').let { if (it.size > 1) it.takeLast(1) else it }.any { it.length > 3 && key(it) in one.word.meaning.lowercase() }) return null
         val plural = isPlural(word)
         val others = all.map { it.word.word }.filter { it != word && isPlural(it) == plural && !shareWord(it, word) }.shuffled(random)
-        val more = alike(Term(word.lowercase(), Kind.WORD, 2.0), terms, one.said.text, null, random).map { it.replaceFirstChar(Char::uppercase) }
+        val more = wrong(Term(word.lowercase(), Kind.WORD, 2.0), one.said.text, null).map { it.replaceFirstChar(Char::uppercase) }
         return question("Which term fits this meaning? ${one.word.meaning}.", word, (others + more).distinctBy(::key).take(CHOICES - 1), one.said, random)
     }
 
@@ -427,20 +531,23 @@ object QuickSet {
 
     // Notes
 
-    private fun notes(said: List<Said>, terms: List<Term>): List<QuickNote> {
+    private fun notes(said: List<Said>, terms: List<Term>, defined: Set<Said>): List<QuickNote> {
         val best = terms.take(40)
         return said.filter { it.text.length <= 190 && (isClear(it.text) || COLON.matches(it.text)) }.groupBy { it.heading to it.page }.mapNotNull { (at, all) ->
             val (heading, page) = at
-            val lines = all.sortedByDescending { one -> best.filter { stands(it.text, one.text) }.sumOf { it.weight } + if (meaning(one) != null) 4.0 else 0.0 }.take(LINES_PER_NOTE).toSet()
+            val lines = all.sortedByDescending { one -> best.filter { stands(it.text, one.text) }.sumOf { it.weight } + if (one in defined) 4.0 else 0.0 }.take(LINES_PER_NOTE).toSet()
             all.filter { it in lines }.map { it.text }.takeIf { it.isNotEmpty() }?.let { QuickNote(heading.ifEmpty { "Page $page" }, it, page) }
         }
     }
 
     // Helpers
 
+    private val RIGHT_OR_WRONG = Material.RIGHT_OR_WRONG
+    private val NO_END = words("a an the of in to and or for with by from on at is are as that which more")
     private val ONE_WITH_S = words("diabetes species series lens")
     private fun words(text: String) = text.split(' ').toSet()
-    private fun isPlural(word: String) = word !in ONE_WITH_S && word.endsWith('s') && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is") && !word.endsWith("ics")
+    private val MANY = words("mitochondria bacteria stomata fungi nuclei criteria phenomena vertebrae algae people children")
+    private fun isPlural(word: String) = word.substringAfterLast(' ').lowercase() in MANY || word !in ONE_WITH_S && word.endsWith('s') && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is") && !word.endsWith("ics")
 
     /** The same for "cell" and "Cells". */
     private fun key(word: String): String = word.lowercase().let { if (it.length > 4 && it.endsWith("ies")) it.dropLast(3) else if (it.length > 3 && isPlural(it)) it.dropLast(1) else it }

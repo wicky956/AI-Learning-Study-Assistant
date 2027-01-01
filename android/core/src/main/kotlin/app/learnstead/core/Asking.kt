@@ -6,13 +6,13 @@ package app.learnstead.core
  * It only moves the words of the sentence, so the answer is as true as the page. Every step gives up when it is not
  * sure how the sentence is built.
  */
-internal class Asking(sentences: List<Tagged>) {
+internal class Asking(sentences: List<Tagged>, /** Words that are no names. */ known: Set<String> = emptySet()) {
     enum class Answer { PERSON, THING, YEAR }
 
     /** [short] is the answer without the words that only describe it: "violence" for "horrific violence". */
     class Asked(val text: String, val answer: String, val kind: Answer, val short: String = answer)
 
-    private val written = sentences.flatMap { it.words }.map { it.text }.toSet()
+    private val written = sentences.flatMap { it.words }.map { it.text }.toSet() + known
     private val usedAsNoun = sentences.flatMap { it.words }.groupBy { it.lower }.filterValues { all -> all.count { it.isNoun } >= all.count { it.isVerb } }.keys
     private val capitals = sentences.flatMap { it.words }.filter { it.start > 0 && it.text[0].isUpperCase() }.map { it.text }.toSet()
     private val people = sentences.flatMap(::namesOfPeople).toSet()
@@ -73,6 +73,8 @@ internal class Asking(sentences: List<Tagged>) {
     private fun corrected(words: List<Word>) = words.mapIndexed { i, word ->
         when {
             i == 0 && word.tag != "PROPN" && word.lower in FIRST_NAMES && words.getOrNull(1)?.tag == "PROPN" -> Word(word.text, "PROPN", word.start, word.end)
+            // Newton is a person, and the newton is a unit.
+            i == 0 && word.lower in UNITS -> Word(word.text, "PROPN", word.start, word.end)
             i == 0 && word.tag == "INTJ" && word.lower.endsWith('s') && word.lower.length > 3 -> Word(word.text, "NOUN", word.start, word.end)
             i == 0 && word.tag == "PROPN" && (word.lower in written || word.lower.endsWith('s') && words.getOrNull(1)?.tag != "PROPN" && word.lower !in FIRST_NAMES) -> Word(word.text, "NOUN", word.start, word.end)
             // "Enslaved people", "the coated part": here the word only describes the next one.
@@ -119,7 +121,7 @@ internal class Asking(sentences: List<Tagged>) {
             if (rest.any { it.lower in THEY }) return null
         }
         if (!saysEnough(rest) || shares(answer, rest + clause.lead)) return null
-        if (clause.verb.lower in SAYING) return null
+        if (clause.verb.lower in SAYING || clause.verb.tag == "AUX" && rest[0].lower.endsWith("ing")) return null
         val verb = if (clause.plural) singular(clause.verb) ?: return null else clause.verb.text
         val adverbs = clause.adverbs.filter { it.lower !in LINKING }.joinToString("") { it.text + " " }
         return Asked("$who $adverbs$verb ${text(rest)}${after(clause.lead)}?", answer, if (who == "Who") Answer.PERSON else Answer.THING, short(clause.subject))
@@ -302,6 +304,7 @@ internal class Asking(sentences: List<Tagged>) {
         val VAGUE = words("this that these those such some many most all few several each every any no both another other others same its his her their our your my certain various different more much less one two first second last next latter former following example examples result results reason reasons number numbers amount type types kind kinds part parts way ways thing things aspect aspects idea fact")
         val EMPTY_NOUNS = words("way ways part parts kind kinds type types number time times place result order example form role people")
         val PLAIN_SUBJECTS = words("people humans companies scientists")
+        val UNITS = words("newton joule watt pascal volt ampere kelvin hertz ohm coulomb tesla")
         /** These need more than their object to mean something, or fit with many objects. */
         val LIGHT = words("allow allows allowed enable enables enabled cause causes caused help helps helped let lets force forces forced have has had take takes took make makes made play plays played give gives gave get gets got do does did include includes included become becomes became mean means meant show shows showed remain remains remained seem seems seemed appear appears appeared want wants wanted need needs needed involve involves involved represent represents represented know knows knew say says said see sees saw use uses used")
         val PLURALS = words("people children men women mice feet teeth bacteria mitochondria data phenomena criteria nuclei fungi algae stomata cattle police larvae vertebrae")

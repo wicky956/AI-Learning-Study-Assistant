@@ -107,7 +107,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         AddWay.CAMERA, AddWay.PHOTOS -> {
             PageStrip(photos, !busy)
             if (photos.pages.isNotEmpty() && form.pages.isEmpty() && !busy) {
-                MainButton("Read ${count(photos.pages.size, "page")}", shine = true) { model.readPhotos(photos.pages) }
+                MainButton("Read ${count(photos.pages.size, "page")}", shine = true) { model.readPhotos(photos.pages, topic?.title.orEmpty()) }
             }
             if (!photos.full) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
@@ -129,6 +129,8 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     }
 
     val pages = if (now == AddWay.NOTES) remember(notes) { PageReader.pagesFromNotes(notes) } else form.pages
+    // It stays while the student changes the text, also when hardly anything is left of it.
+    if (photographed && form.photographed.isNotEmpty()) PageCheck(form.photographed, !busy, model::changePage)
     val hasText = pages.any { it.text.length >= PageReader.MIN_PAGE_TEXT }
     if (hasText) {
         val parts = remember(pages) { Material.split(pages) }

@@ -22,6 +22,7 @@ data class QuizQuestion(
 ) {
     /** The same question with its choices in another order. */
     fun shuffled(random: Random): QuizQuestion {
+        if (choices == Material.RIGHT_OR_WRONG) return this
         val order = choices.indices.shuffled(random)
         return copy(choices = order.map { choices[it] }, correctIndex = order.indexOf(correctIndex))
     }

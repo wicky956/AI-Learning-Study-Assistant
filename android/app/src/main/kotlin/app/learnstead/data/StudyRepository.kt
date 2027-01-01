@@ -305,7 +305,7 @@ class StudyRepository(
     suspend fun createQuickSet(title: String, sourceName: String, chosen: List<SourcePage>, topicId: String? = null): String {
         val subject = openSubject() ?: error("No subject yet")
         val pages = QuickSet.repair(chosen)
-        val made = withContext(Dispatchers.Default) { QuickSet.make(pages, random) }
+        val made = withContext(Dispatchers.Default) { QuickSet.make(pages, random, subject.name) }
         if (made.cards.size + made.questions.size < FEWEST_QUICK) {
             throw StudyException("The phone found too few clear sentences in these pages. Try pages with more text, or make an AI lesson.")
         }

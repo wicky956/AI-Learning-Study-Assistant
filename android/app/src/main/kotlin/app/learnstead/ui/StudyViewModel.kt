@@ -236,6 +236,8 @@ data class NewSet(
     /** How much of the download or the recording is done, from 0 to 1. */
     val part: Float = 0f,
     val lecture: Uri? = null,
+    /** What was read in photos. The student can change it before it is used. */
+    val photographed: List<app.learnstead.data.PhotoPage> = emptyList(),
 )
 
 /** The text of a photographed contents page. The student checks it before it is used. */
@@ -529,8 +531,16 @@ class StudyViewModel(
         NewSet(name.replace(Regex("""\.(pdf|docx|pptx)$""", RegexOption.IGNORE_CASE), "").replace('_', ' '), name, pageReader.readFile(uri))
     }
 
-    fun readPhotos(uris: List<Uri>) = read {
-        NewSet("", if (uris.size == 1) "Photo" else "${uris.size} photographed pages", pageReader.readPhotos(uris))
+    fun readPhotos(uris: List<Uri>, topic: String = "") = read {
+        val read = pageReader.readPhotos(uris, "$topic ${subjectName()}")
+        NewSet("", if (uris.size == 1) "Photo" else "${uris.size} photographed pages", read.map { it.page }, photographed = read)
+    }
+
+    private fun subjectName() = (screen.value as? Screen.Ready)?.study?.subject?.name.orEmpty()
+
+    fun changePage(number: Int, text: String) = newSet.update { form ->
+        val changed = form.photographed.map { if (it.page.pageNumber == number) it.copy(page = it.page.copy(text = text)) else it }
+        form.copy(photographed = changed, pages = changed.map { it.page })
     }
 
     /** Writes a recording down, part by part. The words so far are on the screen. */
@@ -608,7 +618,7 @@ class StudyViewModel(
     fun readContents(uris: List<Uri>) = viewModelScope.launch {
         contents.value = Contents(reading = true)
         contents.value = try {
-            Contents(text = pageReader.readPhotos(uris).joinToString("\n") { it.text })
+            Contents(text = pageReader.readPhotos(uris, subjectName()).joinToString("\n") { it.page.text })
         } catch (e: StudyException) {
             Contents(error = e.message)
         }
