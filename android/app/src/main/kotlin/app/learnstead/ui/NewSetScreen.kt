@@ -149,27 +149,17 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         val chosen = parts[part.coerceAtMost(parts.lastIndex)].let { p -> pages.filter { it.pageNumber in p.firstPage..p.lastPage } }
         val source = if (now == AddWay.NOTES) "Typed notes" else form.sourceName
         val lecture = now == AddWay.LECTURE
-        var asked by rememberSaveable { mutableStateOf(false) }
-        if (asked) {
-            QuickNotice(
-                onUpgrade?.let { { asked = false; it(if (setsLeft == 0) UpgradeReason.SETS else UpgradeReason.MENU) } },
-                onStart = { asked = false; quick = true; model.createQuickSet(title, source, chosen, topic?.id) },
-                onDismiss = { asked = false },
-            )
+        val makeLesson = {
+            quick = false
+            model.createSet(title, source, chosen, lecture, topic?.id)
         }
-        val makeQuick = { asked = true }
-        // Lectures are one of the parts that Pro sells, so they only become AI lessons.
-        if (setsLeft > 0) {
-            MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark) {
-                quick = false
-                model.createSet(title, source, chosen, lecture, topic?.id)
-            }
-            Hint("The AI explains it. ${left(setsLeft)}. Only the text ${if (lecture) "of the lecture" else "of these pages"} is sent, and the ${if (lecture) "recording" else "file"} stays on your phone.")
-            if (!lecture) SecondButton("Quick practice", icon = R.drawable.ic_quiz, onClick = makeQuick)
-        } else if (!lecture) {
-            MainButton("Quick practice", shine = true, icon = R.drawable.ic_quiz, onClick = makeQuick)
+        if (!lecture) {
+            TwoWays(setsLeft, onUpgrade == null, true, { if (setsLeft > 0) makeLesson() else onUpgrade?.invoke(UpgradeReason.SETS) }) { quick = true; model.createQuickSet(title, source, chosen, topic?.id) }
+            Hint("For an AI lesson only the text of these pages is sent. Quick practice sends nothing.")
+        } else if (setsLeft > 0) {
+            MainButton("Make my lesson", shine = true, icon = R.drawable.ic_spark, onClick = makeLesson)
+            Hint("The AI explains it. ${left(setsLeft)}. Only the text of the lecture is sent, and the recording stays on your phone.")
         }
-        if (!lecture) Hint("Quick practice takes cards and a quiz straight from your pages. No limit, no internet, nothing is sent.")
     }
     if (setsLeft == 0) {
         Hint("${left(0)}. New ones start on the 1st.")
@@ -178,18 +168,3 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     form.error?.let { ErrorText(it) }
     if (!busy) TextButton({ way = null; model.resetNewSet() }) { Text("Use something else") }
 }
-
-/** Says before the start what practice without the AI can do and what it cannot. [onUpgrade] is null with Pro. */
-@Composable
-private fun QuickNotice(onUpgrade: (() -> Unit)?, onStart: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Made without AI") },
-    text = {
-        Text(
-            "Quick practice takes its questions straight from your pages, so some can be too easy or a little off.\n\n" +
-                "For more accurate questions and full explanations, " + if (onUpgrade == null) "make an AI lesson." else "get ${Use.SETS.pro} AI lessons a month with Pro.",
-        )
-    },
-    confirmButton = { TextButton(onStart) { Text("Start practice") } },
-    dismissButton = onUpgrade?.let { { TextButton(it) { Text("See Pro") } } },
-)

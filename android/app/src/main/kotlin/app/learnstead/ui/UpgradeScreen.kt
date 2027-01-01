@@ -3,7 +3,9 @@ package app.learnstead.ui
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
@@ -33,7 +35,6 @@ import app.learnstead.core.FREE_SUBJECTS
 import app.learnstead.core.PRO_LECTURE_MINUTES
 import app.learnstead.core.Use
 import app.learnstead.store.Offers
-import app.learnstead.store.PlanKind
 import app.learnstead.store.PlayStore
 import app.learnstead.store.Store
 
@@ -59,7 +60,11 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, testReset: @Composable ()
         }
     }
     if (pro == null) testReset()
-    Compared()
+    if (pro == null) when (reason) {
+        UpgradeReason.WHY -> Gain("answers from Pace a month", "${Use.REPLIES.free}", "${Use.REPLIES.pro}")
+        UpgradeReason.SETS -> Gain("AI lessons a month", "${Use.SETS.free}", "${Use.SETS.pro}")
+        else -> Unit
+    }
 
     if (pro == null) {
         when (val o = offers) {
@@ -68,19 +73,32 @@ fun UpgradeScreen(reason: UpgradeReason, store: Store, testReset: @Composable ()
                 Hint("The plans can't be loaded from Google Play right now.")
                 SecondButton("Try again", icon = R.drawable.ic_again) { store.refresh() }
             }
-            is Offers.Ready -> o.offers.forEach { offer ->
+            is Offers.Ready -> {
+                val buy = { offer: app.learnstead.store.Offer -> if (activity != null) store.buy(activity, offer) }
+                val lead = o.offers.firstOrNull { it.trialDays != null } ?: o.offers.first()
                 Panel {
-                    PanelTitle("${offer.plan.title}: ${offer.price}")
-                    Hint(listOfNotNull(offer.trialDays?.let { "${count(it, "day")} free first." }, offer.plan.terms).joinToString(" "))
-                    val buy = { if (activity != null) store.buy(activity, offer) }
-                    val label = if (offer.trialDays != null) "Start free trial" else "Get ${offer.plan.title.lowercase()}"
-                    // The exam pass is the lead offer.
-                    if (offer.plan == PlanKind.EXAM_PASS) MainButton(label, onClick = buy) else SecondButton(label, onClick = buy)
+                    PanelTitle(lead.trialDays?.let { "$it days free" } ?: lead.plan.title)
+                    Text(if (lead.trialDays != null) "Today you pay nothing. Then ${lead.price} a year, until you cancel." else "${lead.price}. ${lead.plan.terms}", style = MaterialTheme.typography.bodyMedium)
+                    if (lead.trialDays != null) Hint("Cancel in Google Play during the free days, and it costs nothing.")
+                    MainButton(if (lead.trialDays != null) "Start free trial" else "Get ${lead.plan.title.lowercase()}", shine = true, icon = R.drawable.ic_crown) { buy(lead) }
+                    TextButton(onBack, Modifier.align(Alignment.CenterHorizontally)) { Text("Not now, stay free") }
+                }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                    (o.offers - lead).forEach { offer ->
+                        Column(Modifier.weight(1f).card().padding(12.dp), Arrangement.spacedBy(6.dp)) {
+                            Text(offer.plan.title, style = MaterialTheme.typography.titleSmall)
+                            Text(offer.price, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(offer.plan.terms, Modifier.heightIn(min = 52.dp), style = MaterialTheme.typography.bodySmall)
+                            SecondButton("Choose") { buy(offer) }
+                        }
+                    }
                 }
             }
         }
+        Compared()
         TextButton({ store.restore() }) { Text("Restore my plan") }
     }
+    if (pro != null) Compared()
     message?.let { Hint(it) }
     TextButton({
         val address = "https://play.google.com/store/account/subscriptions?sku=${PlayStore.PRODUCT}&package=${context.packageName}"

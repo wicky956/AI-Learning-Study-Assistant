@@ -365,8 +365,11 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
         Modifier.fillMaxWidth().background(bright.copy(alpha = 0.16f), RoundedCornerShape(20.dp)).padding(14.dp),
         Arrangement.spacedBy(8.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (LocalLook.current.showsPace) Pace(if (!right) Mood.SORRY else if (session.inARow >= 3) Mood.PROUD else Mood.CHEER, 78.dp)
+        // 0: not asked, 1: on its way, 2: there.
+        var why by rememberSaveable(question.id) { mutableStateOf(0) }
+        if (why == 1) LaunchedEffect(Unit) { delay(1_300); why = 2; ProMock.replies-- }
+        if (why < 2) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (LocalLook.current.showsPace) Pace(if (why == 1) Mood.THINK else if (!right) Mood.SORRY else if (session.inARow >= 3) Mood.PROUD else Mood.CHEER, 78.dp)
             Column(Modifier.weight(1f)) {
                 Text(if (right) "Right!" else "Not quite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (!right) Text("It comes back in your next quiz.", style = MaterialTheme.typography.bodySmall)
@@ -380,13 +383,18 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
             }
         }
         // A long explanation scrolls, so the button stays where it is.
-        Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
+        if (why == 2) Say(ProMock.why(question), Modifier.heightIn(max = 250.dp)) else Column(Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState())) {
             Text(question.explanation, style = MaterialTheme.typography.bodyMedium)
             Row {
                 SourceButton(set, question.sourcePage, question.supportingQuote)
-                TextButton({ onAsk(question) }) { Text("Ask Pace") }
+                if (right) TextButton({ onAsk(question) }) { Text("Ask Pace") }
             }
         }
+        if (!right && why < 2) {
+            val left = ProMock.replies
+            SecondButton(if (why == 1) "Pace is thinking" else if (left > 0) "Explain why" else "Explain why with Pro", why == 0, icon = if (left > 0) R.drawable.ic_spark else R.drawable.ic_crown) { if (left > 0) why = 1 else ProMock.openPro(UpgradeReason.WHY) }
+        }
+        if (!right && ProMock.replies > 0) Text("${ProMock.replies} free explanations left this month", Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         val next = if (session.index + 1 == session.questions.size) "Finish" else "Next"
         if (step == null) {
             MainButton(next, onClick = onNext)

@@ -166,6 +166,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
         reason = why
         nav.navigate("upgrade") { launchSingleTop = true }
     }
+    ProMock.openPro = ::openUpgrade
     // It waits for the class, so it never interrupts studying.
     val page by nav.currentBackStackEntryAsState()
     val onStudy = page?.destination?.route == MainTab.CLASS.name

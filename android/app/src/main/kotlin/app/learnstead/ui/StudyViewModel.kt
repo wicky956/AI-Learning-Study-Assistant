@@ -180,6 +180,7 @@ fun levelWith(badges: Int) = (badges + 1).coerceAtMost(TOP_LEVEL)
 enum class UpgradeReason(val text: String) {
     MENU("Study with everything Learnstead has."),
     FIRST_QUIZ("You finished a quiz from your own material. Pro makes many more."),
+    WHY("Learn the reason behind every answer."),
     SETS("You have used this month's free AI lessons."),
     REPLIES("You have used this month's free tutor replies."),
     EXAM("You have used your free practice exam."),

@@ -134,6 +134,9 @@ fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: Strin
             if (good) Confetti()
         }
         Applause(if (good) Sound.FINISH else Sound.READY)
+        var later by rememberSaveable { mutableStateOf(false) }
+        val wrong = session.answered - session.correct
+        if (wrong > 0 && !later) LessonOffer(wrong, { ProMock.openPro(UpgradeReason.SETS) }) { later = true }
         Panel {
             Text("Your profile changed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val badge = session.outcome.newBadge
