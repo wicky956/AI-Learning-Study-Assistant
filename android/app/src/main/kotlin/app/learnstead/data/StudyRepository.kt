@@ -18,6 +18,7 @@ import app.learnstead.core.StudyRules
 import app.learnstead.core.SubjectRating
 import app.learnstead.core.Tier
 import app.learnstead.core.Topic
+import app.learnstead.core.TopicNames
 import app.learnstead.core.Use
 import java.time.Clock
 import java.time.Instant
@@ -294,11 +295,14 @@ class StudyRepository(
         checkLeft(Use.SETS, "You have made all your sets for this month. You can still study them.")
         if (lecture) checkLeft(Use.LECTURES, "You have used your free lecture recording. Pro includes them.")
         val subject = openSubject() ?: error("No subject yet")
-        val content = services.makeSet(title.ifBlank { sourceName }, pages, learner(subject))
+        val made = services.makeSet(title.ifBlank { sourceName }, pages, learner(subject))
+        val content = withContext(Dispatchers.Default) { made.copy(notes = named(made.notes, subject.name)) }
         if (content.cards.isEmpty() && content.questions.isEmpty()) {
             throw StudyException("There wasn't enough in these pages to make cards or questions. Try more pages.")
         }
-        val id = save(subject.id, content, title.ifBlank { content.title }.ifBlank { "Study set" }, sourceName, sample = false)
+        // The server sends back the name that it got, and for photos that is only "Photo".
+        val name = title.ifBlank { withContext(Dispatchers.Default) { TopicNames(subject.name).of(pages, content.notes.map { it.heading }) } }
+        val id = save(subject.id, content, name, sourceName, sample = false)
         putInPath(subject.id, topicId, id)
         countUse(Use.SETS)
         if (lecture) countUse(Use.LECTURES)
@@ -325,11 +329,38 @@ class StudyRepository(
             made.questions,
             made.words.map { DraftWord(it.word, it.meaning, it.page) },
         )
-        val id = save(subject.id, content, title.ifBlank { made.notes.firstOrNull()?.heading }?.ifBlank { null } ?: "Quick practice", sourceName, sample = false, quick = true)
+        val id = save(subject.id, content, title.ifBlank { made.title }, sourceName, sample = false, quick = true)
         putInPath(subject.id, topicId, id)
         startDay()
         awardBadges()
         return id
+    }
+
+    private fun named(notes: List<DraftNote>, subject: String): List<DraftNote> {
+        if (notes.all { TopicNames.isName(it.heading) }) return notes
+        val names = TopicNames(subject)
+        val taken = notes.map { it.heading }.toMutableSet()
+        return notes.map { note -> if (TopicNames.isName(note.heading)) note else note.copy(heading = names.ofLines(note.bullets, taken) ?: note.heading).also { taken += it.heading } }
+    }
+
+    /** Up to 0.28.0 sets from photos could be called "Page 1" or "Photo". They get a name from their pages, once. */
+    suspend fun nameOldSets() {
+        val old = dao.sets().filter { full -> !full.set.sample && (TopicNames.isOldDefault(full.set.title) || full.notes.any { TopicNames.isOldDefault(it.heading) }) }
+        if (!firstTime("topic-names") || old.isEmpty()) return
+        val subjects = dao.subjects().associate { it.id to it.name }
+        withContext(Dispatchers.Default) {
+            for (full in old) {
+                val names = TopicNames(subjects[full.set.subjectId].orEmpty())
+                val notes = full.notes.sortedBy { it.position }
+                val headings = notes.map { it.heading }.filterNot(TopicNames::isOldDefault)
+                val title = if (TopicNames.isOldDefault(full.set.title)) names.of(full.pages.sortedBy { it.number }.map { SourcePage(it.number, it.text) }, headings) else full.set.title
+                val taken = headings.toMutableSet()
+                db.withTransaction {
+                    if (title != full.set.title) dao.setTitle(full.set.id, title)
+                    for (note in notes) if (TopicNames.isOldDefault(note.heading)) dao.updateNote(note.copy(heading = names.ofLines(note.bullets, taken) ?: title).also { taken += it.heading })
+                }
+            }
+        }
     }
 
     /** Pages of the student's own book can take the place of the AI's lesson. */

@@ -287,6 +287,25 @@ class StudyRepositoryTest {
         Unit
     }
 
+    @Test
+    fun setsFromPhotosAreCalledWhatTheyAreAbout() = runBlocking {
+        repository.createProfile(profile(), subject())
+        val text = listOf(SourcePage(1, "The nucleus controls the cell and holds the genetic material. Osmosis is the movement of water through a membrane. The cell takes in water by osmosis. Osmosis makes the cell swell."))
+        val quick = repository.createQuickSet("", "Photo", text)
+        val ai = repository.createSet("", "Photo", text)
+        for (id in listOf(quick, ai)) data().sets.first { it.set.id == id }.let { full ->
+            assertTrue(full.set.title, "smosis" in full.set.title)
+            assertTrue(full.notes.none { it.heading.startsWith("Page ") })
+        }
+        // A set from an older version is named once. A name that the student gives later stays.
+        val old = repository.createQuickSet("Page 1", "Photo", text)
+        repository.nameOldSets()
+        assertTrue("smosis" in data().sets.first { it.set.id == old }.set.title)
+        val typed = repository.createQuickSet("Page 1", "Photo", text)
+        repository.nameOldSets()
+        assertEquals("Page 1", data().sets.first { it.set.id == typed }.set.title)
+    }
+
     private fun wrong(question: Question) = (question.correctIndex + 1) % 4
 
     @Test

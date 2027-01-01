@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
 import app.learnstead.core.CardLevel
+import app.learnstead.core.TopicNames
 import app.learnstead.core.Use
 import app.learnstead.data.FullSet
 import app.learnstead.data.PathTopic
@@ -144,7 +145,7 @@ fun onBoard(state: StudyState, path: PathState, links: ClassLinks): OnBoard {
     }
 }
 
-fun topicTitle(topic: PathTopic) = topic.short.ifEmpty { topic.title }
+fun topicTitle(topic: PathTopic) = TopicNames.button(topic.short, topic.title)
 fun topicName(state: StudyState, full: FullSet) = state.path.firstOrNull { it.setId == full.set.id }?.let(::topicTitle) ?: full.set.title
 
 /** The first page: a board with the next thing to do, all topics, and the ways to practise. */

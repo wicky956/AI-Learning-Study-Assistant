@@ -18,6 +18,7 @@ import app.learnstead.core.SourcePage
 import app.learnstead.core.StudyPath
 import app.learnstead.core.StudyPlan
 import app.learnstead.core.StudyRules
+import app.learnstead.core.TopicNames
 import app.learnstead.core.Use
 import app.learnstead.data.freeLessonUsed
 import app.learnstead.data.Card
@@ -316,6 +317,7 @@ class StudyViewModel(
         checkFocus()
         viewModelScope.launch {
             repository.startDay()
+            launch { repository.nameOldSets() }
             val state = screen.first { it != Screen.Loading } as? Screen.Ready ?: return@launch
             launch { accounts?.check(state.study.profile.age) }
             val daysLeft = state.study.daysLeft ?: return@launch
@@ -588,7 +590,9 @@ class StudyViewModel(
 
     fun readFile(uri: Uri) = read {
         val name = pageReader.fileName(uri)
-        NewSet(name.replace(Regex("""\.(pdf|docx|pptx)$""", RegexOption.IGNORE_CASE), "").replace('_', ' '), name, pageReader.readFile(uri))
+        val title = name.replace(Regex("""\.(pdf|docx|pptx)$""", RegexOption.IGNORE_CASE), "").replace('_', ' ')
+        // "scan 0012" tells nothing, so then the name comes from the pages.
+        NewSet(if (TopicNames.isEmpty(title)) "" else title, name, pageReader.readFile(uri))
     }
 
     fun readPhotos(uris: List<Uri>, topic: String = "") = read {

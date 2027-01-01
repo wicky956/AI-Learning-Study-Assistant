@@ -10,7 +10,7 @@ data class QuickWord(val word: String, val meaning: String, val page: Int)
 
 data class QuickNote(val heading: String, val lines: List<String>, val page: Int)
 
-data class QuickResult(val notes: List<QuickNote>, val words: List<QuickWord>, val cards: List<QuickCard>, val questions: List<QuizQuestion>)
+data class QuickResult(val notes: List<QuickNote>, val words: List<QuickWord>, val cards: List<QuickCard>, val questions: List<QuizQuestion>, /** What the pages are about. */ val title: String = "")
 
 /**
  * Turns the student's pages into practice on the phone, without the AI. It costs nothing, so it has no limit.
@@ -99,11 +99,15 @@ object QuickSet {
         val cards = meanings.map { QuickCard(whatIs(it), it.word.meaning, it.word.page) } + (if (brief) answered(said, meanings) else emptyList()) + Listed.cards(groups) + Listed.cardsFor(forms) + Listed.formulaCards(formulas) +
             real.map { it.last() }.map { QuickCard(it.question.question, it.answer, it.question.sourcePage) } +
             gaps.map { (from, term) -> QuickCard(from.text.replaceFirst(term.text, GAP), term.text, from.page) }
+        val names = TopicNames(subject)
+        val notes = notes(said, terms, defined)
+        val title = if (notes.isEmpty() && cards.isEmpty() && questions.isEmpty()) "" else names.of(pages, notes.map { it.heading })
         return QuickResult(
-            notes(said, terms, defined),
+            named(notes, names, title),
             meanings.map { it.word }.take(MOST_WORDS),
             spread(cards) { it.page },
             spread(questions.filter { Material.isUsable(it, pages) }) { it.sourcePage },
+            title,
         )
     }
 
@@ -536,7 +540,15 @@ object QuickSet {
         return said.filter { it.text.length <= 190 && (isClear(it.text) || COLON.matches(it.text)) }.groupBy { it.heading to it.page }.mapNotNull { (at, all) ->
             val (heading, page) = at
             val lines = all.sortedByDescending { one -> best.filter { stands(it.text, one.text) }.sumOf { it.weight } + if (one in defined) 4.0 else 0.0 }.take(LINES_PER_NOTE).toSet()
-            all.filter { it in lines }.map { it.text }.takeIf { it.isNotEmpty() }?.let { QuickNote(heading.ifEmpty { "Page $page" }, it, page) }
+            all.filter { it in lines }.map { it.text }.takeIf { it.isNotEmpty() }?.let { QuickNote(heading, it, page) }
+        }
+    }
+
+    /** Lines without a useful heading are called what they are about. */
+    private fun named(notes: List<QuickNote>, names: TopicNames, title: String): List<QuickNote> {
+        val taken = notes.map { it.heading }.toMutableSet()
+        return notes.map { note ->
+            if (TopicNames.isName(note.heading)) note else note.copy(heading = (if (title in taken) names.ofLines(note.lines, taken) else null) ?: title).also { taken += it.heading }
         }
     }
 

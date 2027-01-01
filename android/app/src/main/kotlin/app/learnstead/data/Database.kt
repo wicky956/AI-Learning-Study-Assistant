@@ -561,6 +561,9 @@ interface StudyDao {
     @Query("UPDATE study_sets SET covered = :covered WHERE id = :id")
     suspend fun setCovered(id: String, covered: Boolean)
 
+    @Query("UPDATE study_sets SET title = :title WHERE id = :id")
+    suspend fun setTitle(id: String, title: String)
+
     @Query("UPDATE study_sets SET folder = :folder WHERE id = :id")
     suspend fun setFolder(id: String, folder: String)
 

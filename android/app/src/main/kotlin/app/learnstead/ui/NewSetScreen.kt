@@ -143,6 +143,7 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
             Hint("Read ${count(pages.size - empty.size, "page")}." + if (empty.isEmpty()) "" else " No text was found on page ${empty.joinToString()}. Take it again in better light if you need it.")
         }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("Topic name") }, singleLine = true, shape = androidx.compose.material3.MaterialTheme.shapes.medium)
+        if (title.isBlank()) Hint("Leave it empty and the app names it after what your pages are about.")
         if (parts.size > 1) {
             PanelTitle("Choose one part")
             parts.forEachIndexed { i, p ->

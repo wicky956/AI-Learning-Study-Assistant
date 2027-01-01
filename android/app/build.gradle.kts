@@ -24,8 +24,8 @@ android {
         applicationId = "app.learnstead"
         minSdk = 29
         targetSdk = 37
-        versionCode = 40
-        versionName = "0.28.0"
+        versionCode = 41
+        versionName = "0.28.1"
         // The release takes the speech models from the own server. Without a setting they come from their makers.
         buildConfigField("String", "SPEECH_URL", "\"${setting("speechUrl").ifEmpty { "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models" }.trimEnd('/')}\"")
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${setting("googleClientId")}\"")
