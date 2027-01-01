@@ -87,10 +87,10 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
             }
             Panel {
                 PanelHead(if (form.downloading) "Getting ${Spoken.entries[language].label}" else "Writing down the words", if (form.downloading) "This happens only once. Later it works without internet." else "Keep the app open until this is done. Nothing is sent, your phone does it by itself.", Kind.TUTOR, R.drawable.art_lecture)
-                MakingScene()
                 Bar(form.part, Kind.TUTOR.bright, Modifier.semantics { contentDescription = "${(form.part * 100).toInt()} percent done" }, wait = 0)
                 if (form.heard.isNotBlank()) Text("…${form.heard.takeLast(160)}", style = MaterialTheme.typography.bodyLarge)
             }
+            MakingScene(Making.LECTURE)
             TextButton({ model.resetNewSet() }) { Text("Stop") }
         }
         form.pages.isNotEmpty() -> Panel {

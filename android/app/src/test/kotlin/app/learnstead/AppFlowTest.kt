@@ -84,8 +84,10 @@ class AppFlowTest {
         var offline = false
         var listsUsed = false
         val real = PretendAi(delayMillis = 0)
+        var topicsGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun gradeTest(subject: String, learner: app.learnstead.core.Learner, test: app.learnstead.data.WrittenTest, pages: List<app.learnstead.core.SourcePage>): app.learnstead.data.Grading { gate?.await(); return real.gradeTest(subject, learner, test, pages) }
         override suspend fun makeTopics(course: app.learnstead.data.Course, syllabus: String, check: Boolean) =
-            if (listsUsed) throw app.learnstead.data.StudyException("You have used your free topic lists. Pro includes 10 a month.", status = 429)
+            if (topicsGate != null) { topicsGate!!.await(); real.makeTopics(course, syllabus, check) } else if (listsUsed) throw app.learnstead.data.StudyException("You have used your free topic lists. Pro includes 10 a month.", status = 429)
             else if (offline) throw app.learnstead.data.StudyException("No internet connection.") else real.makeTopics(course, syllabus, check)
     }
     private val transcriber = FakeTranscriber(NOTES)
@@ -533,7 +535,10 @@ class AppFlowTest {
         ui.onNode(hasSetTextAction()).performTextInput("Oxygen takes electrons")
         tap("Hand in")
         waitFor("3 questions without an answer")
+        ai.gate = kotlinx.coroutines.CompletableDeferred()
         ui.onAllNodesWithText("Hand in").let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
+        staysHere("Reading your answers")
+        ai.gate!!.complete(Unit)
         waitFor("What went well")
         shot("41-graded")
         ui.onAllNodesWithText("Show a full answer")[0].performScrollTo().performClick()
@@ -961,15 +966,37 @@ class AppFlowTest {
         shot("54-class")
     }
 
+    /** While something is being made there is no arrow, and the back button of the phone does nothing. */
+    private fun staysHere(title: String) {
+        waitFor(title)
+        assertTrue(ui.onAllNodes(hasContentDescription("Back")).fetchSemanticsNodes().isEmpty())
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.mainClock.advanceTimeBy(1_000)
+        ui.waitForIdle()
+        waitFor(title)
+        assertTrue(!ui.activity.isFinishing)
+    }
+
     @Test
-    fun leavingWhileTheSecondTopicIsWrittenKeepsTheClass() {
+    fun thereIsNoWayBackWhileALessonIsWritten() {
         writeTheSecondTopic()
+        staysHere("Writing your lesson")
+        shot("55-writing")
+        ai.gate!!.completeExceptionally(app.learnstead.data.StudyException("No internet connection."))
+        waitFor("That didn't work.")
+        // Now the student can leave, and the class is still there.
         pressBackTwiceQuickly()
-        waitFor("Writing your lesson")
-        waitFor("Look")
-        ai.gate!!.complete(Unit)
-        tap("Open it")
-        waitFor("Ask about this")
+        waitFor("Practise")
+    }
+
+    @Test
+    fun thereIsNoWayOutWhileTheClassIsPlanned() {
+        ai.topicsGate = kotlinx.coroutines.CompletableDeferred()
+        onboard()
+        staysHere("Planning your class")
+        shot("56-planning")
+        ai.topicsGate!!.complete(Unit)
+        waitFor("Your board is empty.")
     }
 
     @Test

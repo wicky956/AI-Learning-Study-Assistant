@@ -149,14 +149,13 @@ fun PathScreen(
     onTest: () -> Unit,
     onUpgrade: () -> Unit,
     onBack: () -> Unit,
-) = SubPage("Topics", onBack) {
+) = SubPage("Topics", onBack, busy = session.state.collectAsStateWithLifecycle().value.work == PathWork.TOPICS) {
     val now by session.state.collectAsStateWithLifecycle()
     var form by rememberSaveable { mutableStateOf(if (match && state.path.isNotEmpty()) PathForm.MATCH else null) }
     when {
         now.work == PathWork.TOPICS -> {
             PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
-            MakingScene()
-            Waiting("The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
+            MakingScene(Making.TOPICS, "The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
         }
         state.path.isEmpty() || form != null -> PathForm(
             state, now.error, form == PathForm.MATCH, contents, onPhotos, onContentsUsed, onLearner, onUpgrade,
@@ -389,7 +388,7 @@ fun AiNote() = Hint("Lessons are written by AI and checked by AI a second time. 
 
 /** The AI writes a lesson. It opens by itself when the student is still here. */
 @Composable
-fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBack: () -> Unit) = SubPage("Your next lesson", onBack) {
+fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBack: () -> Unit) = SubPage("Your next lesson", onBack, busy = session.state.collectAsStateWithLifecycle().value.let { it.work != null || it.ready != null }) {
     val now by session.state.collectAsStateWithLifecycle()
     val sounds = LocalSounds.current
     // The phone can close the app in the background. Then nothing is being written anymore.
@@ -409,19 +408,18 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
         return@SubPage
     }
     PanelHead(if (now.work == PathWork.EXTRA) "Writing an extra lesson" else "Writing your lesson", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
-    MakingScene()
-    Waiting("First the AI writes the lesson.", "Then it checks every fact a second time.", "At the end it makes your cards and questions from the lesson.")
+    MakingScene(Making.LESSON, "First the AI writes the lesson.", "Then it checks every fact a second time.", "At the end it makes your cards and questions from the lesson.")
 }
 
 /** The test before the first lesson. It shows no right answers, because it only finds out what to teach first. */
 @Composable
-fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit) = SubPage("Where do we begin?", onBack) {
+fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit) = SubPage("Where do we begin?", onBack, busy = session.state.collectAsStateWithLifecycle().value.work == PathWork.TEST) {
     val now by session.state.collectAsStateWithLifecycle()
     val question = now.test.getOrNull(now.answers.size)
     when {
         now.work == PathWork.TEST -> {
             PanelHead("Making the questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.art_target)
-            MakingScene()
+            MakingScene(Making.QUESTIONS, "There are no points here.", "It only shows me where we should begin.")
         }
         now.error != null -> {
             ErrorText(now.error.orEmpty())

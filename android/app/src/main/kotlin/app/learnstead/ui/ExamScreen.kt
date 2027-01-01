@@ -127,15 +127,12 @@ fun ExamScreen(state: StudyState, session: ExamSession, onRecord: () -> Unit, on
     "Practice exam", onBack,
     actions = { if (running != null) Clock(current.secondsLeft) },
     bottom = running?.let { { ExamButtons(index, it.questions.size, { index = it }) { submit = true } } },
+    busy = current.creating,
 ) {
     when {
         current.creating -> {
-            Panel {
-                PanelHead("Making your practice exam", null, Kind.EXAM)
-                MakingScene()
-                Hint("It covers all your ${state.subject.name} material. This can take a minute.")
-            }
-            Waiting("Each question comes from your own pages.", "There are no hints until the end, just like in the real exam.", "You can pause and come back whenever you want.")
+            PanelHead("Making your practice exam", "It covers all your ${state.subject.name} material. This can take a minute.", Kind.EXAM)
+            MakingScene(Making.QUESTIONS, "Each question comes from your own pages.", "There are no hints until the end, just like in the real exam.", "You can pause and come back whenever you want.")
         }
         exam == null && current.examId == null -> {
             Panel {

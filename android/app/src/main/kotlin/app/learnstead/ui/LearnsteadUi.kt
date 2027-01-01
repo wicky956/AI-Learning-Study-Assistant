@@ -103,6 +103,7 @@ private fun Content(screen: Screen, model: StudyViewModel, parts: AppParts) {
                 CompositionLocalProvider(
                     LocalSounds provides sounds,
                     LocalWins provides wins,
+                    LocalSubject provides screen.study.subject.name,
                     LocalHapticFeedback provides if (p.vibrationOn) touch else NoVibration,
                 ) { Study(screen.study, model, parts) }
             }

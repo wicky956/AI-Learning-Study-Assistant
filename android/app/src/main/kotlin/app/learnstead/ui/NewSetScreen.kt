@@ -43,8 +43,11 @@ fun left(sets: Int) = if (sets == 0) "No AI lessons left this month" else "${cou
 
 /** [first] was picked in the add menu, so its camera or file picker opens at once. */
 @Composable
-fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that these pages teach. */ topic: PathTopic?, setsLeft: Int, lecturesLeft: Int, newHere: Boolean, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit) = SubPage("Add my pages", onBack) {
+fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that these pages teach. */ topic: PathTopic?, setsLeft: Int, lecturesLeft: Int, newHere: Boolean, model: StudyViewModel, onUpgrade: ((UpgradeReason) -> Unit)?, onBack: () -> Unit) {
     var way by rememberSaveable { mutableStateOf(first) }
+    // Writing down a lecture can take long, so it has a button to stop it and the way back stays.
+    val reading = form.reading && way != AddWay.LECTURE
+    SubPage("Add my pages", onBack, busy = form.creating || reading) {
     var notes by rememberSaveable { mutableStateOf("") }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::readFile) }
     val photos = rememberPagePhotos(MAX_PAGES_PER_SET) { model.resetNewSet() }
@@ -67,8 +70,13 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
     if (form.creating) {
         PanelHead(if (quick) "Making your practice" else "Making your lesson", if (quick) "Your phone does this alone." else "This can take a minute.", Kind.CARDS)
-        MakingScene()
-        Waiting("Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the lesson is made, it works without the internet.")
+        MakingScene(if (quick) Making.QUESTIONS else Making.LESSON, "Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the lesson is made, it works without the internet.")
+        return@SubPage
+    }
+
+    if (reading) {
+        PanelHead("Reading your pages", "Your phone does this alone.", Kind.TUTOR, R.drawable.art_camera)
+        MakingScene(Making.READING, "I look for the lines that matter.", "You can check the words before they are used.")
         return@SubPage
     }
 
@@ -123,11 +131,6 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
             enabled = !busy, label = { Text("Paste or type your notes") }, shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         )
     }
-    if (busy && now != AddWay.LECTURE) {
-        MakingScene()
-        Hint("Reading the pages on your phone")
-    }
-
     val pages = if (now == AddWay.NOTES) remember(notes) { PageReader.pagesFromNotes(notes) } else form.pages
     // It stays while the student changes the text, also when hardly anything is left of it.
     if (photographed && form.photographed.isNotEmpty()) PageCheck(form.photographed, !busy, model::changePage)
@@ -166,4 +169,5 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     }
     form.error?.let { ErrorText(it) }
     if (!busy) TextButton({ way = null; model.resetNewSet() }) { Text("Use something else") }
+    }
 }

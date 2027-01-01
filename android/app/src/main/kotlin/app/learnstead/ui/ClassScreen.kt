@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -150,7 +151,14 @@ fun topicName(state: StudyState, full: FullSet) = state.path.firstOrNull { it.se
 @Composable
 fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Focus, millisLeft: () -> Long, recording: Boolean) =
     TabPage(state.subject.name, state.stageText, links.subjects, { TopPill("Level ${state.level}", "Rating and badges", links.badges) }) {
-        ClassBoard(onBoard(state, path, links), busy = path.work != null)
+        val planning = path.work == PathWork.TOPICS
+        // Otherwise the back button closes the app in the middle of it.
+        BackHandler(planning) { }
+        if (planning) {
+            val topics = onBoard(state, path, links)
+            PanelHead(topics.title, topics.line, Kind.TUTOR, R.drawable.art_spark)
+            MakingScene(Making.TOPICS, "The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
+        } else ClassBoard(onBoard(state, path, links), busy = path.work != null)
         if (recording || focus.phase != Phase.READY) Running(focus, millisLeft, recording, links)
         TopicTiles(state, path, links)
         val today = todayText(state)

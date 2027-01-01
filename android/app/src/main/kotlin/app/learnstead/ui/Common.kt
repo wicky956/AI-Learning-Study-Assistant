@@ -1,5 +1,6 @@
 package app.learnstead.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,14 +71,17 @@ fun SubPage(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Something is being made. There is no way back until it is done or has failed. */
+    busy: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) = StarPage {
+    BackHandler(busy) { }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+                    if (!busy) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
                 },
                 actions = actions,
             )
