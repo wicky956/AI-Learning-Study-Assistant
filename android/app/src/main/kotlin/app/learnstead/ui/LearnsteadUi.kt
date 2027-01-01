@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.learnstead.R
 import app.learnstead.core.StudyRules
 import app.learnstead.core.TeachStyle
 import app.learnstead.data.FullSet
@@ -223,7 +224,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
     fun openRecord(subjectId: String) = nav.navigate("record/$subjectId")
 
     val goHome = { nav.popBackStack(MainTab.CLASS.name, inclusive = false); Unit }
-    val back = { nav.popBackStack(); Unit }
+    // Two quick taps on the arrow must not take the class itself away, because then nothing is left to show.
+    val back = { if (nav.previousBackStackEntry != null) nav.popBackStack(); Unit }
 
     fun openPlan() = nav.navigate("plan") { launchSingleTop = true }
 
@@ -322,7 +324,8 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                 "topic/{id}?tab={tab}&page={page}&new={new}",
                 listOf(navArgument("page") { type = NavType.IntType; defaultValue = 1 }, navArgument("new") { type = NavType.BoolType; defaultValue = false }),
             ) { entry ->
-                val full = state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") } ?: return@composable
+                val full = state.sets.firstOrNull { it.set.id == entry.arguments?.getString("id") }
+                if (full == null) { Gone(goHome); return@composable }
                 val topic = state.path.firstOrNull { it.setId == full.set.id }
                 val leave = { model.leaveQuiz(full); Unit }
                 BackHandler { leave(); back() }
@@ -453,7 +456,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                     state.sets,
                     onFlip = { model.flip() },
                     onRate = model::rate,
-                    onQuiz = state.quizSet?.let { set -> { nav.popBackStack(); openTopic(set, TopicTab.QUIZ) } },
+                    onQuiz = state.quizSet?.let { set -> { back(); openTopic(set, TopicTab.QUIZ) } },
                     onBack = goHome,
                 )
             }
@@ -467,7 +470,7 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                     },
                     onHome = goHome,
                     onProfile = { goHome(); openTab(MainTab.ME) },
-                    onMistakes = { nav.popBackStack(); openMistakes(state.mistakes.firstOrNull { it.setId == quiz?.setId }) },
+                    onMistakes = { back(); openMistakes(state.mistakes.firstOrNull { it.setId == quiz?.setId }) },
                     onBack = back,
                 )
             }
@@ -476,3 +479,14 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.toTab() = MainTab.entries.any { it.name == targetState.destination.route }
+
+/** In place of a topic that is not there. A new one is saved within a moment, so the words wait a little. */
+@Composable
+private fun Gone(onHome: () -> Unit) {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1_500); late = true }
+    if (late) FixedPage("One moment", onHome) {
+        PaceSays("I can't find this topic. Open it again from your class.", Mood.SORRY)
+        MainButton("Back to my class", onClick = onHome, icon = R.drawable.ic_home)
+    }
+}

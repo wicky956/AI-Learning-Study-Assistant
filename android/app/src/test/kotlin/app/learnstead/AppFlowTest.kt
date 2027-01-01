@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -78,6 +79,8 @@ class AppFlowTest {
 
     private val light = app.learnstead.ui.LightChoice()
     private val ai = object : app.learnstead.data.StudyServices by PretendAi(delayMillis = 0) {
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun makeLesson(course: app.learnstead.data.Course, request: app.learnstead.data.LessonRequest): app.learnstead.data.StudySetContent { gate?.await(); return real.makeLesson(course, request) }
         var offline = false
         var listsUsed = false
         val real = PretendAi(delayMillis = 0)
@@ -914,6 +917,59 @@ class AppFlowTest {
         waitFor("Immune system")
         tap("Done")
         assertEquals(13, model.study.path.size)
+    }
+
+    /** The first topic is finished, and the AI writes the second one until the gate opens. */
+    private fun writeTheSecondTopic() {
+        onboard("Class 9", "13 to 15")
+        store.pro.value = app.learnstead.store.ProPlan("monthly")
+        tap("Start")
+        waitFor("Ask about this")
+        tap("Cards")
+        repeat(model.cards.value!!.total) { tap("Turn the card"); tap("Easy") }
+        waitFor("All cards done")
+        tap("Now the quiz")
+        answerQuiz(setOf(0))
+        waitFor("Your profile changed")
+        tap("Back to my class")
+        ai.gate = kotlinx.coroutines.CompletableDeferred()
+        tap("Start")
+        waitFor("Writing your lesson")
+    }
+
+    /** The arrow again before the page has left. */
+    private fun pressBackTwiceQuickly() {
+        ui.mainClock.autoAdvance = false
+        repeat(2) {
+            ui.onAllNodes(hasContentDescription("Back")).let { all -> all.fetchSemanticsNodes().size.let { if (it > 0) all[it - 1].performSemanticsAction(SemanticsActions.OnClick) } }
+            repeat(3) { ui.mainClock.advanceTimeByFrame(); shadowOf(android.os.Looper.getMainLooper()).idle() }
+        }
+        ui.mainClock.autoAdvance = true
+        ui.waitForIdle()
+    }
+
+    @Test
+    fun theSecondTopicOpensAfterItWasWritten() {
+        writeTheSecondTopic()
+        ai.gate!!.complete(Unit)
+        waitFor("Ask about this")
+        listOf("Words", "Cards", "Quiz", "Notes", "Learn").forEach(::tap)
+        waitFor("Ask about this")
+        pressBackTwiceQuickly()
+        // The class is still there and not an empty page.
+        waitFor("Practise")
+        shot("54-class")
+    }
+
+    @Test
+    fun leavingWhileTheSecondTopicIsWrittenKeepsTheClass() {
+        writeTheSecondTopic()
+        pressBackTwiceQuickly()
+        waitFor("Writing your lesson")
+        waitFor("Look")
+        ai.gate!!.complete(Unit)
+        tap("Open it")
+        waitFor("Ask about this")
     }
 
     @Test

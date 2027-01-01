@@ -392,6 +392,8 @@ fun AiNote() = Hint("Lessons are written by AI and checked by AI a second time. 
 fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBack: () -> Unit) = SubPage("Your next lesson", onBack) {
     val now by session.state.collectAsStateWithLifecycle()
     val sounds = LocalSounds.current
+    // The phone can close the app in the background. Then nothing is being written anymore.
+    LaunchedEffect(Unit) { if (session.state.value.let { it.work == null && it.ready == null && it.error == null }) onBack() }
     LaunchedEffect(now.ready) {
         now.ready?.let {
             session.opened()
