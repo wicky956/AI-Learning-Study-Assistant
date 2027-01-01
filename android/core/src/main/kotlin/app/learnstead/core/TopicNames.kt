@@ -88,14 +88,15 @@ class TopicNames(private val subject: String = "") {
             while (end < words.size && (words[end].isNoun || words[end].tag == "ADJ") && words[end].text.first().isLetter() && (end == i || words[end].start == words[end - 1].end + 1)) end++
             val next = end
             // In "the operating system controls the computer" the verb looks like one more noun.
-            if (end - i > 1 && words[end - 1].lower.let { it in VERBS || it.endsWith('s') && words.getOrNull(end)?.tag == "DET" }) end--
+            if (end - i > 1 && words[end - 1].lower.endsWith('s') && words.getOrNull(end)?.tag == "DET") end--
+            (i + 1..<end).firstOrNull { k -> words[k].lower in VERBS || "${words[k].lower}s" in VERBS && words[k - 1].lower.let { it.endsWith('s') || it.endsWith("ia") || it in PLURAL } }?.let { end = it }
             if (end - i > 3) end = i + 2
             var from = i
             while (end > from && !words[end - 1].isNoun) end--
             while (end > from && words[from].let { it.lower in EMPTY || it.lower in VAGUE && it.text.first().isLowerCase() }) from++
             if (end > from) {
                 val name = line.substring(words[from].start, words[end - 1].end)
-                if (words[end - 1].lower !in EMPTY && words[end - 1].lower !in VAGUE && name.length >= 3) found += name to words[from].start
+                if (words[end - 1].lower !in EMPTY && words[end - 1].lower !in VAGUE && name.length >= 3) found += (if (from == 0 && words[0].tag != "PROPN" && name.drop(1).none(Char::isUpperCase)) name.replaceFirstChar(Char::lowercase) else name) to words[from].start
             }
             i = maxOf(next, i + 1)
         }
@@ -147,7 +148,10 @@ class TopicNames(private val subject: String = "") {
                 "object objects process step steps part parts two three four five first second third last different important main common good bad big small large high low great best better certain various whole own result results reason reasons case cases point points fact facts idea ideas advantage advantages disadvantage disadvantages " +
                 "feature features cause causes effect effects difference differences purpose role process processes form forms order help end start side term terms word words meaning definition formula figure table diagram it this that",
         )
-        private val VERBS = words("starts begins ends stops carries makes takes gives runs controls moves forms works stores holds uses turns falls rises flows sends connects pumps helps needs means contains protects allows causes changes")
+        private val PLURAL = words("people children men women stomata fungi nuclei")
+
+        /** They look like nouns, but after a noun they tell what it does. */
+        private val VERBS = words("starts begins ends stops carries makes takes gives runs controls moves forms works stores holds uses turns falls rises flows sends connects pumps releases produces absorbs converts contains eats lives grows breaks joins keeps leaves enters decides supplies helps needs means contains protects allows causes changes")
         /** "Demand falls when the price rises" tells something, so it is no name. */
         private val TELLS = Regex("""^an? (?:\S+ ){2,}\S+$|\b(?:when|because|if|while|that|which)\b""", RegexOption.IGNORE_CASE)
         private val NO_END = words("a an the of on in to and or for by with from at as is are")

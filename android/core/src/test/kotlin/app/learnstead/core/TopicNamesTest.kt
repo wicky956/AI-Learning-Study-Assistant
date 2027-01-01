@@ -26,6 +26,12 @@ class TopicNamesTest {
     }
 
     @Test
+    fun aVerbIsNoPartOfTheName() {
+        assertEquals("Cell", made("The cell is the smallest unit of life. The nucleus controls the cell and holds the DNA. Mitochondria release energy from glucose. The cell membrane decides what enters and leaves the cell. Plant cells have a wall made of cellulose.").title.substringBefore(" "))
+        assertFalse("release" in made("Mitochondria release energy from glucose. Chloroplasts absorb light in the leaf. Mitochondria release carbon dioxide too.").title)
+    }
+
+    @Test
     fun aHeadingOfThePageIsTheName() {
         assertEquals("Computer network", made("What is computer network?\nA computer network is a group of two or more\ncomputers connected to share data\nTypes of network\n1. LAN (Local Area Network)\n2. MAN (Metropolitan Area Network)").title)
         assertEquals("Marketing mix", made("3. MARKETING MIX\nProduct: what the business sells to its customers\nPrice: how much customers pay for the product").title)
