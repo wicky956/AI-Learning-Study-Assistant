@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -246,6 +248,48 @@ fun LevelBar(levels: Map<CardLevel, Int>, modifier: Modifier = Modifier) {
                     if (percent >= 14) Text("$percent%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (level == CardLevel.LEARNING) Ink else Color.White, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+private fun Map<CardLevel, Int>.known() = getValue(CardLevel.FAMILIAR) + getValue(CardLevel.MASTERED)
+
+fun knownText(levels: Map<CardLevel, Int>): String {
+    val all = levels.values.sum()
+    return when {
+        all == 0 || levels[CardLevel.NEW] == all -> count(all, "card") + if (all > 0) ", not started" else ""
+        levels.known() == all -> if (all == 1) "1 card known well" else "All $all cards known well"
+        else -> "${levels.known()} of ${count(all, "card")} known well"
+    }
+}
+
+/** In a list a new card stays gray, because not having started is not a mistake. */
+private val CardLevel.quiet @Composable get() = when { this != CardLevel.NEW -> bright; isDark() -> Color(0xFF5C6B66); else -> Color(0xFFBCC8C3) }
+
+@Composable
+fun KnownPercent(levels: Map<CardLevel, Int>) {
+    val known = levels.known()
+    val green = CardLevel.MASTERED.bright
+    Text(
+        "${known * 100 / levels.values.sum()}%", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+        color = if (known == 0) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark()) green else green.darker(0.35f),
+    )
+}
+
+/** The same as [LevelBar], small enough for a list. The words next to it say the same. */
+@Composable
+fun ThinLevelBar(levels: Map<CardLevel, Int>, modifier: Modifier = Modifier) =
+    Row(modifier.fillMaxWidth().height(8.dp).clip(CircleShape)) {
+        levels.entries.reversed().forEach { (level, n) -> if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(level.quiet)) }
+    }
+
+/** How many cards are on each level. Levels without a card are left out. */
+@Composable
+fun LevelCounts(levels: Map<CardLevel, Int>, modifier: Modifier = Modifier) = FlowRow(modifier, Arrangement.spacedBy(10.dp)) {
+    levels.entries.reversed().forEach { (level, n) ->
+        if (n > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).background(level.quiet, CircleShape))
+            Text("$n ${level.label.lowercase()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

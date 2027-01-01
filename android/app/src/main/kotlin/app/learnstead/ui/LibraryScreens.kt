@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
-import app.learnstead.core.CardLevel
 import app.learnstead.core.KeyTerms
 import app.learnstead.core.StudyRules
 import app.learnstead.data.FullSet
@@ -82,11 +81,9 @@ fun NotesScreen(state: StudyState, onAdd: (AddWay) -> Unit, onOpen: (FullSet) ->
     if (shown.isEmpty()) Hint("No set has \"${search.trim()}\" in it.")
     else WayList(
         shown.map { full ->
-            val known = levelsOf(full.cards).let { it.getValue(CardLevel.FAMILIAR) + it.getValue(CardLevel.MASTERED) }
-            val parts = listOfNotNull(
-                full.set.folder.ifEmpty { null }?.let { "In $it" }, count(full.cards.size, "card"), if (known > 0) "$known known well" else null, if (full.set.covered) "done" else null,
-            )
-            Way(if (full.set.covered) R.drawable.art_done else subjectArt(full.set.title), full.set.title, parts.joinToString()) { onOpen(full) }
+            val levels = levelsOf(full.cards)
+            val parts = listOfNotNull(full.set.folder.ifEmpty { null }?.let { "In $it" }, knownText(levels), if (full.set.covered) "done" else null)
+            Way(if (full.set.covered) R.drawable.art_done else subjectArt(full.set.title), full.set.title, parts.joinToString(), levels = levels.takeIf { full.cards.isNotEmpty() }) { onOpen(full) }
         },
     )
 }

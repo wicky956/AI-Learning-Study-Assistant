@@ -58,7 +58,7 @@ fun MeScreen(state: StudyState, links: MeLinks) = TabPage("Me", null, trailing =
     val style = state.profile.teachStyle
     WayList(
         listOfNotNull(
-            Way(R.drawable.art_target, "My mistakes", if (missed == 0) "Nothing to fix" else "$missed to practise", missed > 0, links.mistakes),
+            Way(R.drawable.art_target, "My mistakes", if (missed == 0) "Nothing to fix" else "$missed to practise", missed > 0, onClick = links.mistakes),
             Way(R.drawable.art_medal, "Badges", "${state.record.badges.size} of ${app.learnstead.core.Tier.entries.size} in ${state.subject.name}", onClick = links.badges),
             Way(R.drawable.art_person, "How Pace teaches me", "${state.stageText}. ${style.label} style", onClick = links.teaching),
             Way(R.drawable.art_calendar, "I have an exam", state.subject.examDate?.let { "${it.pretty()}. See my daily plan" } ?: "Add the date, get a daily plan", onClick = links.exam),

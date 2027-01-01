@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.learnstead.R
+import app.learnstead.core.CardLevel
 import app.learnstead.sound.Sound
 
 // What stays around the main pages: the four tabs, and the parts that several pages share.
@@ -137,7 +138,7 @@ fun GroupHead(title: String, hint: String?, onHint: (() -> Unit)? = null) = Row(
 }
 
 /** One way to go in a [WayList]. */
-class Way(@param:DrawableRes val art: Int, val title: String, val hint: String?, val enabled: Boolean = true, val onClick: () -> Unit)
+class Way(@param:DrawableRes val art: Int, val title: String, val hint: String?, val enabled: Boolean = true, /** How well its cards are known. */ val levels: Map<CardLevel, Int>? = null, val onClick: () -> Unit)
 
 /** Ways to go in one card, each with its picture. */
 @Composable
@@ -153,8 +154,13 @@ fun WayList(ways: List<Way>, modifier: Modifier = Modifier) = Column(modifier.fi
         ) {
             Art(way.art, 28.dp)
             Column(Modifier.weight(1f)) {
-                Text(way.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    Text(way.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    way.levels?.let { KnownPercent(it) }
+                }
+                way.levels?.let { ThinLevelBar(it, Modifier.padding(top = 7.dp, bottom = 5.dp)) }
                 if (way.hint != null) Text(way.hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                way.levels?.let { LevelCounts(it, Modifier.padding(top = 4.dp)) }
             }
             Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
         }
