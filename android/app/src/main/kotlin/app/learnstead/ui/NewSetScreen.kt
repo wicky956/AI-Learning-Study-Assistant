@@ -69,13 +69,13 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
     var title by rememberSaveable(form.sourceName) { mutableStateOf(topic?.title ?: form.title) }
     var part by rememberSaveable(form.sourceName) { mutableIntStateOf(0) }
     if (form.creating) {
-        PanelHead(if (quick) "Making your practice" else "Making your lesson", if (quick) "Your phone does this alone." else "This can take a minute.", Kind.CARDS)
+        WaitHead(if (quick) "Making your practice" else "Making your lesson", if (quick) "Your phone does this alone." else "This can take a minute.")
         MakingScene(if (quick) Making.QUESTIONS else Making.LESSON, "Every card and question will name the page it comes from.", "You can edit or delete anything in the set later.", "Once the lesson is made, it works without the internet.")
         return@SubPage
     }
 
     if (reading) {
-        PanelHead("Reading your pages", "Your phone does this alone.", Kind.TUTOR, R.drawable.art_camera)
+        WaitHead("Reading your pages", "Your phone does this alone.")
         MakingScene(Making.READING, "I look for the lines that matter.", "You can check the words before they are used.")
         return@SubPage
     }

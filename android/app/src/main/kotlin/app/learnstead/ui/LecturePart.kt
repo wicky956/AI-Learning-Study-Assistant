@@ -90,7 +90,7 @@ fun LecturePart(form: NewSet, model: StudyViewModel, left: Int, minutes: Int, is
                 Bar(form.part, Kind.TUTOR.bright, Modifier.semantics { contentDescription = "${(form.part * 100).toInt()} percent done" }, wait = 0)
                 if (form.heard.isNotBlank()) Text("…${form.heard.takeLast(160)}", style = MaterialTheme.typography.bodyLarge)
             }
-            MakingScene(Making.LECTURE)
+            MakingScene(Making.LECTURE, loading = false)
             TextButton({ model.resetNewSet() }) { Text("Stop") }
         }
         form.pages.isNotEmpty() -> Panel {

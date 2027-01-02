@@ -154,7 +154,7 @@ fun PathScreen(
     var form by rememberSaveable { mutableStateOf(if (match && state.path.isNotEmpty()) PathForm.MATCH else null) }
     when {
         now.work == PathWork.TOPICS -> {
-            PanelHead("Planning ${state.subject.name}", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
+            WaitHead("Planning ${state.subject.name}", "This can take a minute.")
             MakingScene(Making.TOPICS, "The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
         }
         state.path.isEmpty() || form != null -> PathForm(
@@ -407,7 +407,7 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
         SecondButton("Back", onClick = onBack)
         return@SubPage
     }
-    PanelHead(if (now.work == PathWork.EXTRA) "Writing an extra lesson" else "Writing your lesson", "This can take a minute.", Kind.TUTOR, R.drawable.art_spark)
+    WaitHead(if (now.work == PathWork.EXTRA) "Writing an extra lesson" else "Writing your lesson", "This can take a minute.")
     MakingScene(Making.LESSON, "First the AI writes the lesson.", "Then it checks every fact a second time.", "At the end it makes your cards and questions from the lesson.")
 }
 
@@ -418,7 +418,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
     val question = now.test.getOrNull(now.answers.size)
     when {
         now.work == PathWork.TEST -> {
-            PanelHead("Making the questions", "This takes a few seconds.", Kind.QUIZ, R.drawable.art_target)
+            WaitHead("Making the questions", "This takes a few seconds.")
             MakingScene(Making.QUESTIONS, "There are no points here.", "It only shows me where we should begin.")
         }
         now.error != null -> {

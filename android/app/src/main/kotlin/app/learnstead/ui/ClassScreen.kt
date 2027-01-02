@@ -167,11 +167,12 @@ fun ClassScreen(state: StudyState, path: PathState, links: ClassLinks, focus: Fo
         BackHandler(planning) { }
         if (planning) {
             val topics = onBoard(state, path, links)
-            PanelHead(topics.title, topics.line, Kind.TUTOR, R.drawable.art_spark)
+            WaitHead(topics.title, topics.line)
             MakingScene(Making.TOPICS, "The topics fit your level and your aim.", "You can add and remove topics afterwards.", "Each lesson is written when you start it.")
         } else ClassBoard(onBoard(state, path, links), busy = path.work != null)
         if (recording || focus.phase != Phase.READY) Running(focus, millisLeft, recording, links)
-        TopicTiles(state, path, links)
+        // The scene shows already that the first topics are on their way.
+        if (!planning || state.path.isNotEmpty()) TopicTiles(state, path, links)
         NowCard(state, path, links)
         val today = todayText(state)
         GroupHead("Practise", today, if (state.sets.isEmpty()) null else links.plan)

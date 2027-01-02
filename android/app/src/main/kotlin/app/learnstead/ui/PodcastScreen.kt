@@ -191,7 +191,7 @@ fun PodcastScreen(state: StudyState, full: FullSet, now: ToolState, tool: Tool, 
     SubPage("Podcast", leave, busy = now.busy) {
         when {
             now.busy -> {
-                PanelHead("Writing your podcast", "This can take a minute.", Kind.STREAK, R.drawable.art_podcast)
+                WaitHead("Writing your podcast", "This can take a minute.")
                 MakingScene(Making.PODCAST, "One voice explains and the other one asks.", "Listen on the way to school, then take the quiz.")
             }
             now.opened != null -> if (work != null) {
