@@ -274,7 +274,7 @@ private fun FolderDialog(now: String, folders: List<String>, onMove: (String) ->
         onDismissRequest = onClose,
         title = { Text("Move to a folder") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).scrolls(inset = (-12).dp), Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.heightIn(max = 420.dp).scrolls(inset = (-12).dp, more = More.ARROW), Arrangement.spacedBy(10.dp)) {
                 folders.forEach { PickRow(R.drawable.art_folder, it, chosen = it == now) { onMove(it); onClose() } }
                 if (now.isNotEmpty()) PickRow(null, "No folder") { onMove(""); onClose() }
                 OutlinedTextField(name, { name = it.take(MAX_FOLDER_NAME) }, Modifier.fillMaxWidth(), label = { Text("New folder") }, singleLine = true)
@@ -333,7 +333,7 @@ private fun EditDialog(title: String, valid: Boolean, onSave: () -> Unit, onClos
     onDismissRequest = onClose,
     title = { Text(title) },
     text = {
-        Column(Modifier.heightIn(max = 480.dp).scrolls(inset = (-12).dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+        Column(Modifier.heightIn(max = 480.dp).scrolls(inset = (-12).dp, more = More.ARROW), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     },
     confirmButton = { TextButton(enabled = valid, onClick = { onSave(); onClose() }) { Text("Save") } },
     dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },

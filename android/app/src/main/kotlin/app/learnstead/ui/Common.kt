@@ -3,7 +3,11 @@ package app.learnstead.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,16 +31,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,12 +93,13 @@ fun SubPage(
         },
     ) { padding ->
         PageEntrance {
-            Column(
-                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().scrolls()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content,
-            )
+            WithNotices(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().scrolls().padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -109,9 +122,6 @@ fun PanelTitle(text: String) = Text(
 fun Hint(text: String, modifier: Modifier = Modifier) = Text(
     text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
-
-@Composable
-fun ErrorText(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 
 /** The words of a button, with a small sign in front that shows what it does. */
 @Composable
@@ -173,4 +183,20 @@ fun ExamDateDialog(date: LocalDate?, today: LocalDate, onPick: (LocalDate) -> Un
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) { DatePicker(state) }
+}
+
+/** A field for a long text. It stops growing at some point and then shows, like every other box, that there is more. */
+@Composable
+fun LongField(value: String, onChange: (String) -> Unit, label: String, enabled: Boolean = true, minLines: Int = 3, visualTransformation: VisualTransformation = VisualTransformation.None) {
+    val touch = remember { MutableInteractionSource() }
+    val active by touch.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    val none = Color.Transparent
+    // The line stands around the part in sight, so it is drawn here and not by the field.
+    Box(Modifier.fillMaxWidth().border(if (active) 2.dp else 1.dp, if (active) colors.primary else colors.outline, MaterialTheme.shapes.medium).clip(MaterialTheme.shapes.medium).heightIn(max = 260.dp)) {
+        TextField(
+            value, onChange, Modifier.fillMaxWidth().scrolls(top = 10.dp, more = More.FADE), enabled = enabled, minLines = minLines, label = { Text(label) }, interactionSource = touch, visualTransformation = visualTransformation,
+            colors = TextFieldDefaults.colors(focusedContainerColor = none, unfocusedContainerColor = none, disabledContainerColor = none, focusedIndicatorColor = none, unfocusedIndicatorColor = none, disabledIndicatorColor = none),
+        )
+    }
 }

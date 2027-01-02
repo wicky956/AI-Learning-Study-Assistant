@@ -2,7 +2,6 @@ package app.learnstead.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,9 +42,8 @@ fun PageCheck(pages: List<PhotoPage>, enabled: Boolean, onChange: (Int, String) 
         if (left.isNotEmpty()) Text("Look at: " + left.take(MOST_FIXES).joinToString(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         val marked = MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         val fixed = MaterialTheme.colorScheme.primary
-        OutlinedTextField(
-            one.page.text, { onChange(number, it) }, Modifier.fillMaxWidth(), enabled = enabled, minLines = 3, maxLines = 9, label = { Text(if (pages.size > 1) "Text of page $number" else "Text of your page") },
-            shape = MaterialTheme.shapes.medium, visualTransformation = { mark(it.text, one, marked, fixed) },
+        LongField(
+            one.page.text, { onChange(number, it) }, if (pages.size > 1) "Text of page $number" else "Text of your page", enabled = enabled, minLines = 3, visualTransformation = { mark(it.text, one, marked, fixed) },
         )
         val fixes = one.fixes.filter { it.now in one.page.text }
         if (fixes.isNotEmpty()) Hint("Put right by your phone: " + fixes.take(MOST_FIXES).joinToString { "${it.read} → ${it.now}" } + if (fixes.size > MOST_FIXES) " and ${fixes.size - MOST_FIXES} more" else "")

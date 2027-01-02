@@ -247,7 +247,7 @@ private fun FlipBoard(face: CardFace, left: Int, onFlip: () -> Unit, onKnown: (B
         ) {
             Column(
                 // The back is drawn mirrored by the turn, so it is mirrored once more to be readable.
-                Modifier.fillMaxSize().graphicsLayer { if (back) rotationY = 180f }.clickable(!face.flipped, onClickLabel = "Turn the card", onClick = onFlip).scrolls(top = 10.dp).padding(22.dp),
+                Modifier.fillMaxSize().graphicsLayer { if (back) rotationY = 180f }.clickable(!face.flipped, onClickLabel = "Turn the card", onClick = onFlip).scrolls(top = 10.dp, more = More.FADE).padding(22.dp),
                 Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
                 if (back) {
@@ -313,7 +313,7 @@ fun ColumnScope.QuizPane(session: QuizSession?, sets: List<FullSet>, onAnswer: (
 const val CELEBRATE_FROM = 70
 
 @Composable
-private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer: (Int) -> Unit, onReport: () -> Unit) = Column(Modifier.fillMaxSize().scrolls(inset = (-9).dp), Arrangement.spacedBy(10.dp)) {
+private fun QuizQuestionView(session: QuizSession, question: Question, onAnswer: (Int) -> Unit, onReport: () -> Unit) = Column(Modifier.fillMaxSize().scrolls(inset = (-9).dp, more = More.ARROW), Arrangement.spacedBy(10.dp)) {
     val touch = LocalHapticFeedback.current
     val sounds = LocalSounds.current
     val stars = LocalStars.current
@@ -380,7 +380,7 @@ private fun QuizFeedback(session: QuizSession, set: FullSet?, onNext: () -> Unit
             }
         }
         // A long explanation scrolls, so the button stays where it is.
-        if (reply != null) WhyAnswer(why, reply) else Column(Modifier.heightIn(max = 150.dp).scrolls(inset = (-9).dp)) {
+        if (reply != null) WhyAnswer(why, reply) else Column(Modifier.heightIn(max = 150.dp).scrolls(inset = (-9).dp, more = More.FADE)) {
             Text(question.explanation, style = MaterialTheme.typography.bodyMedium)
             Row {
                 SourceButton(set, question.sourcePage, question.supportingQuote)
@@ -456,9 +456,9 @@ fun SourceButton(set: FullSet?, page: Int, quote: String? = null) {
             onDismissRequest = { open = false },
             title = { Text("Page $page") },
             text = {
-                androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!quote.isNullOrBlank()) item { Text("“$quote”", fontWeight = FontWeight.SemiBold) }
-                    item { Text(text) }
+                Column(Modifier.scrolls(inset = (-12).dp, more = More.FADE), Arrangement.spacedBy(12.dp)) {
+                    if (!quote.isNullOrBlank()) Text("“$quote”", fontWeight = FontWeight.SemiBold)
+                    Text(text)
                 }
             },
             confirmButton = { TextButton({ open = false }) { Text("Close") } },

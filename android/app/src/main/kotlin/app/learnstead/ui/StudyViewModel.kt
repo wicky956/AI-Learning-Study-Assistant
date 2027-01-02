@@ -240,7 +240,7 @@ data class QuizSession(
 }
 
 /** The AI's explanation of one wrong answer, shown in the quiz itself. */
-data class Why(val questionId: String = "", val waiting: Boolean = false, val reply: Message? = null, val error: String? = null)
+data class Why(val questionId: String = "", val waiting: Boolean = false, val reply: Message? = null, val error: Problem? = null)
 
 data class NewSet(
     val title: String = "",
@@ -248,7 +248,7 @@ data class NewSet(
     val pages: List<SourcePage> = emptyList(),
     val reading: Boolean = false,
     val creating: Boolean = false,
-    val error: String? = null,
+    val error: Problem? = null,
     val createdId: String? = null,
     /** While a lecture is written down: the last words, or the language is still coming. */
     val heard: String = "",
@@ -262,7 +262,7 @@ data class NewSet(
 )
 
 /** The text of a photographed contents page. The student checks it before it is used. */
-data class Contents(val reading: Boolean = false, val text: String = "", val error: String? = null)
+data class Contents(val reading: Boolean = false, val text: String = "", val error: Problem? = null)
 
 class StudyViewModel(
     private val repository: StudyRepository,
@@ -504,7 +504,7 @@ class StudyViewModel(
                 val topic = MistakeTopic(session.setId, question.sourcePage, session.title, listOf(question.copy(lastChoice = chosen)))
                 Why(question.id, reply = repository.askTutor("Explain why my answer was wrong: ${question.question}", TutorMode.MISTAKES, false, topic))
             } catch (e: StudyException) {
-                Why(question.id, error = e.message)
+                Why(question.id, error = e.problem())
             }
             // The student may have gone on to the next question. The chat keeps the reply.
             why.update { if (it.questionId == question.id) answer else it }
@@ -643,7 +643,7 @@ class StudyViewModel(
                 if (pages.sumOf { it.text.length } < MIN_LECTURE_TEXT) throw StudyException("There was too little speech in this recording. Put the phone closer to the teacher, or choose another language.")
                 NewSet("", "Lecture", pages, lecture = audio)
             } catch (e: StudyException) {
-                NewSet(error = e.message)
+                NewSet(error = e.problem())
             }
         }
     }
@@ -655,7 +655,7 @@ class StudyViewModel(
             newSet.value = try {
                 block()
             } catch (e: StudyException) {
-                NewSet(error = e.message)
+                NewSet(error = e.problem())
             }
         }
     }
@@ -670,7 +670,7 @@ class StudyViewModel(
                 newSet.value = NewSet(createdId = id)
                 if ((screen.value as? Screen.Ready)?.study?.setsLeft == 0) suggestUpgrade(UpgradeReason.SETS)
             } catch (e: StudyException) {
-                newSet.update { it.copy(creating = false, error = e.message) }
+                newSet.update { it.copy(creating = false, error = e.problem()) }
             }
         }
     }
@@ -683,7 +683,7 @@ class StudyViewModel(
             try {
                 newSet.value = NewSet(createdId = repository.createQuickSet(title.trim(), sourceName, pages.filter { it.text.length >= PageReader.MIN_PAGE_TEXT }, topicId))
             } catch (e: StudyException) {
-                newSet.update { it.copy(creating = false, error = e.message) }
+                newSet.update { it.copy(creating = false, error = e.problem()) }
             }
         }
     }
@@ -695,7 +695,7 @@ class StudyViewModel(
         contents.value = try {
             Contents(text = pageReader.readPhotos(uris, subjectName()).joinToString("\n") { it.page.text })
         } catch (e: StudyException) {
-            Contents(error = e.message)
+            Contents(error = e.problem())
         }
     }
 

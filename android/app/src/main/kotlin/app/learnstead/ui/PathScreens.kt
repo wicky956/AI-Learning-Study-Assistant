@@ -70,7 +70,7 @@ data class OpenLesson(val setId: String, val page: Int = 1)
 
 data class PathState(
     val work: PathWork? = null,
-    val error: String? = null,
+    val error: Problem? = null,
     val test: List<StartQuestion> = emptyList(),
     val answers: List<Int> = emptyList(),
     val testFinished: Boolean = false,
@@ -78,7 +78,7 @@ data class PathState(
     val ready: OpenLesson? = null,
 ) {
     /** The free part is used up, so another try cannot work. The server says it in these words. */
-    val needsPro get() = error?.contains("Pro includes") == true
+    val needsPro get() = error?.text?.contains("Pro includes") == true
 }
 
 /** The AI Study Path of the open subject. The work goes on when the student leaves the page. */
@@ -94,7 +94,7 @@ class PathSession(private val repository: StudyRepository, private val scope: Co
             state.value = try {
                 block()
             } catch (e: StudyException) {
-                PathState(error = e.message)
+                PathState(error = e.problem())
             }
         }
     }
@@ -177,7 +177,7 @@ enum class PathForm { NEW, MATCH }
 @Composable
 private fun PathForm(
     state: StudyState,
-    error: String?,
+    error: Problem?,
     /** Makes the list again from the student's own syllabus or book. */
     match: Boolean,
     contents: Contents,
@@ -219,10 +219,7 @@ private fun PathForm(
         )
     }
     if (!match) OutlinedTextField(board, { board = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("Exam or exam board (optional)") }, singleLine = true)
-    OutlinedTextField(
-        syllabus, { syllabus = it.take(MAX_SYLLABUS) }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
-        label = { Text(if (match) "Your topics or syllabus" else "Paste your syllabus (optional)") }, maxLines = 8,
-    )
+    LongField(syllabus, { syllabus = it.take(MAX_SYLLABUS) }, if (match) "Your topics or syllabus" else "Paste your syllabus (optional)", minLines = 4)
     ContentsPhoto(contents.reading, onPhotos)
     contents.error?.let { ErrorText(it) }
     Hint(
@@ -402,7 +399,7 @@ fun MakingLessonScreen(session: PathSession, onReady: (OpenLesson) -> Unit, onBa
     }
     if (now.error != null) {
         PaceSays("That didn't work.", Mood.SORRY)
-        ErrorText(now.error.orEmpty())
+        now.error?.let { ErrorText(it) }
         MainButton("Try again", icon = R.drawable.ic_again) { session.tryAgain() }
         SecondButton("Back", onClick = onBack)
         return@SubPage
@@ -422,7 +419,7 @@ fun StartTestScreen(state: StudyState, session: PathSession, onBack: () -> Unit)
             MakingScene(Making.QUESTIONS, "There are no points here.", "It only shows me where we should begin.")
         }
         now.error != null -> {
-            ErrorText(now.error.orEmpty())
+            now.error?.let { ErrorText(it) }
             MainButton("Try again", icon = R.drawable.ic_again) { session.makeTest() }
             SecondButton("Go on without the test") { session.skipTest(); session.closeTest(); onBack() }
         }

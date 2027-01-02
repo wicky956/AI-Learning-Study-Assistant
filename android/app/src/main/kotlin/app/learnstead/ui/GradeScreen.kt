@@ -117,7 +117,7 @@ fun ColumnScope.GradePane(state: StudyState, session: QuizSession?, title: Strin
     val percent = session.correct * 100 / session.answered
     val good = percent >= CELEBRATE_FROM
     val points = session.correct * StudyRepository.POINTS_PER_CORRECT_ANSWER
-    Column(Modifier.weight(1f).scrolls(inset = (-9).dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.weight(1f).scrolls(inset = (-9).dp, more = More.ARROW), Arrangement.spacedBy(12.dp)) {
         Box(Modifier.zIndex(1f)) {
             Board(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(18.dp)) {

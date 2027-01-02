@@ -80,7 +80,7 @@ fun AccountPanel(state: AccountState, model: StudyViewModel) = Panel {
         TextButton({ activity?.let { model.signOut(it) } }, enabled = !state.busy) { Text("Sign out") }
         TextButton({ delete = true }, enabled = !state.busy) { Text("Delete saved progress", color = MaterialTheme.colorScheme.error) }
     }
-    state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    state.message?.let { ErrorText(it, Tone.INFO) }
     if (delete) {
         ConfirmDialog(
             "Delete saved progress?", "Your account and its saved progress are removed from our server, and you are signed out on every phone. What is on this phone stays.",
@@ -94,7 +94,7 @@ fun AccountPanel(state: AccountState, model: StudyViewModel) = Panel {
 fun BringBackPanel(state: AccountState, onSignIn: () -> Unit) = Panel {
     PanelHead("Used Learnstead before?", "Sign in to bring back your saved progress.", Kind.QUIZ, R.drawable.art_cloud)
     if (state.email == null) GoogleButton(state.busy, onSignIn) else Hint("Signed in as ${state.email}")
-    state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    state.message?.let { ErrorText(it, Tone.INFO) }
 }
 
 /** Stays open until the student picks one, because the other progress is lost. */
@@ -105,14 +105,14 @@ fun ChooseProgressDialog(choice: Choice, state: AccountState, model: StudyViewMo
         onDismissRequest = {},
         title = { Text("Which progress do you want to keep?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.scrolls(inset = (-12).dp, more = More.ARROW), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                state.message?.let { ErrorText(it) }
                 Text(
                     (choice.savedAt?.let { "Your account has progress that was saved ${it.savedText()}." } ?: "Another phone has saved newer progress in your account.") +
                         " This phone has different progress. You can keep one of them, and the other one is deleted.",
                 )
                 MainButton("Use the saved progress", enabled = !state.busy) { model.chooseProgress(useSaved = true) }
                 SecondButton("Keep what is on this phone", enabled = !state.busy) { model.chooseProgress(useSaved = false) }
-                state.message?.let { ErrorText(it) }
             }
         },
         confirmButton = { TextButton({ activity?.let { model.signOut(it) } }, enabled = !state.busy) { Text("Decide later and sign out") } },

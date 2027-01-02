@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,7 +64,7 @@ data class TutorState(
     val draft: String = "",
     val deep: Boolean = false,
     val waiting: Boolean = false,
-    val error: String? = null,
+    val error: Problem? = null,
     /** The panel with missed questions is open below the chat. */
     val mistakesOpen: Boolean = false,
     /** Key of the chosen [MistakeTopic]. */
@@ -108,7 +109,7 @@ class TutorSession(private val repository: StudyRepository, private val scope: C
                     else it.copy(waiting = false, mistakesOpen = true, topic = topic.key, explained = topic.key)
                 }
             } catch (e: StudyException) {
-                state.update { it.copy(draft = draft, waiting = false, error = e.message) }
+                state.update { it.copy(draft = draft, waiting = false, error = e.problem()) }
             }
         }
     }
@@ -160,6 +161,9 @@ fun TutorScreen(
                 Tool(R.drawable.art_grade, "Check work", onPaper)
             }
         }
+        val notices = remember { Notices() }
+        chat.error?.let { notices.Tell(it, it.text, Tone.WRONG) }
+        notices.Place()
         LazyColumn(Modifier.weight(1f).listBar(list), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Hint(
@@ -212,7 +216,6 @@ fun TutorScreen(
                     )
                 }
             }
-            chat.error?.let { item { ErrorText(it) } }
         }
 
         if (state.sets.isEmpty()) {

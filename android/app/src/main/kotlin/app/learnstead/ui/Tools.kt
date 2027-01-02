@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 
 data class ToolState(
     val busy: Boolean = false,
-    val error: String? = null,
+    val error: Problem? = null,
     /** The [Work] on the screen. */
     val opened: String? = null,
     /** It was made just now and not opened from the list. */
@@ -76,7 +76,7 @@ class Tool(private val scope: CoroutineScope) {
             state.value = try {
                 ToolState(opened = make(), fresh = true)
             } catch (e: StudyException) {
-                state.value.copy(busy = false, error = e.message)
+                state.value.copy(busy = false, error = e.problem())
             }
         }
     }

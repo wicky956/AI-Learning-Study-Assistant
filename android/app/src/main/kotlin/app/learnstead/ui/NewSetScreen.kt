@@ -140,7 +140,8 @@ fun NewSetScreen(form: NewSet, first: AddWay?, /** A topic of the class that the
         if (photographed) {
             // The student should know at once when a photo was too dark to read.
             val empty = pages.filter { it.text.length < PageReader.MIN_PAGE_TEXT }.map { it.pageNumber }
-            Hint("Read ${count(pages.size - empty.size, "page")}." + if (empty.isEmpty()) "" else " No text was found on page ${empty.joinToString()}. Take it again in better light if you need it.")
+            Hint("Read ${count(pages.size - empty.size, "page")}.")
+            if (empty.isNotEmpty()) ErrorText("No text was found on page ${empty.joinToString()}. Take it again in better light if you need it.", Tone.CAREFUL)
         }
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("Topic name") }, singleLine = true, shape = androidx.compose.material3.MaterialTheme.shapes.medium)
         if (title.isBlank()) Hint("Leave it empty and the app names it after what your pages are about.")

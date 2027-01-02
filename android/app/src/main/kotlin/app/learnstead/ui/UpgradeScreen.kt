@@ -82,7 +82,7 @@ fun UpgradeScreen(reason: UpgradeReason, weak: List<String>, store: Store, testR
         when (val o = offers) {
             Offers.Loading -> CircularProgressIndicator()
             Offers.Unavailable -> {
-                Hint("The plans can't be loaded from Google Play right now.")
+                ErrorText("The plans can't be loaded from Google Play right now.", Tone.CAREFUL)
                 SecondButton("Try again", icon = R.drawable.ic_again) { store.refresh() }
             }
             is Offers.Ready -> {

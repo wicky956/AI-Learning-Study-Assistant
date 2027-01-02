@@ -245,7 +245,7 @@ private fun ColumnScope.LearnPane(full: FullSet, steps: List<LessonStep>, at: In
     // On a small phone with large letters the page scrolls, so that the drawing keeps its size.
     BoxWithConstraints(Modifier.weight(1f)) {
         val tight = maxHeight < 380.dp
-        Column(if (tight) Modifier.scrolls(inset = (-9).dp) else Modifier.fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
+        Column(if (tight) Modifier.scrolls(inset = (-9).dp, more = More.ARROW) else Modifier.fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
             StepBoard(step, if (tight) Modifier.height(250.dp) else Modifier.weight(1f, fill = false).heightIn(max = 460.dp).fillMaxHeight(), if (at > 0) ({ onStep(at - 1) }) else null)
             Say(if (easy) step.simpler ?: step.say else step.say, Modifier.heightIn(max = if (tight) 600.dp else 190.dp))
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
@@ -289,7 +289,7 @@ fun StepBoard(step: LessonStep, modifier: Modifier = Modifier, onBefore: (() -> 
             if (shown.drawing != null) {
                 DrawingView(shown.drawing, Modifier.weight(1f).fillMaxWidth(), again, wait = 120 + writingTime(shown.title))
             } else {
-                Column(Modifier.weight(1f).scrolls(inset = (-9).dp, onBoard = true), Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).scrolls(inset = (-9).dp, onBoard = true, more = More.FADE).padding(end = 6.dp), Arrangement.spacedBy(12.dp)) {
                     var wait = 120 + writingTime(shown.title)
                     shown.lines.forEachIndexed { i, line ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -309,7 +309,7 @@ fun StepBoard(step: LessonStep, modifier: Modifier = Modifier, onBefore: (() -> 
 fun Say(text: String, modifier: Modifier = Modifier, mood: Mood = Mood.TEACH) = Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     if (LocalLook.current.showsPace) Pace(mood, 84.dp, scene = text)
     val bubble = if (LocalLook.current.showsPace) Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(5.dp, 18.dp, 18.dp, 18.dp)) else Modifier
-    AnimatedContent(text, Modifier.weight(1f).then(bubble).scrolls(inset = 3.dp, top = 8.dp).padding(if (LocalLook.current.showsPace) 12.dp else 0.dp), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "say") {
+    AnimatedContent(text, Modifier.weight(1f).then(bubble).scrolls(inset = 3.dp, top = 8.dp, more = More.FADE).padding(if (LocalLook.current.showsPace) 12.dp else 0.dp), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "say") {
         SpokenText(it, true, MaterialTheme.colorScheme.onSurface)
     }
 }
@@ -326,7 +326,7 @@ fun ColumnScope.WordsPane(words: List<Term>, button: String?, /** How many words
     Board(Modifier.weight(1f).fillMaxWidth()) {
         if (words.isEmpty()) {
             Chalk("There are no words here yet.", 24f, Modifier.padding(18.dp), wait = 60)
-        } else Column(Modifier.fillMaxSize().scrolls(top = 10.dp, onBoard = true).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        } else Column(Modifier.fillMaxSize().scrolls(top = 10.dp, onBoard = true, more = More.FADE).padding(horizontal = 18.dp, vertical = 14.dp)) {
             words.forEachIndexed { i, term ->
                 if (i > 0) Box(
                     Modifier.fillMaxWidth().padding(vertical = 10.dp).height(2.dp).drawBehind {
@@ -347,7 +347,7 @@ private const val SEEN_AFTER = 1_000L
 
 /** What belongs to a topic besides the lesson. */
 @Composable
-private fun ColumnScope.NotesPane(full: FullSet, pro: Boolean, links: TopicLinks) = Column(Modifier.weight(1f).scrolls(inset = (-9).dp), Arrangement.spacedBy(14.dp)) {
+private fun ColumnScope.NotesPane(full: FullSet, pro: Boolean, links: TopicLinks) = Column(Modifier.weight(1f).scrolls(inset = (-9).dp, more = More.ARROW), Arrangement.spacedBy(14.dp)) {
     WayList(
         listOfNotNull(
             Way(R.drawable.art_notes, "Notes, cards and questions", "${count(full.notes.size, "note")}, ${count(full.cards.size, "card")}. Read and change them", onClick = links.edit),

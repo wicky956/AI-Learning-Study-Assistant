@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 data class ExamState(
     val examId: String? = null,
     val creating: Boolean = false,
-    val error: String? = null,
+    val error: Problem? = null,
     /** Counts down while the exam is on the screen. */
     val secondsLeft: Int = 0,
     val outcome: Outcome = Outcome(),
@@ -77,7 +77,7 @@ class ExamSession(private val repository: StudyRepository, private val scope: Co
             state.value = try {
                 ExamState(repository.createExam())
             } catch (e: StudyException) {
-                ExamState(error = e.message)
+                ExamState(error = e.problem())
             }
         }
     }

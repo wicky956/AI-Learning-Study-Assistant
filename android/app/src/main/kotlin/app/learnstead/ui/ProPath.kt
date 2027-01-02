@@ -43,7 +43,7 @@ class Explainer(
 
 /** The button that asks for the reason, below a wrong answer. */
 @Composable
-fun WhyButton(why: Explainer, waiting: Boolean, error: String?) {
+fun WhyButton(why: Explainer, waiting: Boolean, error: Problem?) {
     error?.let { ErrorText(it) }
     when {
         waiting -> SecondButton("Pace is thinking", enabled = false, icon = R.drawable.ic_spark) {}
@@ -57,7 +57,7 @@ fun WhyButton(why: Explainer, waiting: Boolean, error: String?) {
 @Composable
 fun WhyAnswer(why: Explainer, reply: Message) {
     if (reply.safety) {
-        Text(SAFETY_TEXT, Modifier.heightIn(max = 250.dp).scrolls(inset = (-10).dp), style = MaterialTheme.typography.bodyMedium)
+        Text(SAFETY_TEXT, Modifier.heightIn(max = 250.dp).scrolls(inset = (-10).dp, more = More.FADE), style = MaterialTheme.typography.bodyMedium)
         return
     }
     if (reply.reported) {

@@ -213,7 +213,7 @@ private fun Badges(record: SubjectRecord) = Panel {
 private fun Share(record: SubjectRecord, rating: SubjectRating) = Panel {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<Problem?>(null) }
     val picture = rememberShareCard(record.subject.name, record.tier, rating, record.subject.questionsAnswered)
     PanelTitle("Share your result")
     Hint("This picture is all that others see. It has no name and no other data of yours.")
@@ -225,7 +225,7 @@ private fun Share(record: SubjectRecord, rating: SubjectRating) = Panel {
         )
     }
     MainButton("Share", icon = R.drawable.ic_share) {
-        scope.launch { failed = !sharePicture(context, picture.asAndroidBitmap(), "My rating in ${record.subject.name} on Learnstead: ${rating.label}") }
+        scope.launch { failed = null; if (!sharePicture(context, picture.asAndroidBitmap(), "My rating in ${record.subject.name} on Learnstead: ${rating.label}")) failed = Problem("The picture could not be shared. Try again.") }
     }
-    if (failed) ErrorText("The picture could not be shared. Try again.")
+    failed?.let { ErrorText(it) }
 }

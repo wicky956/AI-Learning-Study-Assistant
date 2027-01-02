@@ -70,11 +70,12 @@ fun SettingsScreen(
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
+            message = null
             val saved = runCatching {
                 val text = export()
                 withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } }
             }
-            message = if (saved.isSuccess) "Your data was saved." else "Your data couldn't be saved. Try another folder."
+            message = if (saved.isSuccess) SAVED else FAILED
         }
     }
 
@@ -128,7 +129,7 @@ fun SettingsScreen(
         }
     }
     testPanel()
-    message?.let { Hint(it) }
+    message?.let { ErrorText(it, if (it == SAVED) Tone.INFO else if (it == FAILED) Tone.WRONG else Tone.CAREFUL) }
 
     if (pickTime) {
         val state = rememberTimePickerState(profile.reminderHour, profile.reminderMinute, DateFormat.is24HourFormat(context))
@@ -165,3 +166,6 @@ private fun SwitchRow(title: String, text: String, on: Boolean, onChange: (Boole
     }
     Switch(on, onCheckedChange = null)
 }
+
+private const val SAVED = "Your data was saved."
+private const val FAILED = "Your data couldn't be saved. Try another folder."
