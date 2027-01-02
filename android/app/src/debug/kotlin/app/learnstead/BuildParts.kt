@@ -88,7 +88,7 @@ class BuildParts(private val context: Context, @Suppress("UNUSED_PARAMETER") sco
         }
         if (days > 0) Hint("The app is ${count(days, "day")} ahead.")
         ResetButton(repository, onReset)
-        Hint("To choose new subjects as well, reset first and then tap Delete everything above.")
+        Hint("To choose new subjects as well, reset first and then tap Delete everything in My data.")
     }
 
     /** Stands on the Pro page, where every used-up limit leads. */

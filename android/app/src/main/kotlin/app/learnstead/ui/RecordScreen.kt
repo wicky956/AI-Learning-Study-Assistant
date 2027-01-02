@@ -121,7 +121,7 @@ fun OutcomeNews(outcome: Outcome, onRecord: () -> Unit) {
         }
     }
     outcome.newSkill?.let {
-        PaceSays("Your answers show the skill \"${it.label}\". New sets and exams will fit that. You can change it under Me.", Mood.CHEER)
+        PaceSays("Your answers show the skill \"${it.label}\". New sets and exams will fit that. You can change it in the settings.", Mood.CHEER)
     }
 }
 

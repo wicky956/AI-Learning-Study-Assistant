@@ -2,6 +2,7 @@ package app.learnstead.ui
 
 import android.content.SharedPreferences
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -27,7 +28,7 @@ import androidx.core.view.WindowCompat
 import app.learnstead.R
 import app.learnstead.sound.Sound
 
-enum class LightMode(val label: String) { PHONE("Same as phone"), LIGHT("Light"), DARK("Dark") }
+enum class LightMode(val label: String) { PHONE("As phone"), LIGHT("Light"), DARK("Dark") }
 
 /** Light or dark, as chosen on this phone. It is about the screen, not the student, so it stays out of the study data. */
 class LightChoice(private val saved: SharedPreferences? = null) {
@@ -69,15 +70,21 @@ fun BarIcons(dark: Boolean) {
 fun LightButton() {
     val choice = LocalLight.current
     val dark = isDark()
+    CornerButton(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, if (dark) "Switch to light mode" else "Switch to dark mode") { choice.choose(if (dark) LightMode.LIGHT else LightMode.DARK) }
+}
+
+/** A round button in the corner of a main page. */
+@Composable
+fun CornerButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val sounds = LocalSounds.current
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(colors.primaryContainer).clickable(role = Role.Button) {
             sounds.play(Sound.TAP, 0)
-            choice.choose(if (dark) LightMode.LIGHT else LightMode.DARK)
+            onClick()
         },
         Alignment.Center,
     ) {
-        Icon(painterResource(if (dark) R.drawable.ic_sun else R.drawable.ic_moon), if (dark) "Switch to light mode" else "Switch to dark mode", Modifier.size(20.dp), tint = colors.primary)
+        Icon(painterResource(icon), label, Modifier.size(20.dp), tint = colors.primary)
     }
 }

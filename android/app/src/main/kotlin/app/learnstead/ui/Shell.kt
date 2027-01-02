@@ -73,7 +73,7 @@ enum class AddWay(val title: String, val short: String, val hint: String, @param
 
 /** A main page: what it is about at the top, and the content below. */
 @Composable
-fun TabPage(title: String, hint: String?, onTitle: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = PageEntrance {
+fun TabPage(title: String, hint: String?, onTitle: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}, /** The round button in the corner. */ corner: @Composable () -> Unit = { LightButton() }, content: @Composable ColumnScope.() -> Unit) = PageEntrance {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().scrolls(top = 60.dp).padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -100,7 +100,7 @@ fun TabPage(title: String, hint: String?, onTitle: (() -> Unit)? = null, trailin
                     if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 trailing()
-                LightButton()
+                corner()
             }
             content()
         }

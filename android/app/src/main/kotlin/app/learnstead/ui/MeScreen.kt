@@ -1,24 +1,32 @@
 package app.learnstead.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -29,18 +37,18 @@ import app.learnstead.R
 import app.learnstead.core.Drawing
 import app.learnstead.core.Learner
 import app.learnstead.core.TeachStyle
+import app.learnstead.core.Tier
 import app.learnstead.data.LessonStep
+import app.learnstead.sound.Sound
 import kotlin.math.roundToInt
 
 /** Where the student's own page leads. */
 class MeLinks(
     val mistakes: () -> Unit,
     val badges: () -> Unit,
-    val teaching: () -> Unit,
     val exam: () -> Unit,
     val focus: () -> Unit,
     val settings: () -> Unit,
-    val help: () -> Unit,
     val pro: () -> Unit,
     /** Null when the student is signed in already, or cannot sign in. */
     val save: (() -> Unit)?,
@@ -48,27 +56,50 @@ class MeLinks(
 
 private const val SHOWN = 4
 
-/** How the student is doing, and everything that is not learning itself. */
+/** How the student is doing. Everything that is set once is behind the gear. */
 @Composable
 fun MeScreen(state: StudyState, links: MeLinks) = TabPage("Me", null, trailing = {
     TopPill(if (state.streak == 0) "No streak yet" else "${count(state.streak, "day")} in a row", "See your badges", links.badges, R.drawable.art_flame)
-}) {
+}, corner = { CornerButton(R.drawable.ic_settings, "Settings", links.settings) }) {
     ProgressBoard(state)
     val missed = state.mistakes.sumOf { it.questions.size }
-    val style = state.profile.teachStyle
+    TilePair(
+        { MeTile(R.drawable.art_target, Kind.STREAK, "My mistakes", if (missed == 0) "Nothing to fix" else "$missed to practise", it, missed > 0, links.mistakes) },
+        { MeTile(R.drawable.art_medal, Kind.CARDS, "Badges", "${state.record.badges.size} of ${Tier.entries.size} earned", it, onClick = links.badges) },
+    )
+    TilePair(
+        { MeTile(R.drawable.art_calendar, Kind.EXAM, "My exam", state.subject.examDate?.pretty() ?: "Add the date", it, onClick = links.exam) },
+        { MeTile(R.drawable.art_timer, Kind.TUTOR, "Focus timer", "Study, then a break", it, onClick = links.focus) },
+    )
     WayList(
         listOfNotNull(
-            Way(R.drawable.art_target, "My mistakes", if (missed == 0) "Nothing to fix" else "$missed to practise", missed > 0, onClick = links.mistakes),
-            Way(R.drawable.art_medal, "Badges", "${state.record.badges.size} of ${app.learnstead.core.Tier.entries.size} in ${state.subject.name}", onClick = links.badges),
-            Way(R.drawable.art_person, "How Pace teaches me", "${state.stageText}. ${style.label} style", onClick = links.teaching),
-            Way(R.drawable.art_calendar, "I have an exam", state.subject.examDate?.let { "${it.pretty()}. See my daily plan" } ?: "Add the date, get a daily plan", onClick = links.exam),
-            Way(R.drawable.art_timer, "Focus timer", "Study, then a break", onClick = links.focus),
             links.save?.let { Way(R.drawable.art_cloud, "Save my progress", "Sign in with Google", onClick = it) },
-            Way(R.drawable.art_bell, "Settings", "Dark mode, reminder, sounds, my data", onClick = links.settings),
             Way(R.drawable.art_crown, if (state.isPro) "Learnstead Pro is active" else "Learnstead Pro", if (state.isPro) "Your plan" else "All topics, more of everything", onClick = links.pro),
-            Way(R.drawable.art_lesson, "How Learnstead works", "Every feature in a few words", onClick = links.help),
         ),
     )
+}
+
+/** Two tiles of the same height. */
+@Composable
+private fun TilePair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
+    first(Modifier.weight(1f))
+    second(Modifier.weight(1f))
+}
+
+@Composable
+private fun MeTile(@DrawableRes art: Int, kind: Kind, title: String, hint: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val sounds = LocalSounds.current
+    Column(
+        modifier.fillMaxHeight().rise().card(18.dp).clip(RoundedCornerShape(18.dp)).clickable(enabled, role = Role.Button) { sounds.play(Sound.TAP, 0); onClick() }
+            .padding(12.dp).graphicsLayer { alpha = if (enabled) 1f else 0.5f },
+        Arrangement.spacedBy(8.dp),
+    ) {
+        ArtTile(art, kind, size = 42.dp)
+        Column {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** The subject at a glance: the level, and the last topics with their grades. */

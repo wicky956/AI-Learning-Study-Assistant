@@ -299,13 +299,11 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                     MeLinks(
                         mistakes = { openMistakes(null) },
                         badges = { open("rewards") },
-                        teaching = { open("teaching") },
                         exam = ::openPlan,
                         focus = { open("focus") },
                         settings = { open("profile") },
-                        help = { open("help") },
                         pro = { openUpgrade(UpgradeReason.MENU) },
-                        save = if (account != null && account.email == null) ({ open("profile"); activity?.let { model.signIn(it) } }) else null,
+                        save = if (account != null && account.email == null) ({ open("account"); activity?.let { model.signIn(it) } }) else null,
                     ),
                 )
             }
@@ -377,14 +375,15 @@ private fun Study(state: StudyState, model: StudyViewModel, parts: AppParts) {
                             )
                         }
                     },
-                    export = model::exportJson,
-                    onDeleteAll = { model.deleteEverything() },
-                    accountPanel = { account?.let { AccountPanel(it, model) } },
-                    signedIn = account?.email != null,
+                    teaching = "${state.stageText}. ${state.profile.teachStyle.label} style",
+                    email = account?.email,
+                    links = SettingsLinks({ open("teaching") }, { open("data") }, { open("help") }, if (account == null) null else ({ open("account") })),
                     testPanel = parts.testPanel,
                     onBack = back,
                 )
             }
+            composable("account") { SubPage("Save my progress", back) { account?.let { AccountPanel(it, model) } } }
+            composable("data") { DataScreen(model::exportJson, { model.deleteEverything() }, account?.email != null, back) }
             composable("ask") {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
                     TutorScreen(state, model.tutor, { addMaterial() }, ::openUpgrade, ::retry, ::extraLesson, {}, {}, onBack = back)
