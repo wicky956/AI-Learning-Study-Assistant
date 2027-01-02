@@ -350,7 +350,7 @@ private fun TopicTiles(state: StudyState, path: PathState, links: ClassLinks) {
                     Text(status, Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     Percent(percentOf(state.courseDone))
                 }
-                PartBar(state.courseDone, 12.dp)
+                CourseBar(state.courseParts)
             }
             Arrow(open)
         }

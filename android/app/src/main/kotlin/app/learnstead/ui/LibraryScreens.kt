@@ -116,17 +116,16 @@ private fun SetCard(full: FullSet, progress: SetProgress, open: Boolean, onUnfol
                         Text(full.set.title, style = if (open && full.set.title.length <= 14) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (full.set.folder.isNotEmpty()) Text("In ${full.set.folder}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Percent(progress.percent, big = open)
+                    if (open) PercentRing(progress.percent) else Percent(progress.percent)
                 }
-                if (!open) PartBar(progress.part, 10.dp)
+                if (!open) PartBar(progress.part)
             }
             Arrow(open)
         }
         AnimatedVisibility(open, enter = expandVertically(tween(280)) + fadeIn(tween(280)), exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
             Column {
-                ThinLine()
                 ProgressBars(progress.parts(), onOpen)
-                if (full.cards.isNotEmpty()) LevelCounts(levelsOf(full.cards), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+                if (full.cards.isNotEmpty()) LevelCounts(levelsOf(full.cards), Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp))
             }
         }
     }

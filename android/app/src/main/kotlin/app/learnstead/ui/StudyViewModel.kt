@@ -157,8 +157,11 @@ data class StudyState(
     /** What the student brought in, without the lessons of the class. */
     val ownSets: List<FullSet> = sets.filter { full -> !full.set.aiWritten && path.none { it.setId == full.set.id } }
 
-    /** The whole course from 0 to 1. A topic without a lesson counts as 0. */
-    val courseDone: Float = (if (path.isEmpty()) ownSets.map { progress[it.set.id] } else path.map { progress[it.setId] }).let { all -> if (all.isEmpty()) 0f else all.sumOf { (it?.part ?: 0f).toDouble() }.toFloat() / all.size }
+    /** How much of each topic is done, in the order of the list. A topic without a lesson counts as 0. */
+    val courseParts: List<Float> = (if (path.isEmpty()) ownSets.reversed().map { progress[it.set.id] } else path.map { progress[it.setId] }).map { it?.part ?: 0f }
+
+    /** The whole course from 0 to 1. */
+    val courseDone: Float = if (courseParts.isEmpty()) 0f else courseParts.average().toFloat()
 
     /** A line under a name: the class, or the reason to learn. */
     val stageText: String = subject.stage?.label ?: subject.level.label

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.learnstead.core.TeachStyle
 import app.learnstead.data.Count
 import app.learnstead.data.SetProgress
+import app.learnstead.ui.CourseBar
 import app.learnstead.ui.LearnsteadTheme
 import app.learnstead.ui.TopicCard
 import app.learnstead.ui.TopicTab
@@ -29,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -40,12 +42,15 @@ class ProgressBarsTest {
 
     private val middle = SetProgress(Count(4, 4), Count(6, 6), Count(6, 12), Count(0, 5))
 
-    private fun look(name: String) {
+    private fun look(name: String, letters: Float = 1f) {
+        RuntimeEnvironment.setFontScale(letters)
         val opened = mutableListOf<TopicTab>()
         ui.setContent {
             LearnsteadTheme(TeachStyle.STUDENT) {
                 Surface {
                     Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                        CourseBar(List(11) { if (it == 0) middle.part else 0f })
+                        CourseBar(List(40) { if (it < 9) 1f else 0f })
                         TopicCard("Algorithms", middle) { opened += it }
                         TopicCard("The Industrial Revolution in the north of England", SetProgress(Count(1, 9), Count(0, 0), Count(112, 130), Count(10, 10))) { }
                         TopicCard("Programming", null) { }
@@ -63,6 +68,7 @@ class ProgressBarsTest {
     @Test @Config(qualifiers = "w411dp-h860dp-420dpi") fun everyPartShowsItsProgress() = look("60-bars")
     @Test @Config(qualifiers = "w411dp-h860dp-night-420dpi") fun alsoInTheDark() = look("60-bars-dark")
     @Test @Config(qualifiers = "w320dp-h860dp-320dpi") fun alsoOnASmallPhone() = look("60-bars-small")
+    @Test @Config(qualifiers = "w320dp-h1200dp-320dpi") fun alsoWithLargeLetters() = look("60-bars-large", 1.6f)
 
     @Test
     fun theFirstUnfinishedPartComesNext() {
